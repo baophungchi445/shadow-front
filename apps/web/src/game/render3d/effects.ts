@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameEvent, Weather, WeaponType } from '@shadow-front/shared-types';
 import type { World } from '@shadow-front/game-core';
-import type { EntityRenderer } from './entities';
+import { buildingYaw, type EntityRenderer } from './entities';
 import type { FogOfWarLayer } from './fow';
 import type { Terrain } from './terrain';
 
@@ -337,7 +337,19 @@ export class Effects {
           if (this.visible(e.x, e.y)) this.explosion(e.x, e.y, e.big ? (e.kind === 'building' ? 2.2 : 1.4) : 0.6, time);
           break;
         }
+        case 'terrainDestroyed': {
+          const x = e.tx + 0.5;
+          const y = e.ty + 0.5;
+          if (!this.visible(x, y)) break;
+          const h = this.terrain.heightAt(x, y);
+          for (let i = 0; i < 6; i++)
+            this.smoke.emit(x, h + 0.3, y, (Math.random() - 0.5) * 0.8, 0.4, (Math.random() - 0.5) * 0.8, 1.6 + Math.random(), 0.5, 1.6, [0.35, 0.31, 0.26, 0.6], [0.4, 0.37, 0.33, 0], 0.5);
+          if (e.was === 'forest')
+            for (let i = 0; i < 6; i++) this.flame(x + (Math.random() - 0.5) * 0.6, h + 0.3, y + (Math.random() - 0.5) * 0.6);
+          break;
+        }
         case 'smoke':
+          if (!this.visible(e.x, e.y)) break;
           for (let i = 0; i < 40; i++) {
             const a = Math.random() * Math.PI * 2;
             const r = Math.random() * 2;
@@ -348,6 +360,10 @@ export class Effects {
           break;
       }
     }
+  }
+
+  private flame(x: number, h: number, y: number): void {
+    this.add.emit(x, h, y, 0, 0.6, 0, 0.4, 0.4, 0.12, FIRE0, FIRE1);
   }
 
   private muzzle(from: number, tx: number, ty: number, weapon: WeaponType): void {
@@ -478,6 +494,14 @@ export class Effects {
         if (left > 7 && Math.random() < 0.5) this.add.emit(wk.x, wk.h + 0.3, wk.y, 0, 0.5, 0, 0.35, 0.3, 0.1, FIRE0, FIRE1);
       }
     }
+    for (const e of this.world.entities.values()) {
+      // Burning (incendiary weapons).
+      if (!e.burn || e.dead || !this.entities.shown.has(e.id) || Math.random() > dt * 14) continue;
+      const pos = this.entities.positions.get(e.id);
+      if (!pos) continue;
+      const r = e.kind === 'building' ? e.w * 0.35 : 0.2;
+      this.flame(pos.x + (Math.random() - 0.5) * 2 * r, pos.h + (e.kind === 'building' ? 0.7 : 0.3), pos.y + (Math.random() - 0.5) * 2 * r);
+    }
     for (const b of this.world.entities.values()) {
       if (b.kind !== 'building' || b.dead || !b.complete) continue;
       const pos = this.entities.positions.get(b.id);
@@ -489,11 +513,11 @@ export class Effects {
         this.smoke.emit(x, pos.h + 0.9, y, 0.1, 0.4, 0, 3, 0.35, 1.6, [0.1, 0.09, 0.08, 0.65], [0.3, 0.3, 0.3, 0], 0.85);
         if (hurt > 0.65) this.add.emit(x, pos.h + 0.7, y, 0, 0.6, 0, 0.4, 0.45, 0.15, FIRE0, FIRE1);
       }
-      // Power plant cooling towers steam.
-      if (b.type === 'power-plant' && Math.random() < dt * 3 && this.visible(b.x, b.y)) {
-        const yawOff = 0.25;
-        for (const z of [-0.42, 0.42])
-          this.smoke.emit(b.x + yawOff, pos.h + 1.0, b.y + z, 0.12, 0.45, 0.04, 4, 0.4, 1.6, [0.95, 0.95, 0.95, 0.35], [0.9, 0.9, 0.92, 0], 0.9);
+      // Smoke from the two power plant chimneys.
+      if (b.type === 'power-plant' && Math.random() < dt * 4 && this.visible(b.x, b.y)) {
+        const yaw = buildingYaw(b.w, b.h, b.facing);
+        for (const d of [-0.02, 0.32])
+          this.smoke.emit(b.x + Math.cos(yaw) * d, pos.h + 1.35, b.y + Math.sin(yaw) * d, 0.12, 0.4, 0.04, 3.5, 0.14, 0.9, [0.85, 0.85, 0.85, 0.4], [0.8, 0.8, 0.82, 0], 0.9);
       }
     }
 

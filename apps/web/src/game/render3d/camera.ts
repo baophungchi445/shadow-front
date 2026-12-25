@@ -8,6 +8,8 @@ export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   readonly target = new THREE.Vector3();
   private goal = new THREE.Vector3();
+  /** On the way to a point set by `lookAt`; scrolling by hand cancels it. */
+  private gliding = false;
   distance = 22;
   private distanceGoal = 22;
   /** Azimuth: 45° looks along the map diagonal like the isometric view. */
@@ -24,8 +26,11 @@ export class CameraRig {
   constructor(
     private readonly dom: HTMLElement,
     private readonly bounds: { w: number; h: number },
+    /** false: the owner handles the input and calls `pan` / `zoomAt` / `turn` (the game). */
+    listen = true,
   ) {
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
+    if (!listen) return;
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.tagName === 'SELECT') return;
       const k = e.key.toLowerCase();
@@ -71,11 +76,29 @@ export class CameraRig {
 
   lookAt(x: number, y: number, instant = false): void {
     this.goal.set(x, 0, y);
+    this.gliding = !instant;
     if (instant) this.target.copy(this.goal);
   }
 
+  /** Zooms by `factor`, keeping the ground point `at` under the pointer. */
+  zoomAt(factor: number, at: { x: number; y: number } | null): void {
+    const next = THREE.MathUtils.clamp(this.distanceGoal * factor, 9, 62);
+    const f = next / this.distanceGoal;
+    this.distanceGoal = next;
+    if (!at) return;
+    this.goal.x = at.x + (this.goal.x - at.x) * f;
+    this.goal.z = at.y + (this.goal.z - at.y) * f;
+    this.clamp();
+  }
+
+  setDistance(d: number): void {
+    this.distance = this.distanceGoal = d;
+  }
+
   /** Pans in screen directions (right, down) in tiles. */
-  private panScreen(right: number, down: number): void {
+  panScreen(right: number, down: number): void {
+    if (this.gliding) this.goal.copy(this.target);
+    this.gliding = false;
     const fx = -Math.cos(this.yaw);
     const fz = -Math.sin(this.yaw);
     // Screen up = ground forward f (away from the camera); screen right = f × up = (−fz, fx).
@@ -110,7 +133,7 @@ export class CameraRig {
     }
     if (r || d) this.panScreen(r, d);
     const k = 1 - Math.pow(0.004, dt);
-    this.target.lerp(this.goal, k * 0.6);
+    this.target.lerp(this.goal, k);
     this.distance += (this.distanceGoal - this.distance) * k;
     this.yaw += (this.yawGoal - this.yaw) * k;
     const c = this.camera;
@@ -129,8 +152,10 @@ export class CameraRig {
     c.lookAt(this.target);
   }
 
-  resize(w: number, h: number): void {
+  /** `lift`: pixels the target sits above the middle of the screen (room for the HUD at the bottom). */
+  resize(w: number, h: number, lift = 0): void {
     this.camera.aspect = w / h;
+    if (lift) this.camera.setViewOffset(w, h, 0, lift, w, h);
     this.camera.updateProjectionMatrix();
   }
 }

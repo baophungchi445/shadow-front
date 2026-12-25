@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
 import { BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
-import { actionFor, type HotkeyAction } from '../keybinds';
+import { Hotkeys } from '../hotkeys';
+import type { HotkeyAction } from '../keybinds';
 import { frontOf, mapScreenBounds, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
 import { buildTerrain, type TerrainLayer } from '../render/terrain';
@@ -15,9 +16,11 @@ import { WeatherLayer } from '../render/weather';
 
 export interface SceneSettings {
   edgeScroll: boolean;
+  followOrders: boolean;
   scrollSpeed: number;
   keybinds: Record<HotkeyAction, string>;
   graphicsQuality: GraphicsQuality;
+  graphicsQuality3d: GraphicsQuality;
   zoomSpeed: number;
   panSensitivity: number;
 }
@@ -54,7 +57,7 @@ export class BattleScene extends Phaser.Scene {
   /** Edge scrolling only after the pointer has actually entered the canvas. */
   private pointerInside = false;
   private lastClick = { time: 0, id: -1 };
-  private lastGroupKey = { n: -1, time: 0 };
+  private hotkeys!: Hotkeys;
   private alpha = 0;
   private hoverEnemy = false;
   private lastFrameTime = 0;
@@ -68,6 +71,7 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     this.ctrl = this.registry.get('controller') as GameController;
     this.settings = this.registry.get('settings') as SceneSettings;
+    this.hotkeys = new Hotkeys(this.ctrl, this.settings);
     const world = this.ctrl.world;
 
     this.cameras.main.setBackgroundColor('#0b0e11');
@@ -109,6 +113,11 @@ export class BattleScene extends Phaser.Scene {
         const p = worldToScreen(x, y);
         this.cameras.main.centerOn(p.x, p.y);
       }),
+      this.ctrl.events.on('moveOrder', ({ x, y }) => {
+        if (!this.settings.followOrders) return;
+        const p = worldToScreen(x, y);
+        this.cameras.main.pan(p.x, p.y, 600, 'Sine.easeOut', true);
+      }),
     );
     this.ctrl.centerOnBase();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -124,7 +133,7 @@ export class BattleScene extends Phaser.Scene {
     this.game.canvas?.removeEventListener('pointerenter', this.onEnter);
   }
 
-  private onKeyDom = (e: KeyboardEvent) => this.onKey(e);
+  private onKeyDom = (e: KeyboardEvent) => this.hotkeys.onKey(e);
 
   private onLeave = () => {
     this.pointerInside = false;
@@ -157,86 +166,6 @@ export class BattleScene extends Phaser.Scene {
   private worldAt(p: Phaser.Input.Pointer): { x: number; y: number } {
     const wp = this.cameras.main.getWorldPoint(p.x, p.y);
     return screenToWorld(wp.x, wp.y);
-  }
-
-  private onKey(e: KeyboardEvent): void {
-    const c = this.ctrl;
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (e.repeat || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (this.ctrl.paused) return;
-    const digit = /^Digit([1-9])$/.exec(e.code);
-    if (digit) {
-      const n = Number(digit[1]);
-      if (e.ctrlKey) {
-        e.preventDefault();
-        c.setGroup(n);
-      } else if (c.recallGroup(n)) {
-        const now = this.time.now;
-        if (this.lastGroupKey.n === n && now - this.lastGroupKey.time < 350) {
-          const u = c.selectedOwnUnits()[0];
-          if (u) c.centerOn(u.x, u.y);
-        }
-        this.lastGroupKey = { n, time: now };
-      }
-      return;
-    }
-    const action = actionFor(this.settings.keybinds, e.code);
-    // While placing a building, the Retreat key (R) rotates it instead.
-    if (c.placing && action === 'retreat') {
-      c.rotatePlacement();
-      return;
-    }
-    switch (action) {
-      case 'attackMove':
-        if (c.selectedOwnUnits().length) c.commandMode = 'attackMove';
-        return;
-      case 'patrol':
-        if (c.selectedOwnUnits().length) c.commandMode = 'patrol';
-        return;
-      case 'unload':
-        c.unloadSelected();
-        c.deploySelected();
-        return;
-      case 'formation':
-        c.nextFormation();
-        return;
-      case 'smoke':
-        if (c.selectedOwnUnits().some((u) => u.def.smoke)) c.commandMode = 'smoke';
-        return;
-      case 'stop':
-        c.stopSelected();
-        return;
-      case 'hold':
-        c.holdSelected();
-        return;
-      case 'retreat':
-        c.retreatSelected();
-        return;
-      case 'selectArmy':
-        if (!e.ctrlKey && !e.shiftKey) c.selectAllArmy();
-        return;
-      case 'alert':
-        e.preventDefault();
-        c.jumpToAlertOrBase();
-        return;
-      default:
-        break;
-    }
-    switch (e.code) {
-      case 'Minus':
-      case 'NumpadSubtract':
-        c.stepSpeed(-1);
-        break;
-      case 'Equal':
-      case 'NumpadAdd':
-        c.stepSpeed(1);
-        break;
-      case 'Escape':
-        if (c.placing) c.cancelPlacement();
-        else if (c.commandMode !== 'none') c.commandMode = 'none';
-        else c.setSelection([]);
-        break;
-    }
   }
 
   private onPointerDown(p: Phaser.Input.Pointer): void {
@@ -478,6 +407,8 @@ export class BattleScene extends Phaser.Scene {
       if (p.y < m) dy -= 1;
       if (p.y > this.scale.height - m) dy += 1;
     }
+    // Scrolling by hand cancels a camera move towards an order.
+    if (dx || dy || this.panDrag) cam.panEffect.reset();
     cam.scrollX += dx * speed;
     cam.scrollY += dy * speed;
   }

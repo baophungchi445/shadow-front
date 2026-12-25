@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type { MapDef, Weather } from '@shadow-front/shared-types';
 
 export type Quality = 'low' | 'medium' | 'high';
 export type Mood = 'temperate' | 'desert' | 'snow';
@@ -16,7 +17,7 @@ export const QUALITY_SETTINGS: Record<
   // Measured on an Intel UHD 730 (v0.19): an MSAA half-float post chain and bloom cost about half the frame rate, so
   // only High uses post-processing; Low / Medium draw straight to the screen (native anti-aliasing).
   low: { pixelRatio: 0.85, shadows: 0, ao: false, bloom: false, msaa: 0, particles: 1200, lights: 0, keepEvery: 3 },
-  medium: { pixelRatio: 1.25, shadows: 2048, ao: false, bloom: false, msaa: 0, particles: 3000, lights: 4, keepEvery: 2 },
+  medium: { pixelRatio: 1.25, shadows: 2048, ao: false, bloom: false, msaa: 0, particles: 3000, lights: 2, keepEvery: 2 },
   high: { pixelRatio: 2, shadows: 4096, ao: true, bloom: true, msaa: 4, particles: 6000, lights: 8, keepEvery: 1 },
 };
 
@@ -31,30 +32,56 @@ interface Lighting {
   exposure: number;
   /** Unlit light sources (windows, beacons) brightness. */
   glow: number;
-  /** Colour grade: saturation, contrast, tint. */
+  /** Colour grade: saturation, contrast. */
   sat: number;
   contrast: number;
-  tint: [number, number, number];
   sunElev: number;
 }
 
 const LIGHTING: Record<TimeOfDay, Record<Mood, Lighting>> = {
   day: {
-    temperate: { sun: 0xfff1dc, sunI: 3.0, sky: 0xbcd4ec, ground: 0x5a4c36, hemiI: 0.9, fog: 0xb9c6cf, env: 0.45, exposure: 1.0, glow: 0.9, sat: 1.08, contrast: 1.06, tint: [1.0, 1.0, 1.0], sunElev: 48 },
-    desert: { sun: 0xffe2b8, sunI: 3.4, sky: 0xd6dde4, ground: 0x7a5d3a, hemiI: 0.85, fog: 0xd9c9ac, env: 0.4, exposure: 1.0, glow: 0.9, sat: 1.05, contrast: 1.08, tint: [1.04, 1.0, 0.94], sunElev: 55 },
-    snow: { sun: 0xf1f4ff, sunI: 2.6, sky: 0xc4d6ea, ground: 0x8892a0, hemiI: 1.0, fog: 0xc8d3dd, env: 0.5, exposure: 0.95, glow: 0.9, sat: 0.95, contrast: 1.05, tint: [0.97, 1.0, 1.05], sunElev: 32 },
+    temperate: { sun: 0xfff1dc, sunI: 3.0, sky: 0xbcd4ec, ground: 0x5a4c36, hemiI: 0.9, fog: 0xb9c6cf, env: 0.45, exposure: 1.0, glow: 0.9, sat: 1.08, contrast: 1.06, sunElev: 48 },
+    desert: { sun: 0xffeed6, sunI: 3.2, sky: 0xd6dde4, ground: 0x7a5d3a, hemiI: 0.85, fog: 0xd9c9ac, env: 0.4, exposure: 1.0, glow: 0.9, sat: 1.05, contrast: 1.08, sunElev: 50 },
+    snow: { sun: 0xf1f4ff, sunI: 2.6, sky: 0xc4d6ea, ground: 0x8892a0, hemiI: 1.0, fog: 0xc8d3dd, env: 0.5, exposure: 0.95, glow: 0.9, sat: 0.95, contrast: 1.05, sunElev: 32 },
   },
   dusk: {
-    temperate: { sun: 0xffa45c, sunI: 2.4, sky: 0x8f8fb8, ground: 0x4a3626, hemiI: 0.8, fog: 0x8a7a80, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.08, tint: [1.06, 0.98, 0.94], sunElev: 14 },
-    desert: { sun: 0xff9a50, sunI: 2.6, sky: 0x9c8fa8, ground: 0x5a3e28, hemiI: 0.8, fog: 0xa68a78, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.1, tint: [1.08, 0.98, 0.9], sunElev: 14 },
-    snow: { sun: 0xffb27a, sunI: 2.0, sky: 0x8a96c0, ground: 0x6a6a80, hemiI: 0.85, fog: 0x9a9ab0, env: 0.4, exposure: 1.0, glow: 1.5, sat: 1.05, contrast: 1.06, tint: [1.02, 0.98, 1.02], sunElev: 12 },
+    temperate: { sun: 0xffa45c, sunI: 2.4, sky: 0x8f8fb8, ground: 0x4a3626, hemiI: 0.8, fog: 0x8a7a80, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.08, sunElev: 14 },
+    desert: { sun: 0xff9a50, sunI: 2.6, sky: 0x9c8fa8, ground: 0x5a3e28, hemiI: 0.8, fog: 0xa68a78, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.1, sunElev: 14 },
+    snow: { sun: 0xffb27a, sunI: 2.0, sky: 0x8a96c0, ground: 0x6a6a80, hemiI: 0.85, fog: 0x9a9ab0, env: 0.4, exposure: 1.0, glow: 1.5, sat: 1.05, contrast: 1.06, sunElev: 12 },
   },
   night: {
-    temperate: { sun: 0x9fb4ff, sunI: 1.3, sky: 0x3a4a70, ground: 0x15161c, hemiI: 0.9, fog: 0x121a2a, env: 0.3, exposure: 1.2, glow: 2.4, sat: 0.85, contrast: 1.1, tint: [0.9, 0.97, 1.12], sunElev: 40 },
-    desert: { sun: 0xa8b8ff, sunI: 1.3, sky: 0x3c4466, ground: 0x1a1814, hemiI: 0.9, fog: 0x161c2a, env: 0.3, exposure: 1.2, glow: 2.4, sat: 0.85, contrast: 1.1, tint: [0.92, 0.97, 1.1], sunElev: 40 },
-    snow: { sun: 0xb0c4ff, sunI: 1.3, sky: 0x40507a, ground: 0x283040, hemiI: 0.95, fog: 0x1a2232, env: 0.32, exposure: 1.15, glow: 2.4, sat: 0.85, contrast: 1.08, tint: [0.9, 0.97, 1.12], sunElev: 40 },
+    temperate: { sun: 0xb4c4f4, sunI: 2.2, sky: 0x4a5c80, ground: 0x23252c, hemiI: 1.7, fog: 0x121a2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 0.85, contrast: 1.1, sunElev: 40 },
+    desert: { sun: 0xbccaf4, sunI: 2.2, sky: 0x3c4466, ground: 0x2a2822, hemiI: 1.7, fog: 0x161c2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 0.85, contrast: 1.1, sunElev: 40 },
+    snow: { sun: 0xb0c4ff, sunI: 2.2, sky: 0x40507a, ground: 0x283040, hemiI: 1.7, fog: 0x1a2232, env: 0.32, exposure: 1.4, glow: 2.4, sat: 0.85, contrast: 1.08, sunElev: 40 },
   },
 };
+
+/** Colour mood of a map, from its ground types. */
+export function moodOf(map: MapDef): Mood {
+  const share = (k: string) => map.tiles.filter((t) => t === k).length / map.tiles.length;
+  if (share('snow') > 0.15) return 'snow';
+  if (share('sand') > 0.3) return 'desert';
+  return 'temperate';
+}
+
+function mixLighting(a: Lighting, b: Lighting, t: number): Lighting {
+  const num = (x: number, y: number) => x + (y - x) * t;
+  const hex = (x: number, y: number) => new THREE.Color(x).lerp(new THREE.Color(y), t).getHex();
+  return {
+    sun: hex(a.sun, b.sun),
+    sunI: num(a.sunI, b.sunI),
+    sky: hex(a.sky, b.sky),
+    ground: hex(a.ground, b.ground),
+    hemiI: num(a.hemiI, b.hemiI),
+    fog: hex(a.fog, b.fog),
+    env: num(a.env, b.env),
+    exposure: num(a.exposure, b.exposure),
+    glow: num(a.glow, b.glow),
+    sat: num(a.sat, b.sat),
+    contrast: num(a.contrast, b.contrast),
+    sunElev: num(a.sunElev, b.sunElev),
+  };
+}
 
 /** Renderer, scene, lights, sky environment and post-processing chain. */
 export class Stage {
@@ -67,6 +94,8 @@ export class Stage {
   private bloom: UnrealBloomPass | null = null;
   private envTex: THREE.Texture | null = null;
   quality: Quality = 'medium';
+  /** Extra resolution factor (≤ 1), lowered by the game when the GPU cannot keep up. */
+  private scale = 1;
   /** Weather haze: fog colour override and how close it starts (1 = clear air). */
   private haze: { color: number | null; k: number } = { color: null, k: 1 };
   lighting!: Lighting;
@@ -91,7 +120,20 @@ export class Stage {
   }
 
   setLighting(time: TimeOfDay, mood: Mood): void {
-    const L = (this.lighting = LIGHTING[time][mood]);
+    this.applyLighting(LIGHTING[time][mood], time === 'night' ? 0.15 : time === 'dusk' ? 0.6 : 1, time === 'dusk' ? 200 : 160);
+  }
+
+  /** Lighting for a daylight level 0 (night) .. 0.5 (dusk) .. 1 (day), for matches with a day / night cycle. */
+  setDaylight(d: number, mood: Mood): void {
+    const day = d >= 0.5;
+    const t = day ? (d - 0.5) * 2 : d * 2;
+    const L = day ? mixLighting(LIGHTING.dusk[mood], LIGHTING.day[mood], t) : mixLighting(LIGHTING.night[mood], LIGHTING.dusk[mood], t);
+    this.applyLighting(L, 0.15 + 0.85 * d, 200 - 40 * Math.abs(d - 0.5) * 2);
+  }
+
+  /** `hazeLight`: brightness of the weather haze; `azimuth`: sun direction in degrees. */
+  private applyLighting(L: Lighting, hazeLight: number, azimuth: number): void {
+    this.lighting = L;
     this.sun.color.setHex(L.sun);
     this.sun.intensity = L.sunI;
     this.hemi.color.setHex(L.sky);
@@ -99,20 +141,20 @@ export class Stage {
     this.hemi.intensity = L.hemiI;
     const fog = this.scene.fog as THREE.Fog;
     const fc = new THREE.Color(L.fog);
-    if (this.haze.color !== null) fc.lerp(new THREE.Color(this.haze.color).multiplyScalar(time === 'night' ? 0.15 : time === 'dusk' ? 0.6 : 1), 0.8);
+    if (this.haze.color !== null) fc.lerp(new THREE.Color(this.haze.color).multiplyScalar(hazeLight), 0.8);
     fog.color.copy(fc);
     this.scene.background = fc.clone();
     this.renderer.toneMappingExposure = L.exposure;
     // Sun from the upper left of the default view (matches the 2D art's light direction).
     const elev = THREE.MathUtils.degToRad(L.sunElev);
-    const az = THREE.MathUtils.degToRad(time === 'dusk' ? 200 : 160);
+    const az = THREE.MathUtils.degToRad(azimuth);
     this.sunDir.set(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev));
     this.buildEnvironment(L);
     this.applyGrade();
   }
 
   /** Rain / snow / sandstorm thicken the air. Call before `setLighting`. */
-  setWeather(kind: 'clear' | 'rain' | 'snow' | 'sandstorm'): void {
+  setWeather(kind: Weather): void {
     this.haze =
       kind === 'sandstorm'
         ? { color: 0xc49a62, k: 0.35 }
@@ -154,7 +196,7 @@ export class Stage {
   setQuality(q: Quality): void {
     this.quality = q;
     const s = QUALITY_SETTINGS[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.pixelRatio));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.pixelRatio) * this.scale);
     this.renderer.shadowMap.enabled = s.shadows > 0;
     this.sun.castShadow = s.shadows > 0;
     if (s.shadows) {
@@ -195,6 +237,13 @@ export class Stage {
     this.applyGrade();
   }
 
+  /** Changes the render resolution without rebuilding anything else. */
+  setScale(scale: number): void {
+    this.scale = scale;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY_SETTINGS[this.quality].pixelRatio) * scale);
+    this.resize();
+  }
+
   /** Colour grade + vignette as CSS on the canvas and an overlay (nearly free on the GPU, every quality level). */
   private applyGrade(): void {
     if (!this.lighting) return;
@@ -204,11 +253,10 @@ export class Stage {
     if (!v) {
       v = document.createElement('div');
       v.className = 'grade';
-      v.style.cssText = 'position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply';
+      v.style.cssText = 'position:absolute;inset:0;pointer-events:none';
       this.host.appendChild(v);
     }
-    const [r, g, b] = L.tint.map((x) => Math.round(Math.min(1, x / Math.max(...L.tint)) * 255));
-    v.style.background = `radial-gradient(ellipse at center, rgb(${r},${g},${b}) 55%, rgba(0,0,0,0.75) 140%)`;
+    v.style.background = 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.6) 140%)';
   }
 
   resize(): void {
@@ -239,6 +287,25 @@ export class Stage {
     const fog = this.scene.fog as THREE.Fog;
     fog.near = distance * 1.6 * this.haze.k;
     fog.far = (distance * 4.5 + 30) * this.haze.k;
+  }
+
+  /** Frees the GPU resources and removes the canvas. */
+  dispose(): void {
+    this.composer?.dispose();
+    this.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const m = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      if (m) (Array.isArray(m) ? m : [m]).forEach((x) => x.dispose());
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    });
+    this.sun.shadow.map?.dispose();
+    this.envTex?.dispose();
+    this.renderer.dispose();
+    // The browser keeps only a few WebGL contexts alive: give this one back now.
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+    this.host.querySelector('.grade')?.remove();
   }
 
   render(): void {

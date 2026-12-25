@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.22.0 — in progress (walking soldiers, sharp edges)
+
+- **Soldiers walk**: thighs and knees move, in step with the distance covered (no sliding feet), blending in and out when
+  they start and stop. Soldiers face where they walk (they could walk backwards before).
+- **Sharp edges**: the 3D view is drawn at full resolution; it only drops to 85 % (was 60 %) when the frame rate stays
+  below ~30 FPS. The map border fades out instead of ending in a jagged line.
+- Paid for by skipping the lighting of unexplored ground, not drawing scenery that is off screen, drawing the ground last,
+  and removing the blur behind HUD panels.
+
+## 0.21.0 — in progress (ready-made 3D models, camera)
+
+- **Ready-made 3D models** replace the code-built shapes: all 26 units, 18 of 19 buildings (walls stay plain concrete),
+  trees, rocks, ore and city blocks, assembled from 55 models by poly.pizza authors (CC0 / CC-BY 3.0). Faction
+  camouflage, team colour bands, turning turrets, rotors and dishes are kept; ships are navy grey. Credits: Settings →
+  3D model credits.
+- **Edge scrolling** reacts within 48 px of the screen edge, faster the closer the pointer is, and also works at the
+  very edge above HUD panels.
+- **The camera follows move orders**: it glides to where units are sent (also from the minimap, in 3D and 2D).
+  Scrolling by hand cancels it; Settings → "Camera follows move orders" turns it off.
+
+## 0.20.0 — in progress (3D battlefield)
+
+- **Matches are now drawn in 3D** (Three.js) by default, fully playable: select / box select / double click, orders,
+  attack-move, patrol, smoke, building placement with a 3D preview, rally points, strategic points, flags, health and
+  production bars, fog of war (enemy buildings stay as last seen), weather, day / night cycle, minimap. `[` and `]`
+  turn the camera by 90°. The 2D renderer stays available: Settings or pause menu → Battlefield graphics (switches
+  during a match). Falls back to 2D when WebGL is not available.
+- Better picture than the prototype: ground with grain and relief, soft coasts and hills, grass tufts and pebbles,
+  calmer water, readable nights, more detailed buildings.
+- Separate 3D quality setting (Medium by default); the resolution adapts by itself to keep the frame rate up. Only
+  the renderer in use is downloaded.
+
 ## 0.19.0 — in progress (3D graphics prototype)
 
 - **3D graphics prototype** at `/proto3d.html` (Three.js; the Phaser game is untouched): a real match — the same

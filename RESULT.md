@@ -1732,3 +1732,84 @@ Làm ở trang riêng `/proto3d.html` (Three.js), **không đụng tới game Ph
 - Bước tiếp theo nếu chọn 3D: chuyển dần theo kiểu 2 bộ vẽ song song (công tắc 2D / 3D), lần lượt chọn quân + ra
   lệnh, đặt nhà, HUD + minimap; sau đó thay mô hình bằng glTF.
 - Chưa commit.
+
+
+## Đợt 20 — kế hoạch (đưa đồ họa 3D vào game thật)
+
+| # | Công việc | Trạng thái |
+|---|---|---|
+| 20.1 | Chuyển module 3D vào `game/render3d`, tách phím tắt dùng chung cho 2D và 3D | ✅ |
+| 20.2 | Trận 3D chơi được: chọn quân, ra lệnh, đặt nhà, thanh máu, cờ, sương mù, minimap | ✅ |
+| 20.3 | Công tắc 2D / 3D + mức chất lượng 3D (Cài đặt và menu tạm dừng) | ✅ |
+| 20.4 | Nâng hình ảnh (đất, bờ nước, cỏ, nhà, ban đêm) và tối ưu FPS | ✅ |
+| 20.5 | Kiểm tra | ✅ |
+
+## Nhật ký đợt 20
+
+### ✅ 20.1 – 20.3 Trận 3D chơi được
+- `render3d/battle.ts` (vòng lặp, chọn bằng chuột), `input.ts` (chuột / phím), `overlay.ts` + `drawLayer.ts` (vòng chọn,
+  đường đi, thanh máu, điểm chiến lược, xem trước khi đặt nhà), `flags.ts`; `ThreeGame.tsx` gắn vào trang game.
+- Điều khiển giống bản 2D, thêm `[` / `]` xoay camera 90°. Nhà địch ngoài tầm nhìn giữ hình lần cuối nhìn thấy.
+- 3D là mặc định; đổi 2D / 3D được ngay giữa trận. Máy không có WebGL tự về 2D.
+
+### ✅ 20.4 Hình ảnh và FPS
+- Đất có vân + độ nổi, bờ biển / đồi cong mềm, bụi cỏ, sỏi; nước bớt lóa; đêm sáng hơn; nhà thêm chi tiết mái, vạch
+  cảnh báo; lính to hơn và dễ thấy màu đội.
+- Đo trên Intel UHD 730, cửa sổ 2545×1265, mức Vừa: 31,6 → 23 ms mỗi khung ở độ phân giải đầy đủ (đất dùng vật liệu nhẹ
+  hơn, 2 đèn chớp thay vì 4). Độ phân giải tự giảm khi dưới ~45 FPS: chạy 43–59 FPS ở 68–88 % độ phân giải.
+
+### ✅ 20.5 Kiểm tra
+- Typecheck, lint, build sạch; 201 unit test PASS. Chrome: 19 / 19 bài điều khiển bằng chuột / phím thật; xem ảnh 6 map
+  (ngày / đêm / mưa / tuyết, cướp cờ) — không lỗi console.
+- Chưa kiểm tra: Edge / Firefox, trọn một trận tới màn kết quả bằng 3D, chiến dịch và hải quân trong 3D. Các bộ test
+  trình duyệt cũ nằm ở thư mục tạm đã bị xóa nên không chạy lại được.
+- Giới hạn: mô hình vẫn là khối low-poly tự dựng; mức Cao cần card rời; khi rừng / nhà dân bị phá, dựng lại mặt đất mất
+  ~60 ms (tối đa 3 giây một lần) nên có thể khựng nhẹ.
+- Chưa commit.
+
+
+## Đợt 21 — kế hoạch (mô hình 3D làm sẵn, camera theo chuột / theo lệnh)
+
+| # | Công việc | Trạng thái |
+|---|---|---|
+| 21.1 | Kéo chuột sát mép thì bản đồ trôi theo; ra lệnh di chuyển thì camera đi theo | ✅ |
+| 21.2 | Tìm mô hình có giấy phép dùng được, công cụ chuyển đổi | ✅ |
+| 21.3 | Thay mô hình quân, nhà, cây, đá, quặng, nhà phố | ✅ |
+| 21.4 | Trang ghi công tác giả, kiểm tra, đo FPS | ✅ |
+
+## Nhật ký đợt 21
+
+### ✅ 21.1 Camera
+- Mép cuộn rộng 48 px (trước 14), càng sát mép càng nhanh; sát hẳn mép thì cuộn cả khi chuột đang ở trên HUD.
+- Bấm chuột phải để di chuyển quân (trên bản đồ hoặc minimap) → camera lướt tới đó, cả 3D và 2D. Tự cuộn thì hủy.
+  Tắt được: Cài đặt → "Camera đi theo lệnh di chuyển quân".
+
+### ✅ 21.2 – 21.3 Mô hình làm sẵn
+- 55 mô hình từ poly.pizza (22 CC0, 33 CC-BY 3.0). `tools/models/build.mjs` tải, xoay, đổi cỡ, tách tháp pháo / cánh quạt,
+  tô màu phe + sọc màu đội, giảm lưới, gộp thành 1 file `models.glb` (~2 MB).
+- Đã thay: 26 loại quân, 18 / 19 loại nhà (tường vẫn là khối bê tông), cây, đá, quặng, nhà phố. Bỏ mô hình dựng bằng code.
+
+### ✅ 21.4 Kiểm tra
+- Typecheck, lint, build sạch. Chrome: 11 bài camera + 19 bài điều khiển PASS, không lỗi console.
+- FPS (Intel UHD 730, 2545×1265, mức Vừa): 37–64 FPS ở 68–88 % độ phân giải — ngang trước khi đổi mô hình.
+- Giới hạn: mô hình vẫn theo phong cách low-poly (do tác giả làm, chi tiết hơn nhiều); lính chưa có hoạt ảnh bước chân.
+- Chưa commit.
+
+
+## Đợt 22 — lính bước chân, hết răng cưa
+
+| # | Công việc | Trạng thái |
+|---|---|---|
+| 22.1 | Hoạt ảnh bước chân cho 6 loại bộ binh | ✅ |
+| 22.2 | Hết răng cưa ở cạnh nhà và mép bản đồ | ✅ |
+
+### ✅ 22.1 Bước chân
+- Tách đùi / cẳng chân theo khung xương có sẵn của mô hình; nhịp bước theo quãng đường đi được nên chân không trượt; đứng
+  lại thì chuyển mượt về tư thế ngắm. Sửa lỗi lính quay sai hướng khi đi (có lúc đi lùi).
+
+### ✅ 22.2 Răng cưa
+- Nguyên nhân: cơ chế tự giảm độ phân giải (đợt 20) hạ xuống tới 60 % rồi phóng to. Giờ vẽ đủ 100 %, chỉ xuống tối thiểu
+  85 % khi dưới ~30 FPS. Mép bản đồ mờ dần thay vì cắt cứng.
+- Bù lại: vùng chưa khám phá không tính ánh sáng, cảnh vật ngoài màn hình không vẽ, đất vẽ sau cùng, bỏ mờ nền HUD.
+- Đo ở 100 % độ phân giải, 2545×1265, mức Vừa: ~50 FPS (nhìn căn cứ / nhìn xa), ~36 FPS khi phóng gần.
+- Chưa commit.

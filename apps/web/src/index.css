@@ -20,7 +20,7 @@ body,
 
 @layer components {
   .panel {
-    @apply rounded-md border border-graphite-600/70 bg-graphite-900/90 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm;
+    @apply rounded-md border border-graphite-600/70 bg-graphite-900/90 shadow-[0_8px_24px_rgba(0,0,0,0.45)];
   }
   .panel-title {
     @apply font-display text-[11px] font-bold uppercase tracking-[0.18em] text-mil-400;

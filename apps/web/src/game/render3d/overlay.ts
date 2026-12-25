@@ -1,0 +1,349 @@
+import * as THREE from 'three';
+import { BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { frontOf, type Building, type Unit } from '@shadow-front/game-core';
+import type { BuildingTypeId } from '@shadow-front/shared-types';
+import type { GameController } from '../GameController';
+import { DrawLayer } from './drawLayer';
+import { buildingYaw, type EntityRenderer } from './entities';
+import { FlagPole, textSprite } from './flags';
+import type { FogOfWarLayer } from './fow';
+import { buildingModel } from './models';
+import { WATER_Y, type Terrain } from './terrain';
+
+const OK = 0x7fb24a;
+const BAD = 0xe04848;
+const OWN = 0x9cf06a;
+
+const hpColor = (f: number) => (f > 0.6 ? 0x6fd24a : f > 0.3 ? 0xf2c94a : BAD);
+
+/** Top of a building model above its ground (tiles), for bars and picking. */
+export const buildingTop = (type: BuildingTypeId) => BUILDINGS[type].height * 0.026 + 0.35;
+
+/**
+ * Everything the player needs to read the 3D battlefield besides the models: selection, paths, rally points, health and
+ * progress bars, veterancy, strategic points, flags, artillery warnings, order markers and the placement preview.
+ */
+export class Overlay {
+  readonly group = new THREE.Group();
+  private readonly ground: DrawLayer;
+  private readonly bars: DrawLayer;
+  private markers: { x: number; y: number; color: number; at: number }[] = [];
+  private points: { flag: FlagPole; label: THREE.Sprite }[] = [];
+  private flags: FlagPole[] = [];
+  private ghost: { type: BuildingTypeId; group: THREE.Group } | null = null;
+  private readonly ghostMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    flatShading: true,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+  });
+  private readonly right = new THREE.Vector3();
+  private readonly up = new THREE.Vector3();
+
+  constructor(
+    private readonly ctrl: GameController,
+    private readonly terrain: Terrain,
+    private readonly entities: EntityRenderer,
+    fow: FogOfWarLayer,
+  ) {
+    const lifted = (x: number, y: number) => this.surface(x, y) + 0.07;
+    this.ground = new DrawLayer(60000, { depthTest: true, order: 3 }, lifted);
+    this.bars = new DrawLayer(24000, { depthTest: false, order: 10 }, lifted);
+    this.group.add(this.ground.mesh, this.bars.mesh);
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x8a8c86, roughness: 0.9 });
+    fow.patch(padMat);
+    const padGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.12, 8);
+    for (const pt of ctrl.world.points) {
+      const flag = new FlagPole(1.7, 0.75);
+      flag.group.position.set(pt.x, this.surface(pt.x, pt.y), pt.y);
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.position.y = 0.06;
+      pad.receiveShadow = true;
+      flag.group.add(pad);
+      const label = textSprite(pt.name.toUpperCase(), 0.55);
+      label.position.set(pt.x, this.surface(pt.x, pt.y) + 2.3, pt.y);
+      this.points.push({ flag, label });
+      this.group.add(flag.group, label);
+    }
+    for (let i = 0; i < ctrl.world.flags.length; i++) {
+      const f = new FlagPole(1.5, 0.8);
+      this.flags.push(f);
+      this.group.add(f.group);
+    }
+  }
+
+  /** Ground or water surface height. */
+  private surface(x: number, y: number): number {
+    return Math.max(WATER_Y, this.terrain.heightAt(x, y));
+  }
+
+  /** Short expanding ring where an order was given. */
+  marker(x: number, y: number, color: number): void {
+    this.markers.push({ x, y, color, at: performance.now() });
+  }
+
+  update(
+    camera: THREE.PerspectiveCamera,
+    distance: number,
+    time: number,
+    placeAt: { tx: number; ty: number } | null,
+  ): void {
+    this.right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    this.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    // Bars and thin lines keep a readable size when zoomed out.
+    const k = Math.max(0.8, distance / 26);
+    this.ground.begin();
+    this.bars.begin();
+    this.drawSelection(k);
+    this.drawUnitBars(k);
+    this.drawBuildingBars(k, time);
+    this.drawPoints(time, k);
+    this.drawFlags(time);
+    this.drawShells(k);
+    this.drawPlacement(placeAt, k);
+    const now = performance.now();
+    this.markers = this.markers.filter((m) => now - m.at < 500);
+    for (const m of this.markers) {
+      const t = (now - m.at) / 500;
+      this.ground.ring(m.x, m.y, (0.2 + 0.55 * t) * k, 0.07 * k, m.color, 1 - t);
+    }
+    this.ground.end();
+    this.bars.end();
+  }
+
+  /** Camera-facing rectangle: centre offset (cx, cy) and size in tiles around the anchor point. */
+  private plate(
+    p: THREE.Vector3,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    color: number,
+    alpha = 1,
+  ): void {
+    const at = (sx: number, sy: number) => {
+      const a = cx + (sx * w) / 2;
+      const b = cy + (sy * h) / 2;
+      return [
+        p.x + this.right.x * a + this.up.x * b,
+        p.y + this.right.y * a + this.up.y * b,
+        p.z + this.right.z * a + this.up.z * b,
+      ];
+    };
+    this.bars.quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), color, alpha);
+  }
+
+  private bar(p: THREE.Vector3, cy: number, w: number, frac: number, color: number, k: number): void {
+    const f = Math.min(1, Math.max(0, frac));
+    this.plate(p, 0, cy, w + 0.05 * k, 0.13 * k, 0x000000, 0.7);
+    if (f > 0) this.plate(p, (-w * (1 - f)) / 2, cy, w * f, 0.08 * k, color);
+  }
+
+  private drawSelection(k: number): void {
+    const c = this.ctrl;
+    const world = c.world;
+    const g = this.ground;
+    for (const id of c.selection) {
+      const e = world.get(id);
+      if (!e || !this.entities.shown.has(id)) continue;
+      const pos = this.entities.positions.get(id)!;
+      const own = e.owner === c.humanId;
+      const col = own ? OWN : e.team === c.team ? 0xf2d04a : 0xff5050;
+      if (e.kind === 'unit') {
+        g.ring(pos.x, pos.y, 0.24 + e.radius * 0.75, 0.04 * k, col, 0.95);
+        if (own && e.moving && e.pathIndex < e.path.length) {
+          let prev: { x: number; y: number } = pos;
+          for (let i = e.pathIndex; i < e.path.length; i++) {
+            g.line(prev.x, prev.y, e.path[i].x, e.path[i].y, 0.04 * k, col, 0.35);
+            prev = e.path[i];
+          }
+          g.ring(prev.x, prev.y, 0.1 * k, 0.1 * k, col, 0.6);
+        }
+      } else {
+        g.outline(e.tx - 0.15, e.ty - 0.15, e.w + 0.3, e.h + 0.3, 0.07 * k, col, 0.9);
+        if (own && e.def.produces) {
+          g.line(e.x, e.y, e.rallyX, e.rallyY, 0.05 * k, OWN, 0.5);
+          const h = this.surface(e.rallyX, e.rallyY);
+          const p = new THREE.Vector3(e.rallyX, h, e.rallyY);
+          this.plate(p, 0, 0.35, 0.05, 0.7, 0x222222);
+          this.plate(p, 0.2, 0.58, 0.36, 0.22, OWN);
+        }
+      }
+    }
+  }
+
+  private drawUnitBars(k: number): void {
+    const c = this.ctrl;
+    for (const id of this.entities.shown) {
+      const u = c.world.get(id);
+      if (u?.kind !== 'unit' || u.dead) continue;
+      const hurt = u.hp < u.maxHp;
+      if (!u.rank && !hurt && !c.selection.has(id)) continue;
+      const at = this.anchor(u);
+      if (hurt || c.selection.has(id))
+        this.bar(at, 0, (0.35 + u.radius * 0.8) * k, u.hp / u.maxHp, hpColor(u.hp / u.maxHp), k);
+      // Veterancy chevrons.
+      for (let r = 0; r < u.rank; r++)
+        this.chevron(
+          at,
+          (r - (u.rank - 1) / 2) * 0.17 * k,
+          0.2 * k,
+          0.07 * k,
+          u.rank >= 3 ? 0xffd34d : 0xe9c46a,
+        );
+    }
+  }
+
+  private chevron(p: THREE.Vector3, cx: number, cy: number, s: number, color: number): void {
+    const at = (x: number, y: number) => [
+      p.x + this.right.x * (cx + x) + this.up.x * (cy + y),
+      p.y + this.right.y * (cx + x) + this.up.y * (cy + y),
+      p.z + this.right.z * (cx + x) + this.up.z * (cy + y),
+    ];
+    this.bars.tri(at(-s, -s), at(s, -s), at(0, s), color);
+  }
+
+  private anchor(u: Unit): THREE.Vector3 {
+    const p = this.entities.positions.get(u.id)!;
+    return new THREE.Vector3(p.x, p.h + (u.def.category === 'infantry' ? 0.65 : u.air ? 0.55 : 0.8), p.y);
+  }
+
+  private drawBuildingBars(k: number, time: number): void {
+    const c = this.ctrl;
+    for (const id of this.entities.shown) {
+      const b = c.world.get(id);
+      if (b?.kind !== 'building' || b.dead || !c.world.isVisibleTo(c.team, b)) continue;
+      this.buildingBars(b, k, time);
+    }
+  }
+
+  private buildingBars(b: Building, k: number, time: number): void {
+    const c = this.ctrl;
+    const p = new THREE.Vector3(b.x, this.surface(b.x, b.y) + buildingTop(b.type) + 0.35, b.y);
+    const w = (0.5 + b.w * 0.35) * k;
+    const row = 0.17 * k;
+    if (!b.complete) this.bar(p, row, w, b.progress, 0xe2b23a, k);
+    if (c.selection.has(b.id) || b.hp < b.maxHp * 0.999)
+      this.bar(p, 0, w, b.hp / b.maxHp, hpColor(b.hp / b.maxHp), k);
+    if (b.owner === c.humanId && b.queue.length)
+      this.bar(p, -row, w, b.queueProgress / UNITS[b.queue[0]].buildTime, 0x6fc3ff, k);
+    if (b.owner === c.humanId && b.research)
+      this.bar(p, -row, w, b.research.progress / RESEARCH[b.research.id].time, 0xa78bfa, k);
+    if (b.repairing) {
+      const a = 0.55 + 0.45 * Math.sin(time * 9);
+      this.plate(p, w / 2 + 0.25 * k, 0, 0.1 * k, 0.32 * k, 0x6fd24a, a);
+      this.plate(p, w / 2 + 0.25 * k, 0, 0.32 * k, 0.1 * k, 0x6fd24a, a);
+    }
+  }
+
+  private drawPoints(time: number, k: number): void {
+    const world = this.ctrl.world;
+    const R = BALANCE.pointRadius;
+    world.points.forEach((pt, i) => {
+      const { flag, label } = this.points[i];
+      const col = pt.player !== null ? world.players[pt.player].color : 0xc8ccd0;
+      const cap =
+        pt.capTeam !== null ? (world.players.find((p) => p.team === pt.capTeam)?.color ?? 0xffffff) : null;
+      flag.update(col, time);
+      this.ground.ring(pt.x, pt.y, R, 0.08 * k, col, 0.75);
+      if (pt.contested || pt.progress > 0) {
+        const t = (time * 0.5) % 1;
+        this.ground.ring(
+          pt.x,
+          pt.y,
+          Math.max(0.2, R * t),
+          0.08 * k,
+          pt.contested ? 0xffd04a : (cap ?? col),
+          1 - t,
+        );
+      }
+      if (pt.progress > 0 && cap !== null)
+        this.bar(label.position, -0.45, 1.6, pt.progress, pt.team !== null ? BAD : cap, 1.2);
+    });
+  }
+
+  private drawFlags(time: number): void {
+    const world = this.ctrl.world;
+    world.flags.forEach((f, i) => {
+      const color = world.players.find((p) => p.team === f.team)?.color ?? 0xffffff;
+      this.ground.ring(f.homeX, f.homeY, 0.85, 0.08, color, 0.9);
+      const at = f.carrier !== null ? this.entities.positions.get(f.carrier) : undefined;
+      const x = at?.x ?? f.x;
+      const y = at?.y ?? f.y;
+      const view = this.flags[i];
+      view.group.position.set(x, at?.h ?? this.surface(x, y), y);
+      view.update(color, time);
+      // Dropped flag: blinking marker.
+      if (!f.atHome && !at) this.ground.ring(x, y, 0.5, 0.07, 0xffd04a, Math.floor(time * 4) % 2 ? 1 : 0.3);
+    });
+  }
+
+  /** Landing zones of artillery shells (red = incoming enemy fire), so units can be moved away. */
+  private drawShells(k: number): void {
+    const { world, team } = this.ctrl;
+    for (const p of world.projectiles) {
+      if (p.weapon.type !== 'artillery' || !world.fog.isVisible(team, p.tx, p.ty)) continue;
+      const total = Math.hypot(p.tx - p.startX, p.ty - p.startY) || 1;
+      const t = 1 - Math.min(1, Math.hypot(p.tx - p.x, p.ty - p.y) / total);
+      const enemy = p.team !== team;
+      const r = Math.max(0.8, p.weapon.splash ?? 0.8) * (1.2 - 0.4 * t);
+      this.ground.ring(p.tx, p.ty, r, 0.05 * k, enemy ? 0xff4a3a : 0xffffff, (enemy ? 0.35 : 0.15) + 0.4 * t);
+    }
+  }
+
+  private drawPlacement(at: { tx: number; ty: number } | null, k: number): void {
+    const c = this.ctrl;
+    const type = c.placing;
+    if (this.ghost && this.ghost.type !== type) {
+      this.group.remove(this.ghost.group);
+      this.ghost = null;
+    }
+    if (!type || !at) return;
+    const def = BUILDINGS[type];
+    const { tx, ty } = at;
+    const ok = !c.world.placementError(c.humanId, type, tx, ty) && c.human.credits >= def.cost;
+    const { width, tiles } = c.world.map;
+    for (let j = ty; j < ty + def.h; j++)
+      for (let i = tx; i < tx + def.w; i++) {
+        const free = ok && c.world.grid.walkable(i, j) && tiles[j * width + i] !== 'ore';
+        this.ground.rect(i + 0.03, j + 0.03, 0.94, 0.94, free ? OK : BAD, 0.45);
+      }
+    if (!this.ghost) {
+      const group = new THREE.Group();
+      for (const part of buildingModel(type).parts) {
+        const m = new THREE.Mesh(part.geometry, this.ghostMat);
+        m.position.copy(part.origin);
+        group.add(m);
+      }
+      this.group.add(group);
+      this.ghost = { type, group };
+    }
+    this.ghostMat.color.setHex(ok ? 0xc8ffb0 : 0xff9088);
+    const facing = c.facingFor(tx, ty);
+    const cx = tx + def.w / 2;
+    const cy = ty + def.h / 2;
+    this.ghost.group.position.set(cx, this.surface(cx, cy), cy);
+    this.ghost.group.rotation.y = -buildingYaw(def.w, def.h, facing);
+    // Front arrow: where units come out / the default rally side.
+    const front = frontOf({ tx, ty, w: def.w, h: def.h, facing }, 0.9);
+    const [dx, dy] = [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ][facing];
+    this.ground.line(front.x - dx * 0.9, front.y - dy * 0.9, front.x, front.y, 0.1 * k, 0xf0d060, 0.9);
+    const h = this.surface(front.x, front.y) + 0.07;
+    const s = 0.24 * k;
+    this.ground.tri(
+      [front.x + dx * s, h, front.y + dy * s],
+      [front.x - dy * s, h, front.y + dx * s],
+      [front.x + dy * s, h, front.y - dx * s],
+      0xf0d060,
+      0.95,
+    );
+    // Extraction radius.
+    if (def.needsOre) this.ground.ring(cx, cy, BALANCE.extractorRadius, 0.05 * k, 0xf0c040, 0.7);
+  }
+}

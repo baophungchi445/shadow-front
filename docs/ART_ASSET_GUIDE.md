@@ -22,6 +22,13 @@ team colour, fixed, glowing lights). Team colour is limited to stripes, pennants
 the camouflage reads as military. It is an evaluation build to decide whether the game moves to 3D; glTF models
 would replace `models.ts` part by part if it does.
 
+**3D models (v0.21)**: the 3D battlefield uses ready-made models from poly.pizza (CC0 or CC-BY 3.0). `node tools/models/build.mjs`
+downloads the sources listed in `tools/models/sources.mjs`, assembles them as described in `tools/models/config.mjs` (size,
+direction, faction paint, team bands, turret / rotor parts, triangle budget) and writes
+`apps/web/src/game/render3d/assets/models.glb` + `credits.json` (shown in Settings; CC-BY requires it). To swap a model: add
+its file id, title, author and licence to `sources.mjs`, use it in `config.mjs`, rebuild.
+`node tools/models/inspect.mjs <id>` prints a source model's size, materials and pieces.
+
 ## 3. Folder & naming convention
 
 ```text

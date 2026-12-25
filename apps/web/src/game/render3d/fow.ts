@@ -13,12 +13,15 @@ export class FogOfWarLayer {
     uMapSize: { value: THREE.Vector2 };
   };
   private readonly data: Uint8Array;
+  /** Unrounded values, so tiles fade in and out instead of popping. */
+  private readonly level: Float32Array;
 
   constructor(
     readonly width: number,
     readonly height: number,
   ) {
     this.data = new Uint8Array(width * height);
+    this.level = new Float32Array(width * height);
     this.texture = new THREE.DataTexture(this.data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
     this.texture.magFilter = THREE.LinearFilter;
     this.texture.minFilter = THREE.LinearFilter;
@@ -38,10 +41,15 @@ export class FogOfWarLayer {
     return this.uniforms.uFowOn.value > 0.5;
   }
 
-  update(visible: Uint8Array | undefined, explored: Uint8Array | undefined): void {
+  /** `k` = share of the way to the new state covered by this call (1 = at once). */
+  update(visible: Uint8Array | undefined, explored: Uint8Array | undefined, k = 1): void {
     if (!visible || !explored) return;
     const d = this.data;
-    for (let i = 0; i < d.length; i++) d[i] = visible[i] ? 255 : explored[i] ? 120 : 0;
+    const l = this.level;
+    for (let i = 0; i < d.length; i++) {
+      l[i] += ((visible[i] ? 255 : explored[i] ? 120 : 0) - l[i]) * k;
+      d[i] = Math.round(l[i]);
+    }
     this.texture.needsUpdate = true;
   }
 
@@ -71,11 +79,21 @@ uniform float uFowOn;
 uniform vec2 uMapSize;`,
         )
         .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+  // Unexplored ground is plain black: skip the lighting. Vision fades out at the map border instead of being cut.
+  float fowV = texture2D(uFowTex, vWPos.xz / uMapSize).r;
+  vec2 border = min(vWPos.xz, uMapSize - vWPos.xz);
+  fowV *= smoothstep(0.0, 0.6, min(border.x, border.y));
+  if (uFowOn > 0.5 && fowV < 0.004) {
+    gl_FragColor = vec4(0.012, 0.014, 0.018, 1.0);
+    return;
+  }`,
+        )
+        .replace(
           '#include <fog_fragment>',
           `if (uFowOn > 0.5) {
-  float v = texture2D(uFowTex, vWPos.xz / uMapSize).r;
-  float outside = step(uMapSize.x, vWPos.x) + step(vWPos.x, 0.0) + step(uMapSize.y, vWPos.z) + step(vWPos.z, 0.0);
-  if (outside > 0.0) v = 0.0;
+  float v = fowV;
   vec3 c = gl_FragColor.rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 dim = mix(vec3(l), c, 0.35) * 0.42;

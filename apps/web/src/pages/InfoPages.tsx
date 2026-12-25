@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { GRAPHICS_QUALITIES, QUALITY, type GraphicsQuality } from '../game/render/quality';
+import { GraphicsSettings } from '../components/GraphicsSettings';
+import MODEL_CREDITS from '../game/render3d/assets/credits.json';
 import {
   BUILDABLE,
   BUILDINGS,
@@ -203,6 +204,7 @@ const FIXED_CONTROLS: [string, string][] = [
   ['Ctrl+1–9 / 1–9', 'Assign / recall group (double tap centres camera)'],
   ['WASD / arrows / screen edge / middle drag', 'Pan camera'],
   ['Mouse wheel', 'Zoom'],
+  ['[ / ]', 'Turn camera 90° (3D)'],
   ['- / =', 'Game speed 0.5× – 3×'],
   ['Shift + click (placing)', 'Place several buildings (walls)'],
   ['Esc', 'Cancel placement / command / selection'],
@@ -310,6 +312,15 @@ export function SettingsPage() {
             onChange={(e) => updateSettings({ edgeScroll: e.target.checked })}
           />
         </label>
+        <label className="flex items-center justify-between">
+          <span>{t('Camera follows move orders')}</span>
+          <input
+            type="checkbox"
+            checked={settings.followOrders}
+            onChange={(e) => updateSettings({ followOrders: e.target.checked })}
+            data-testid="follow-orders"
+          />
+        </label>
         <label className="flex items-center justify-between gap-4">
           <span>{t('Camera scroll speed')}</span>
           <input
@@ -378,31 +389,41 @@ export function SettingsPage() {
           />
           <span className="w-8 tabular-nums text-gray-400">{settings.panSensitivity.toFixed(1)}</span>
         </label>
-        <label
-          className="flex items-center justify-between gap-4"
-          title={t(
-            'Low: few particles, no scorch marks, no anti-aliasing (for slow machines). Anti-aliasing changes apply from the next match.',
-          )}
-        >
-          <span>{t('Graphics quality')}</span>
-          <select
-            className="field"
-            value={settings.graphicsQuality}
-            onChange={(e) => updateSettings({ graphicsQuality: e.target.value as GraphicsQuality })}
-            data-testid="graphics-quality"
-          >
-            {GRAPHICS_QUALITIES.map((q) => (
-              <option key={q} value={q}>
-                {t(QUALITY[q].label)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <GraphicsSettings />
         <VolumeSlider />
         <FullscreenButton />
         <section>
           <div className="panel-title mb-1 mt-4">{t('Controls')}</div>
           <KeybindTable />
+        </section>
+        <section data-testid="model-credits">
+          <div className="panel-title mb-1 mt-4">{t('3D model credits')}</div>
+          <p className="mb-2 text-xs text-gray-500">
+            {t('Models from poly.pizza, recoloured, simplified and combined for this game. Thank you to their authors!')}
+          </p>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-gray-400">
+            {MODEL_CREDITS.map((m) => (
+              <li key={m.id}>
+                <a className="hover:text-mil-300" href={`https://poly.pizza/m/${m.id}`} target="_blank" rel="noreferrer">
+                  {m.title}
+                </a>{' '}
+                — {m.author} (
+                <a
+                  className="hover:text-mil-300"
+                  href={
+                    m.license.startsWith('CC0')
+                      ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+                      : 'https://creativecommons.org/licenses/by/3.0/'
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {m.license}
+                </a>
+                )
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </Shell>

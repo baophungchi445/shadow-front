@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { World } from '@shadow-front/game-core';
 import { AICommander } from '@shadow-front/game-ai';
 import type { FactionId, MapId, UnitTypeId, Weather } from '@shadow-front/shared-types';
-import { CameraRig } from './camera';
-import { Effects } from './effects';
-import { EntityRenderer } from './entities';
-import { FogOfWarLayer } from './fow';
-import { QUALITY_SETTINGS, Stage, type Mood, type Quality, type TimeOfDay } from './stage';
-import { Terrain } from './terrain';
+import { CameraRig } from '../game/render3d/camera';
+import { Effects } from '../game/render3d/effects';
+import { EntityRenderer } from '../game/render3d/entities';
+import { FogOfWarLayer } from '../game/render3d/fow';
+import { QUALITY_SETTINGS, Stage, moodOf, type Quality, type TimeOfDay } from '../game/render3d/stage';
+import { loadModels } from '../game/render3d/models';
+import { Terrain } from '../game/render3d/terrain';
 
 /**
  * SHADOW FRONT — 3D graphics prototype (v0.19).
@@ -73,13 +74,6 @@ function createWorld(): { world: World; ais: AICommander[] } {
   return { world, ais: world.players.map((p) => new AICommander(world, p.id)) };
 }
 
-function mood(world: World): Mood {
-  const count = (k: string) => world.map.tiles.filter((t) => t === k).length / world.map.tiles.length;
-  if (count('snow') > 0.15) return 'snow';
-  if (count('sand') > 0.3) return 'desert';
-  return 'temperate';
-}
-
 async function main(): Promise<void> {
   const host = document.getElementById('view')!;
   const loading = document.getElementById('loading')!;
@@ -99,9 +93,10 @@ async function main(): Promise<void> {
     await new Promise((r) => setTimeout(r, 0));
   }
   loading.textContent = 'Building the scene…';
+  await loadModels();
   await new Promise((r) => setTimeout(r, 0));
 
-  const md = mood(world);
+  const md = moodOf(world.map);
   const rig = new CameraRig(host, { w: world.map.width, h: world.map.height });
   const stage = new Stage(host, rig.camera);
   const fow = new FogOfWarLayer(world.map.width, world.map.height);

@@ -124,11 +124,22 @@ export const VI: Record<string, string> = {
 
   // ------------------------------------------------------------ settings
   'Edge scrolling': 'Cuộn khi chuột chạm mép màn hình',
+  'Camera follows move orders': 'Camera đi theo lệnh di chuyển quân',
   'Camera scroll speed': 'Tốc độ cuộn camera',
   'Show FPS counter': 'Hiện số khung hình (FPS)',
   'Mouse-wheel zoom speed': 'Tốc độ zoom bằng con lăn',
   'Mouse drag-pan sensitivity': 'Độ nhạy kéo chuột để cuộn',
   'Graphics quality': 'Chất lượng đồ họa',
+  'Turn camera 90° (3D)': 'Xoay camera 90° (3D)',
+  '[ / ]: turn camera': '[ / ]: xoay camera',
+  '3D model credits': 'Tác giả mô hình 3D',
+  'Models from poly.pizza, recoloured, simplified and combined for this game. Thank you to their authors!':
+    'Mô hình từ poly.pizza, đã đổi màu, giảm chi tiết và ghép lại cho game này. Cảm ơn các tác giả!',
+  'Battlefield graphics': 'Đồ họa chiến trường',
+  '2D (classic, fastest)': '2D (bản cũ, nhẹ nhất)',
+  'Low: no shadows (slow machines). Medium: shadows and flash lights. High: ambient occlusion and glow — needs a dedicated graphics card.':
+    'Thấp: không bóng đổ (máy yếu). Vừa: có bóng đổ và ánh chớp. Cao: thêm đổ bóng khe và quầng sáng — cần card đồ họa rời.',
+  '3D graphics are not available on this device: using 2D': 'Máy này không chạy được đồ họa 3D: chuyển sang 2D',
   Low: 'Thấp',
   Medium: 'Vừa',
   High: 'Cao',

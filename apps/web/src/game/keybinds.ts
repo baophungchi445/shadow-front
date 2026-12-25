@@ -69,6 +69,8 @@ export const RESERVED_KEYS = new Set([
   'Equal',
   'NumpadAdd',
   'NumpadSubtract',
+  'BracketLeft',
+  'BracketRight',
   'F10',
   'Tab',
   ...Array.from({ length: 9 }, (_, i) => `Digit${i + 1}`),

@@ -156,6 +156,19 @@ HUD clicks not reaching the battlefield, pause stopping the simulation, surrende
   checkbox gives a "Coast" map with a big sea and no Centre, choice remembered; a Hard AI given a yard and Research Center queues a
   Destroyer.
 
+## v0.21 additions
+
+- Camera (11 checks, real mouse): the four screen edges, slower inner zone, no scrolling over HUD buttons, camera glides
+  to a move order, manual scrolling cancels it, option off, 2D renderer.
+- Models: every unit / building looked at in a contact sheet and in a match; 19 gameplay checks of v0.20 repeated.
+
+## v0.20 additions
+
+- 3D battlefield: driven in Chrome with real mouse / keyboard input (19 checks): click / double click / box select,
+  move order lands on the clicked tile, HQ picking, placement + rotation, attack-move, zoom, pan, camera turn and
+  picking after it, attack order, unseen enemies hidden, 2D ↔ 3D during a match, all quality levels, no console errors.
+  Dev hooks: `window.__sf` (controller), `window.__b3d` (3D renderer), `window.__game` (Phaser).
+
 ## v0.19 additions
 
 - 3D prototype (no unit tests — it only draws an existing simulation): browser script `p3d.cjs` loads

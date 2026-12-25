@@ -2,6 +2,9 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export const GRAPHICS_QUALITIES: GraphicsQuality[] = ['low', 'medium', 'high'];
 
+/** Which renderer draws the battlefield. */
+export type RendererKind = '2d' | '3d';
+
 /** What each graphics quality level draws. */
 export const QUALITY: Record<
   GraphicsQuality,

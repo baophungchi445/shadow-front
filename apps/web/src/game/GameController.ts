@@ -109,6 +109,8 @@ class Emitter<Events extends object> {
 export interface ControllerEvents {
   message: { text: string; tone: 'info' | 'warn' | 'alert' };
   centerCamera: { x: number; y: number };
+  /** Units were sent to a point of the map (the camera may follow). */
+  moveOrder: { x: number; y: number };
   gameOver: MatchResult;
 }
 
@@ -131,6 +133,8 @@ export class GameController {
   /** Called when the formation changes in game (hotkey / buttons) so the setting is saved. */
   onFormation: ((f: Formation) => void) | null = null;
   paused = false;
+  /** Called before every simulation tick (the 3D renderer remembers projectile positions for smooth motion). */
+  beforeTick: (() => void) | null = null;
   /** Simulation speed multiplier (offline only). */
   speed = 1;
   readonly sfx = new Sfx();
@@ -193,6 +197,7 @@ export class GameController {
     let steps = 0;
     const maxSteps = 8 * Math.ceil(this.speed);
     while (this.accumulator >= TICK_MS && steps < maxSteps) {
+      this.beforeTick?.();
       for (const ai of this.ais) ai.update();
       this.world.step();
       this.accumulator -= TICK_MS;
@@ -538,7 +543,7 @@ export class GameController {
       }
       return false;
     }
-    return this.issue({
+    const ok = this.issue({
       type: 'move',
       player: this.humanId,
       units: units.map((u) => u.id),
@@ -547,6 +552,8 @@ export class GameController {
       attackMove,
       formation: this.formation,
     });
+    if (ok) this.events.emit('moveOrder', { x, y });
+    return ok;
   }
 
   setFormation(f: Formation): void {

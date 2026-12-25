@@ -238,6 +238,7 @@ export function CommandPanel({
 }) {
   const kb = useApp((st) => st.settings.keybinds);
   const formation = useApp((st) => st.settings.formation);
+  const is3d = useApp((st) => st.settings.renderer === '3d');
   const t = useT();
   const k = (a: HotkeyAction) => keyLabel(kb[a]);
   if (sel.kind === 'building' && sel.own && sel.research.length) {
@@ -446,6 +447,7 @@ export function CommandPanel({
           'Right-click: move / attack / get in · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed',
           { patrol: k('patrol'), unload: k('unload'), alert: k('alert') },
         )}
+        {is3d && ` · ${t('[ / ]: turn camera')}`}
       </div>
     </div>
   );

@@ -1,7 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo } from 'react';
 import type { MatchConfig } from '@shadow-front/shared-types';
 import { GameController } from '../game/GameController';
-import { PhaserGame } from '../game/PhaserGame';
 import { snapshotHud } from '../game/hudModel';
 import { useApp } from '../stores/appStore';
 import { keyLabel } from '../game/keybinds';
@@ -12,7 +11,12 @@ import { BuildPanel, CommandPanel, SelectionPanel, TeamStatus } from '../compone
 import { FullscreenButton, VolumeSlider } from './InfoPages';
 import { ObjectivesPanel } from '../components/hud/ObjectivesPanel';
 import { FpsCounter } from '../components/hud/FpsCounter';
+import { GraphicsSettings } from '../components/GraphicsSettings';
 import { useT } from '../i18n';
+
+// Each renderer is a large download: only the one in use is loaded.
+const PhaserGame = lazy(() => import('../game/PhaserGame').then((m) => ({ default: m.PhaserGame })));
+const ThreeGame = lazy(() => import('../game/ThreeGame').then((m) => ({ default: m.ThreeGame })));
 
 export function GamePage({ match }: { match: MatchConfig }) {
   const controller = useMemo(() => new GameController(match), [match]);
@@ -85,7 +89,20 @@ export function GamePage({ match }: { match: MatchConfig }) {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-graphite-950">
-      <PhaserGame controller={controller} settings={settings} />
+      <Suspense fallback={null}>
+        {settings.renderer === '3d' ? (
+          <ThreeGame
+            controller={controller}
+            settings={settings}
+            onUnsupported={() => {
+              useApp.getState().updateSettings({ renderer: '2d' });
+              pushToast({ text: '3D graphics are not available on this device: using 2D', tone: 'warn' });
+            }}
+          />
+        ) : (
+          <PhaserGame controller={controller} settings={settings} />
+        )}
+      </Suspense>
       {settings.showFps && <FpsCounter />}
 
       {hud && (
@@ -138,13 +155,14 @@ export function GamePage({ match }: { match: MatchConfig }) {
 
       {menuOpen && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60">
-          <div className="panel w-80 p-5">
+          <div className="panel w-96 p-5">
             <div className="mb-1 font-display text-2xl font-bold tracking-widest text-gray-100">{tr('PAUSED')}</div>
             <div className="mb-4 text-xs text-gray-400">
               {tr('Simulation is paused. Press {key} / F10 to resume.', { key: keyLabel(settings.keybinds.pause) })}
             </div>
-            <div className="mb-4 text-sm">
+            <div className="mb-4 space-y-3 text-sm">
               <VolumeSlider />
+              <GraphicsSettings />
             </div>
             <div className="flex flex-col gap-2">
               <button className="btn btn-primary" onClick={() => openMenu(false)}>

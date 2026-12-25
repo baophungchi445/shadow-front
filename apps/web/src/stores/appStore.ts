@@ -5,7 +5,7 @@ import type { MatchResult } from '../game/GameController';
 import type { Formation } from '@shadow-front/shared-types';
 import { DEFAULT_KEYS, sanitizeKeys, type HotkeyAction } from '../game/keybinds';
 import { FORMATIONS } from '../game/formations';
-import { GRAPHICS_QUALITIES, type GraphicsQuality } from '../game/render/quality';
+import { GRAPHICS_QUALITIES, type GraphicsQuality, type RendererKind } from '../game/render/quality';
 import {
   CAMPAIGN,
   applyMatch,
@@ -37,6 +37,8 @@ export type Screen =
 
 export interface Settings {
   edgeScroll: boolean;
+  /** The camera moves to where units are sent. */
+  followOrders: boolean;
   scrollSpeed: number;
   showFps: boolean;
   /** Sound effects volume 0..1. */
@@ -47,6 +49,10 @@ export interface Settings {
   keybinds: Record<HotkeyAction, string>;
   /** Effects detail: low = few particles, no scorch marks, no anti-aliasing (slow machines). */
   graphicsQuality: GraphicsQuality;
+  /** v0.20: battlefield drawn in 3D (Three.js) or 2D (Phaser). */
+  renderer: RendererKind;
+  /** Quality of the 3D renderer; separate because High needs a dedicated graphics card. */
+  graphicsQuality3d: GraphicsQuality;
   /** Mouse-wheel zoom step multiplier (0.5 – 2). */
   zoomSpeed: number;
   /** Middle-drag panning multiplier (0.5 – 2). */
@@ -64,12 +70,15 @@ const SETTINGS_KEY = 'shadow-front.settings';
 function loadSettings(): Settings {
   const defaults: Settings = {
     edgeScroll: true,
+    followOrders: true,
     scrollSpeed: 1,
     showFps: false,
     volume: 0.6,
     musicVolume: 0.35,
     keybinds: { ...DEFAULT_KEYS },
     graphicsQuality: 'high',
+    renderer: '3d',
+    graphicsQuality3d: 'medium',
     zoomSpeed: 1,
     panSensitivity: 1,
     formation: 'spread',
@@ -92,6 +101,10 @@ function loadSettings(): Settings {
       ...defaults,
       ...stored,
       graphicsQuality: quality,
+      renderer: stored.renderer === '2d' ? '2d' : '3d',
+      graphicsQuality3d: GRAPHICS_QUALITIES.includes(stored.graphicsQuality3d as GraphicsQuality)
+        ? (stored.graphicsQuality3d as GraphicsQuality)
+        : defaults.graphicsQuality3d,
       zoomSpeed: clamp(stored.zoomSpeed, 1),
       panSensitivity: clamp(stored.panSensitivity, 1),
       language: stored.language === 'vi' ? 'vi' : 'en',
