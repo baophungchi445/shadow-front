@@ -12,6 +12,8 @@ import {
 } from '@shadow-front/game-data';
 import type { World } from './world';
 import { canTarget } from './combat';
+import { captureError } from './systems/capture';
+import { usePower } from './systems/powers';
 import type { Building, Unit } from './types';
 import {
   orderMove,
@@ -109,6 +111,8 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
         return fail(`${def.name} is not available to your faction`);
       if (!Number.isInteger(cmd.tx) || !Number.isInteger(cmd.ty)) return fail('Bad position');
       if (!world.requirementsMet(cmd.player, def.requires)) return fail('Requirements not met');
+      if (def.unique && world.playerBuildings(cmd.player).some((b) => b.type === cmd.building))
+        return fail('Only one can be built');
       if (p.credits < def.cost) return fail('Insufficient credits');
       const err = world.placementError(cmd.player, cmd.building, cmd.tx, cmd.ty);
       if (err) return fail(err);
@@ -176,6 +180,25 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
         .sort((a, b) => Math.hypot(a.x - cmd.x, a.y - cmd.y) - Math.hypot(b.x - cmd.x, b.y - cmd.y));
       if (!ready.length) return fail('Smoke grenade not ready');
       const err = world.throwSmoke(ready[0], cmd.x, cmd.y);
+      return err ? fail(err) : ok;
+    }
+    case 'capture': {
+      const units = ownedUnits(world, cmd.player, cmd.units).filter((u) => u.def.captures);
+      if (!units.length) return fail('Only engineers can capture buildings');
+      const b = world.get(cmd.target);
+      const err = captureError(world, cmd.player, b);
+      if (err || !b) return fail(err ?? 'Invalid target');
+      if (!world.isVisibleTo(world.players[cmd.player].team, b)) return fail('Target not visible');
+      for (const u of units) {
+        u.order = { type: 'capture', target: b.id, work: 0 };
+        u.targetId = null;
+        pathTo(world, u, b.x, b.y);
+      }
+      return ok;
+    }
+    case 'power': {
+      if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');
+      const err = usePower(world, cmd.player, cmd.power, cmd.x, cmd.y);
       return err ? fail(err) : ok;
     }
     case 'deploy': {

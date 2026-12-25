@@ -14,10 +14,10 @@ export const QUALITY_SETTINGS: Record<
   Quality,
   { pixelRatio: number; shadows: number; ao: boolean; bloom: boolean; msaa: number; particles: number; lights: number; keepEvery: number }
 > = {
-  // Measured on an Intel UHD 730 (v0.19): an MSAA half-float post chain and bloom cost about half the frame rate, so
-  // only High uses post-processing; Low / Medium draw straight to the screen (native anti-aliasing).
+  // Measured on an Intel UHD 730 (v0.19): an MSAA half-float post chain and bloom cost about half the frame rate. Low
+  // draws straight to the screen (native anti-aliasing); Medium has bloom but drops it when the GPU cannot keep up.
   low: { pixelRatio: 0.85, shadows: 0, ao: false, bloom: false, msaa: 0, particles: 1200, lights: 0, keepEvery: 3 },
-  medium: { pixelRatio: 1.25, shadows: 2048, ao: false, bloom: false, msaa: 0, particles: 3000, lights: 2, keepEvery: 2 },
+  medium: { pixelRatio: 1.25, shadows: 2048, ao: false, bloom: true, msaa: 2, particles: 3000, lights: 2, keepEvery: 2 },
   high: { pixelRatio: 2, shadows: 4096, ao: true, bloom: true, msaa: 4, particles: 6000, lights: 8, keepEvery: 1 },
 };
 
@@ -40,8 +40,8 @@ interface Lighting {
 
 const LIGHTING: Record<TimeOfDay, Record<Mood, Lighting>> = {
   day: {
-    temperate: { sun: 0xfff1dc, sunI: 3.5, sky: 0xa4c6f2, ground: 0x5a4c36, hemiI: 0.8, fog: 0xb9c6cf, env: 0.45, exposure: 1.0, glow: 0.9, sat: 1.12, contrast: 1.1, sunElev: 48 },
-    desert: { sun: 0xffeed6, sunI: 3.5, sky: 0xb4cdf0, ground: 0x7a5d3a, hemiI: 0.75, fog: 0xd9c9ac, env: 0.4, exposure: 1.0, glow: 0.9, sat: 1.18, contrast: 1.14, sunElev: 50 },
+    temperate: { sun: 0xfff1dc, sunI: 3.5, sky: 0xa4c6f2, ground: 0x6a5c44, hemiI: 1.25, fog: 0xb9c6cf, env: 0.6, exposure: 1.0, glow: 0.9, sat: 1.12, contrast: 1.1, sunElev: 48 },
+    desert: { sun: 0xffeed6, sunI: 3.5, sky: 0xb4cdf0, ground: 0x7a5d3a, hemiI: 1.15, fog: 0xd9c9ac, env: 0.55, exposure: 1.0, glow: 0.9, sat: 1.18, contrast: 1.14, sunElev: 50 },
     snow: { sun: 0xf1f4ff, sunI: 2.8, sky: 0xaecbf2, ground: 0x8892a0, hemiI: 1.0, fog: 0xc8d3dd, env: 0.5, exposure: 0.95, glow: 0.9, sat: 1.15, contrast: 1.1, sunElev: 32 },
   },
   dusk: {
@@ -227,7 +227,12 @@ export class Stage {
         composer.addPass(this.gtao);
       }
       if (s.bloom) {
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.5, 1.05);
+        this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.5, 0.45, 1.0);
+        if (q !== 'high') {
+          // The glow is blurred anyway: a quarter of the pixels looks the same and costs a third.
+          const setSize = this.bloom.setSize.bind(this.bloom);
+          this.bloom.setSize = (bw, bh) => setSize(bw / 2, bh / 2);
+        }
         composer.addPass(this.bloom);
       }
       composer.addPass(new OutputPass());
@@ -235,6 +240,30 @@ export class Stage {
     }
     this.resize();
     this.applyGrade();
+  }
+
+  /**
+   * Builds every shader before the first frame, in parallel where the browser can, so a match does not open with a
+   * frozen screen. Gives up waiting after a while: what is missing is then built when it is first drawn.
+   */
+  async prepare(): Promise<void> {
+    // Shaders depend on where they draw to.
+    this.renderer.setRenderTarget(this.composer?.renderTarget1 ?? null);
+    const ready = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 12000))]);
+  }
+
+  private frame = 0;
+
+  /** Turns off post-processing on a GPU that is too slow for it (until the quality is changed). False when there is none. */
+  dropPost(): boolean {
+    if (!this.composer || this.quality === 'high') return false;
+    this.composer.dispose();
+    this.composer = null;
+    this.gtao = null;
+    this.bloom = null;
+    return true;
   }
 
   /** Changes the render resolution without rebuilding anything else. */
@@ -309,6 +338,9 @@ export class Stage {
   }
 
   render(): void {
+    // Shadows every other frame below High (the shadow map keeps the light matrix it was drawn with).
+    this.frame++;
+    this.renderer.shadowMap.autoUpdate = this.quality === 'high' || this.frame % 2 === 0;
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }

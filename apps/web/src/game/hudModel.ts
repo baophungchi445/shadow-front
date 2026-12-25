@@ -1,9 +1,12 @@
-import type { BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
+import { powerCharge } from '@shadow-front/game-core';
+import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   BALANCE,
   BUILDABLE,
   buildingAvailableTo,
   BUILDINGS,
+  POWERS,
+  POWER_IDS,
   FACTIONS,
   RESEARCH,
   RESEARCH_IDS,
@@ -24,6 +27,8 @@ export interface BuildOption {
   available: boolean;
   reason: string | null;
   constructing: number | null;
+  /** Listed under defenses in the build menu. */
+  defense: boolean;
 }
 
 export interface UnitOption {
@@ -57,6 +62,51 @@ export interface UnitUpgradeOption {
   progress: number | null;
   available: boolean;
   reason: string | null;
+}
+
+/** Everything one kind of producer can train, whatever is selected. */
+export interface ProductionTab {
+  producer: 'barracks' | 'war-factory' | 'airfield' | 'naval-yard';
+  options: UnitOption[];
+  /** Queues of all these producers, one after the other; `progress` > 0 = being built now. */
+  queue: { type: UnitTypeId; progress: number; building: EntityId }[];
+}
+
+const PRODUCERS: ProductionTab['producer'][] = ['barracks', 'war-factory', 'airfield', 'naval-yard'];
+
+function productionTabs(c: GameController): ProductionTab[] {
+  const w = c.world;
+  const pid = c.humanId;
+  const me = c.human;
+  return PRODUCERS.map((producer) => {
+    const all = w.playerBuildings(pid).filter((b) => b.type === producer);
+    const ready = all.filter((b) => b.complete);
+    const options = (Object.keys(UNITS) as UnitTypeId[])
+      .filter((t) => UNITS[t].producedBy === producer && availableTo(t, me.faction))
+      .map((t): UnitOption => {
+        const def = UNITS[t];
+        const cost = w.unitCost(pid, t);
+        const reason = !all.length
+          ? `Requires ${BUILDINGS[producer].name}`
+          : !ready.length
+            ? 'Under construction'
+            : !w.requirementsMet(pid, def.requires)
+              ? `Requires ${def.requires.map((r) => BUILDINGS[r].name).join(', ')}`
+              : ready.every((b) => b.queue.length >= BALANCE.maxQueue)
+                ? 'Queue full'
+                : w.overCap(pid, t)
+                  ? `Unit limit (${w.unitCap})`
+                  : me.credits < cost
+                    ? 'Insufficient credits'
+                    : null;
+        const queued = ready.reduce((n, b) => n + b.queue.filter((q) => q === t).length, 0);
+        return { type: t, name: def.name, cost, available: reason === null, reason, queued };
+      });
+    const queue = ready.flatMap((b) =>
+      b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id })),
+    );
+    return { producer, options, queue };
+  });
 }
 
 export interface QueueItem {
@@ -116,6 +166,10 @@ export type SelectionInfo =
     };
 
 export interface HudSnapshot {
+  /** Commander powers (v0.24): charge 0..1, seconds left; `reason` = why it is not available at all. */
+  powers: { id: PowerId; name: string; description: string; charge: number; seconds: number; ready: boolean; active: boolean; reason: string | null }[];
+  /** Every superweapon standing on the map, ours and theirs (public, like the original genre rule). */
+  superweapons: { player: number; name: string; color: number; seconds: number }[];
   credits: number;
   powerProduced: number;
   powerUsed: number;
@@ -130,6 +184,7 @@ export interface HudSnapshot {
   commandMode: string;
   selection: SelectionInfo;
   build: BuildOption[];
+  production: ProductionTab[];
   army: { units: number; buildings: number };
   points: { owned: number; total: number };
   /** Capture the Flag only. */
@@ -176,6 +231,8 @@ function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown })
       return 'Retreating';
     case 'board':
       return 'Getting in';
+    case 'capture':
+      return 'Capturing';
     default:
       return 'Idle';
   }
@@ -194,9 +251,11 @@ export function snapshotHud(c: GameController): HudSnapshot {
       const reqOk = w.requirementsMet(pid, def.requires);
       const reason = !reqOk
         ? `Requires ${def.requires.map((r) => BUILDINGS[r].name).join(', ')}`
-        : me.credits < def.cost
-          ? 'Insufficient credits'
-          : null;
+        : def.unique && w.playerBuildings(pid).some((b) => b.type === type)
+          ? 'Only one can be built'
+          : me.credits < def.cost
+            ? 'Insufficient credits'
+            : null;
       return {
         type,
         name: def.name,
@@ -205,6 +264,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
         available: reason === null,
         reason,
         constructing: constructing.get(type) ?? null,
+        defense: def.weapon !== null || type === 'wall' || !!def.unique,
       };
     },
   );
@@ -387,7 +447,25 @@ export function snapshotHud(c: GameController): HudSnapshot {
     }
   }
 
+  const left = (id: PowerId, p: number) => Math.ceil(((1 - powerCharge(w, p, id)) * POWERS[id].cooldown) / TICK_RATE);
   return {
+    powers: POWER_IDS.map((id) => {
+      const def = POWERS[id];
+      const have = w.hasCompleted(pid, def.requires);
+      return {
+        id,
+        name: def.name,
+        description: def.description,
+        charge: powerCharge(w, pid, id),
+        seconds: left(id, pid),
+        ready: have && powerCharge(w, pid, id) >= 1,
+        active: c.commandMode === 'power' && c.aiming === id,
+        reason: have ? null : `Requires ${BUILDINGS[def.requires].name}`,
+      };
+    }),
+    superweapons: w.players
+      .filter((p) => !p.defeated && w.hasCompleted(p.id, POWERS['missile-strike'].requires))
+      .map((p) => ({ player: p.id, name: p.name, color: p.color, seconds: left('missile-strike', p.id) })),
     credits: Math.floor(me.credits),
     powerProduced: me.powerProduced,
     powerUsed: me.powerUsed,
@@ -401,6 +479,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     commandMode: c.commandMode,
     selection,
     build,
+    production: productionTabs(c),
     army: { units: w.playerUnits(pid).length, buildings: w.playerBuildings(pid).length },
     supply: { used: w.supplyUsed(pid), cap: w.unitCap },
     ctf:

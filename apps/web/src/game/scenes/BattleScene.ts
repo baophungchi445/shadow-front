@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
-import { BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { Hotkeys } from '../hotkeys';
 import type { HotkeyAction } from '../keybinds';
 import { frontOf, mapScreenBounds, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
@@ -206,6 +206,11 @@ export class BattleScene extends Phaser.Scene {
     if (c.commandMode === 'forceFire') {
       this.forceFire(p);
       c.commandMode = 'none';
+      return;
+    }
+    if (c.commandMode === 'power') {
+      const w = this.worldAt(p);
+      if (c.firePower(w.x, w.y)) c.commandMode = 'none';
       return;
     }
     if (c.commandMode === 'smoke') {
@@ -457,6 +462,14 @@ export class BattleScene extends Phaser.Scene {
     for (const [id, v] of this.buildingViews) {
       const b = v.building;
       const visible = !b.dead && world.isVisibleTo(team, b);
+      // Captured: drawn again in the new owner's colour.
+      if (!b.dead && b.owner !== v.owner) {
+        v.destroy();
+        const next = new BuildingView(this, b, this.colorOf(b.owner), world.map);
+        next.seen = v.seen;
+        this.buildingViews.set(id, next);
+        continue;
+      }
       if (visible) v.seen = true;
       // Dead buildings: own/visible ones vanish now, enemy ghosts persist until the area is re-scouted.
       if (b.dead || !world.entities.has(id)) {
@@ -503,7 +516,11 @@ export class BattleScene extends Phaser.Scene {
         case 'hit': {
           if (!world.fog.isVisible(team, e.x, e.y)) break;
           const s = worldToScreen(e.x, e.y);
-          this.fx.impact(s.x, s.y, e.weapon, e.splash);
+          if (e.splash >= 4) {
+            this.fx.explosion(s.x, s.y, 5);
+            for (let i = 0; i < 10; i++) this.fx.explosion(s.x + Math.cos(i * 0.628) * 110, s.y + Math.sin(i * 0.628) * 55, 1.6);
+            sfx.play('explosionBig', 1);
+          } else this.fx.impact(s.x, s.y, e.weapon, e.splash);
           break;
         }
         case 'terrainDestroyed': {
@@ -628,6 +645,23 @@ export class BattleScene extends Phaser.Scene {
       }
       sm.fillStyle(0xd0cec8, 0.25 * fade);
       sm.fillEllipse(p.x, p.y - 20, s.radius * 70, s.radius * 38);
+    }
+
+    // Commander powers: aiming circle, strikes under way.
+    const target = (x: number, y: number, r: number, color: number, alpha: number) => {
+      const s = worldToScreen(x, y);
+      g.lineStyle(2.5, color, alpha);
+      g.strokeEllipse(s.x, s.y, r * 90, r * 45);
+      g.lineStyle(1.5, color, alpha * 0.6);
+      g.strokeEllipse(s.x, s.y, r * 45, r * 22);
+    };
+    if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
+      const at = this.worldAt(this.input.activePointer);
+      target(at.x, at.y, POWERS[c.aiming].radius, 0xffc23a, 0.9);
+    }
+    for (const s of world.strikes) {
+      if (world.tick >= s.impact || (s.team !== c.team && s.power === 'airstrike' && !world.fog.isVisible(c.team, s.x, s.y))) continue;
+      target(s.x, s.y, POWERS[s.power].radius, 0xe04848, 0.5 + 0.4 * Math.sin(world.tick * 0.5));
     }
 
     for (const id of c.selection) {

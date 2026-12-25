@@ -256,6 +256,18 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - `BALANCE.navalSeaMin` (300): open-sea threshold shared by the AI and `navalInfo` (map editor harbour check: 3×3 open ground within 14
   tiles of a spawn with ≥ 2 sea tiles along its edges).
 
+## 5s. v0.24 additions
+
+- **Commander powers** (`power` command, `game-data/powers.ts`), each charged by a building:
+  Recon Scan (Radar Station, 75 s, reveals radius 8), Airstrike (Airfield, 150 s, arrives after 3 s, radius 3.5),
+  Ballistic Missile (Missile Silo, 360 s, lands after 6 s, radius 5, 2400 damage).
+- **Missile Silo**: 3×3, 3000 credits, −120 power, requires Research Center, one per player.
+- **Crushing**: moving ground vehicles with heavy armour kill enemy infantry they drive over.
+- **Capture** (`capture` command): an Engineer takes an enemy building after working next to it for 60 ticks (3 s) and is used up.
+  Headquarters only below 50% health.
+- **AI**: uses all powers; engineers capture buildings within 12 tiles; Hard / Insane save for a silo after 12 minutes while
+  they have at least 12 armed units.
+
 ## 6. Fog of War
 
 - Per team: `explored` (ever seen) and `visible` (seen now) bitsets, recomputed at 4 Hz from vision radius of units and buildings.

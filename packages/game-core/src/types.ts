@@ -6,6 +6,7 @@ import type {
   FactionId,
   Personality,
   PlayerId,
+  PowerId,
   ResearchId,
   TeamId,
   UnitDef,
@@ -32,7 +33,9 @@ export type Order =
   | { type: 'hold' }
   | { type: 'retreat'; x: number; y: number }
   /** Walking to a transport / bunker to get in. */
-  | { type: 'board'; carrier: EntityId };
+  | { type: 'board'; carrier: EntityId }
+  /** Engineer taking over an enemy building; `work` counts the ticks spent on it. */
+  | { type: 'capture'; target: EntityId; work: number };
 
 interface EntityBase {
   id: EntityId;
@@ -106,6 +109,24 @@ export interface SmokeCloud {
   radius: number;
   /** Tick on which it disappears. */
   until: number;
+}
+
+/** A commander power on its way (v0.24). */
+export interface Strike {
+  id: number;
+  power: Exclude<PowerId, 'recon-scan'>;
+  owner: PlayerId;
+  team: TeamId;
+  x: number;
+  y: number;
+  /** Where the planes or the missile come from, and their heading. */
+  fromX: number;
+  fromY: number;
+  angle: number;
+  start: number;
+  /** Tick of the first blast. */
+  impact: number;
+  blasts: { x: number; y: number; tick: number }[];
 }
 
 export interface Building extends EntityBase {
@@ -204,6 +225,8 @@ export interface Player {
   researched: ResearchId[];
   /** Unit types upgraded at their producing building (v0.11). */
   unitUpgrades: UnitTypeId[];
+  /** Ticks each commander power has been charging. */
+  powers: Partial<Record<PowerId, number>>;
   /** Survival wave attacker: has no base, is driven by the wave system (not an AI Commander). */
   raider: boolean;
 }

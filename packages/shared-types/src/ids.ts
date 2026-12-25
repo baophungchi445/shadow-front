@@ -66,7 +66,12 @@ export type BuildingTypeId =
   | 'oil-derrick'
   | 'bastion'
   // v0.13 naval
-  | 'naval-yard';
+  | 'naval-yard'
+  // v0.24 superweapon
+  | 'missile-silo';
+
+/** Commander powers (v0.24). */
+export type PowerId = 'recon-scan' | 'airstrike' | 'missile-strike';
 
 export type ResearchId =
   | 'composite-armor'

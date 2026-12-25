@@ -29,7 +29,7 @@ export class CameraRig {
     /** false: the owner handles the input and calls `pan` / `zoomAt` / `turn` (the game). */
     listen = true,
   ) {
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
     if (!listen) return;
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.tagName === 'SELECT') return;
@@ -152,10 +152,10 @@ export class CameraRig {
     c.lookAt(this.target);
   }
 
-  /** `lift`: pixels the target sits above the middle of the screen (room for the HUD at the bottom). */
-  resize(w: number, h: number, lift = 0): void {
+  /** `lift` / `side`: pixels the target sits above / left of the middle of the screen (room for the HUD). */
+  resize(w: number, h: number, lift = 0, side = 0): void {
     this.camera.aspect = w / h;
-    if (lift) this.camera.setViewOffset(w, h, 0, lift, w, h);
+    if (lift || side) this.camera.setViewOffset(w, h, side, lift, w, h);
     this.camera.updateProjectionMatrix();
   }
 }

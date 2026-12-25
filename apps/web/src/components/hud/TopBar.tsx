@@ -1,5 +1,4 @@
 import type { HudSnapshot } from '../../game/hudModel';
-import { GAME_SPEEDS } from '../../game/GameController';
 import { useT } from '../../i18n';
 
 function fmtTime(s: number): string {
@@ -7,46 +6,15 @@ function fmtTime(s: number): string {
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function TopBar({
-  hud,
-  onMenu,
-  onSpeed,
-}: {
-  hud: HudSnapshot;
-  onMenu: () => void;
-  onSpeed: (s: number) => void;
-}) {
+export function TopBar({ hud }: { hud: HudSnapshot }) {
   const t = useT();
-  const low = hud.powerUsed > hud.powerProduced;
-  const ratio = hud.powerProduced ? Math.min(1, hud.powerUsed / hud.powerProduced) : 1;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-2">
-      <div className="panel pointer-events-auto flex items-center gap-4 px-3 py-1.5">
+    <div className="pointer-events-none absolute left-0 right-[272px] top-0 flex items-start justify-between gap-3 p-2">
+      <div className="console-panel pointer-events-auto flex items-center gap-4 px-3 py-1.5">
         <div className="font-display text-lg font-bold tracking-[0.2em] text-gray-100">
           SHADOW<span className="text-mil-500"> FRONT</span>
         </div>
         <div className="h-6 w-px bg-graphite-600" />
-        <div className="flex items-center gap-2" title={t('Credits')}>
-          <span className="text-warn-400">◆</span>
-          <span className="font-display text-lg font-semibold tabular-nums text-gray-100">
-            {hud.credits.toLocaleString()}
-          </span>
-        </div>
-        <div className="flex items-center gap-2" title={t('Power used / produced')}>
-          <span className={low ? 'text-alert-500' : 'text-mil-400'}>⚡</span>
-          <div className="h-2 w-20 overflow-hidden rounded bg-graphite-700">
-            <div
-              className={`h-full ${low ? 'bg-alert-500' : ratio > 0.85 ? 'bg-warn-500' : 'bg-mil-500'}`}
-              style={{ width: `${Math.round(ratio * 100)}%` }}
-            />
-          </div>
-          <span className={`font-display text-sm tabular-nums ${low ? 'text-alert-500' : 'text-gray-300'}`}>
-            {hud.powerUsed}/{hud.powerProduced}
-          </span>
-          {low && (
-            <span className="font-display text-xs font-bold uppercase text-alert-500">{t('Low power')}</span>
-          )}
-        </div>
         <div
           className="flex items-center gap-1.5"
           title={t('Population used / limit (queued units included)')}
@@ -73,7 +41,7 @@ export function TopBar({
         </div>
       </div>
 
-      <div className="panel pointer-events-auto px-4 py-1 text-center">
+      <div className="console-panel pointer-events-auto px-4 py-1 text-center">
         <div className="font-display text-xl font-semibold tabular-nums text-gray-100">
           {fmtTime(hud.time)}
         </div>
@@ -126,7 +94,7 @@ export function TopBar({
       <div className="pointer-events-auto flex gap-2">
         {(hud.conditions.weather !== 'clear' || hud.conditions.dayTime !== 'day') && (
           <div
-            className="panel flex items-center gap-1 px-2 text-sm text-gray-300"
+            className="console-panel flex items-center gap-1 px-2 text-sm text-gray-300"
             data-testid="conditions"
             title={t('Vision {n}% of normal', { n: Math.round(hud.conditions.vision * 100) })}
           >
@@ -139,24 +107,6 @@ export function TopBar({
             </span>
           </div>
         )}
-        <div className="panel flex items-center gap-0.5 p-0.5" title={t('Game speed (- / =)')}>
-          {GAME_SPEEDS.map((s) => (
-            <button
-              key={s}
-              onClick={() => onSpeed(s)}
-              className={`rounded px-2 py-1 font-display text-sm font-semibold tabular-nums transition-colors ${
-                hud.speed === s
-                  ? 'bg-mil-600 text-white'
-                  : 'text-gray-400 hover:bg-graphite-700 hover:text-gray-100'
-              }`}
-            >
-              ×{s}
-            </button>
-          ))}
-        </div>
-        <button className="btn" onClick={onMenu} title={t('Menu (P / F10)')}>
-          {t('☰ Menu')}
-        </button>
       </div>
     </div>
   );

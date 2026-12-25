@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { MapDef, TileKind } from '@shadow-front/shared-types';
 import type { FogOfWarLayer } from './fow';
+import { HOUSE_KINDS, houseGeometry } from './city';
 import { propGeometry } from './models';
+import { bothSides, bushGeometry, firGeometry, foliageTexture, grassGeometry, palmGeometry, treeGeometry } from './foliage';
+import { grassTexture, gravelTexture, roadTexture } from './ground';
 
 /** Height of a hill plateau above the plain (tiles). */
 export const HILL_H = 0.6;
@@ -13,8 +16,8 @@ export const WATER_Y = -0.12;
 const RES = 3;
 
 const GROUND: Record<TileKind, number> = {
-  sand: 0xbfab86,
-  grass: 0x64783f,
+  sand: 0xb39c74,
+  grass: 0x6f7a3e,
   road: 0x4e4c47,
   concrete: 0x86867f,
   rock: 0x7b6a52,
@@ -59,7 +62,7 @@ function spline(d: number): number {
 /** Size (tiles) of the map areas scenery is grouped in. */
 const AREA = 12;
 
-const CITY = ['city0', 'city1', 'city2', 'city3', 'city4'];
+const CITY = Array.from({ length: HOUSE_KINDS }, (_, i) => i);
 
 /** Lambert materials get no light from the sky environment: brightened to match the others. */
 const AMBIENT = new THREE.Color(1.2, 1.2, 1.22);
@@ -74,7 +77,7 @@ export class Terrain {
   constructor(
     private map: MapDef,
     private readonly fow: FogOfWarLayer,
-    private readonly snowy: boolean,
+    readonly snowy: boolean,
   ) {
     this.build();
   }
@@ -91,14 +94,26 @@ export class Terrain {
    * come out as soft curves instead of a saw-tooth.
    */
   private mask(x: number, y: number, test: (k: TileKind) => boolean): number {
+    return this.maskAt(x, y, (tx, ty) => test(this.tile(tx, ty)));
+  }
+
+  private maskAt(x: number, y: number, test: (tx: number, ty: number) => boolean): number {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
     let sum = 0;
     for (let j = -1; j <= 1; j++) {
       const wy = spline(y - cy - j - 0.5);
-      for (let i = -1; i <= 1; i++) if (test(this.tile(cx + i, cy + j))) sum += wy * spline(x - cx - i - 0.5);
+      for (let i = -1; i <= 1; i++) if (test(cx + i, cy + j)) sum += wy * spline(x - cx - i - 0.5);
     }
     return sum;
+  }
+
+  /** Part of a road at least two tiles wide; narrower ones are dirt tracks. */
+  private paved(tx: number, ty: number): boolean {
+    const road = (x: number, y: number) => this.tile(x, y) === 'road';
+    if (!road(tx, ty)) return false;
+    for (const x of [tx - 1, tx]) for (const y of [ty - 1, ty]) if (road(x, y) && road(x + 1, y) && road(x, y + 1) && road(x + 1, y + 1)) return true;
+    return false;
   }
 
   /** 0 on land .. 1 in deep water; stays 0 on one-tile bridges and causeways. */
@@ -126,7 +141,30 @@ export class Terrain {
       d.dispose();
     }
     this.decor = this.buildDecor();
-    this.decor.forEach((d) => this.group.add(d));
+    for (const d of this.decor) {
+      this.plots.forEach((p) => this.clearFrom(d, p));
+      this.group.add(d);
+    }
+  }
+
+  /** Removes scenery from the plot of a new building. */
+  clear(x: number, y: number, w: number, h: number): void {
+    this.plots.push([x, y, w, h]);
+    this.decor.forEach((d) => this.clearFrom(d, [x, y, w, h]));
+  }
+
+  private readonly plots: [number, number, number, number][] = [];
+
+  private clearFrom(d: THREE.InstancedMesh, [x, y, w, h]: [number, number, number, number]): void {
+    const a = d.instanceMatrix.array;
+    let hit = false;
+    for (let i = 0; i < d.count; i++) {
+      const o = i * 16;
+      if (Math.abs(a[o + 12] - x) > w / 2 + 0.15 || Math.abs(a[o + 14] - y) > h / 2 + 0.15) continue;
+      a.fill(0, o, o + 12);
+      hit = true;
+    }
+    if (hit) d.instanceMatrix.needsUpdate = true;
   }
 
   update(time: number): void {
@@ -136,19 +174,78 @@ export class Terrain {
   private build(): void {
     // Lambert: the ground fills the screen, and physically based shading costs ~40 % more on integrated GPUs.
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, color: AMBIENT });
-    const detail = { uDetail: { value: detailTexture() } };
+    const { width: W, height: H } = this.map;
+    const detail = {
+      uDetail: { value: detailTexture() },
+      uGrass: { value: grassTexture() },
+      uGravel: { value: gravelTexture() },
+      uRoad: { value: roadTexture(this.map, (x, y) => this.maskAt(x, y, (i, j) => this.paved(i, j))) },
+      uRoadSize: { value: new THREE.Vector2(W, H) },
+    };
     this.fow.patch(mat, (shader) => {
       Object.assign(shader.uniforms, detail);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 aKind;\nvarying vec4 vKind;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKind = aKind;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;\nvec2 groundSlope;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail, uGrass, uGravel, uRoad;\nuniform vec2 uRoadSize;\nvarying vec4 vKind;\nvec2 groundSlope;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
   // Grain (r = height, g / b = its slope) at two scales; the second one is turned so the tiling does not show.
   vec3 d1 = texture2D(uDetail, vWPos.xz * 0.45).rgb;
   vec3 d2 = texture2D(uDetail, mat2(0.8, 0.6, -0.6, 0.8) * vWPos.xz * 0.11).rgb;
-  diffuseColor.rgb *= (0.62 + 0.76 * d1.r) * (0.8 + 0.4 * d2.r);
-  groundSlope = (d1.gb - 0.5) * 1.5 + (d2.gb - 0.5) * 0.5;`,
+  float bump = 1.0;
+  {
+    vec2 p = vWPos.xz;
+    float n1 = texture2D(uDetail, p * 0.021).r;
+    float n2 = texture2D(uDetail, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.06).r;
+    float n = n1 * 0.6 + n2 * 0.4;
+    vec3 grassC = texture2D(uGrass, p * 0.36).rgb;
+    vec3 gravelC = texture2D(uGravel, mat2(0.96, 0.28, -0.28, 0.96) * p * 0.34).rgb;
+    float grain = dot(gravelC, vec3(0.333)) / 0.36;
+    vec3 b = diffuseColor.rgb;
+    // Loose ground of every kind: its own colour, with grains and pebbles.
+    vec3 loose = b * mix(vec3(1.0), gravelC / 0.36, 0.85);
+    loose *= 0.82 + 0.4 * smoothstep(0.42, 0.6, n);
+    // Turf grows over it in ragged patches; dry and lush areas.
+    float turf = vKind.x;
+    float worn = smoothstep(0.545, 0.6, n + (grain - 1.0) * 0.05);
+    float cover = smoothstep(0.42, 0.58, turf + (dot(grassC, vec3(1.6)) - 0.24) * 0.5 + (n - 0.5) * 0.5 - worn * 0.62);
+    vec3 turfC = grassC * mix(vec3(1.2, 1.38, 1.0), vec3(1.6, 1.55, 1.05), smoothstep(0.44, 0.56, n2 * 0.5 + n1 * 0.5));
+    turfC *= 0.82 + 0.4 * smoothstep(0.36, 0.62, d2.r * 0.4 + n2 * 0.6);
+    vec3 soil = mix(loose, vec3(0.21, 0.16, 0.095) * gravelC / 0.36, turf);
+    b = mix(soil, turfC, cover);
+    // Paved yards: slabs with dark joints and stains.
+    float slab = smoothstep(0.35, 0.6, vKind.y);
+    vec2 cell = abs(fract(p) - 0.5);
+    float joint = smoothstep(0.462, 0.482, max(cell.x, cell.y));
+    float shade = fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 slabC = vec3(0.185, 0.18, 0.165) * (0.78 + shade * 0.3) * (0.7 + 0.32 * grain) * (0.72 + 0.56 * smoothstep(0.38, 0.6, n2)) * (1.0 - joint * 0.62);
+    b = mix(b, slabC, slab);
+    // Roads: asphalt between kerbs, with edge lines and a dashed middle.
+    vec4 road = texture2D(uRoad, p / uRoadSize);
+    float e = (road.r - 0.5) * 2.0;
+    float on = smoothstep(-0.012, 0.012, e) * (1.0 - slab);
+    float aa = 0.012;
+    float shoulder = smoothstep(-0.5, 0.0, e + (n - 0.5) * 0.5) * (1.0 - on) * (1.0 - slab);
+    b = mix(b, vec3(0.25, 0.2, 0.135) * gravelC / 0.36, shoulder * 0.75);
+    vec3 asphalt = vec3(0.075, 0.075, 0.077) * (0.7 + 0.34 * grain) * (0.85 + 0.35 * smoothstep(0.38, 0.62, n2));
+    float wear = smoothstep(0.25, 0.5, d2.r) * (0.7 + 0.3 * grain);
+    float line = smoothstep(0.215, 0.215 + aa, e) * (1.0 - smoothstep(0.255, 0.255 + aa, e));
+    float middle = (1.0 - smoothstep(0.07, 0.11, road.g)) * smoothstep(0.35, 0.65, road.b);
+    asphalt = mix(asphalt, vec3(0.5, 0.49, 0.44), max(line, middle) * wear * 0.85);
+    float kerb = 1.0 - smoothstep(0.1, 0.1 + aa, e);
+    float stone = smoothstep(0.42, 0.47, abs(fract((p.x + p.y) * 2.0) - 0.5));
+    asphalt = mix(asphalt, vec3(0.34, 0.325, 0.29) * (0.7 + 0.3 * grain) * (1.0 - stone * 0.5), kerb);
+    asphalt *= 1.0 - 0.55 * smoothstep(0.1, 0.125, e) * (1.0 - smoothstep(0.125, 0.19, e));
+    b = mix(b, asphalt, on);
+    bump = mix(1.0, 0.3, max(on, slab));
+    diffuseColor.rgb = b;
+  }
+  diffuseColor.rgb *= mix(1.0, (0.72 + 0.56 * d1.r) * (0.85 + 0.3 * d2.r), bump);
+  groundSlope = (d1.gb - 0.5) * 1.5 + (d2.gb - 0.5) * 0.5;
+  groundSlope *= bump;`,
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -191,11 +288,14 @@ export class Terrain {
     const ny = H * RES + 1;
     const pos = new Float32Array(nx * ny * 3);
     const col = new Float32Array(nx * ny * 3);
+    // x = share of turf, y = share of paving.
+    const kind = new Float32Array(nx * ny * 4);
     const c = new THREE.Color();
     const acc = new THREE.Color();
     const kinds = Object.keys(GROUND) as TileKind[];
     const share = new Map<TileKind, number>();
-    const palette = new Map(kinds.map((k) => [k, new THREE.Color(GROUND[k])]));
+    // On snow maps the floor of a wood is trodden snow, not grass.
+    const palette = new Map(kinds.map((k) => [k, new THREE.Color(this.snowy && k === 'forest' ? 0xb9bdb8 : GROUND[k])]));
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         const x = i / RES;
@@ -222,13 +322,16 @@ export class Terrain {
         acc.setRGB(0, 0, 0);
         let wsum = 0;
         for (const [t, w0] of share) {
-          const w = w0 * w0 * w0 * (t === 'road' || t === 'concrete' ? 2 : 1);
+          // Roads and paving are drawn by the shader: they do not stain the ground beside them.
+          const w = w0 * w0 * w0 * (t === 'road' || t === 'concrete' ? 0.02 : 1);
           const p = palette.get(t)!;
           acc.r += p.r * w;
           acc.g += p.g * w;
           acc.b += p.b * w;
           wsum += w;
         }
+        kind[k * 4] = (share.get('grass') ?? 0) + (this.snowy ? 0 : (share.get('forest') ?? 0)) + (share.get('hill') ?? 0) * 0.45;
+        kind[k * 4 + 1] = (share.get('concrete') ?? 0) + (share.get('urban') ?? 0);
         c.setRGB(acc.r / wsum, acc.g / wsum, acc.b / wsum);
         // Large-scale variation (patches of dry / lush ground) and fine grain.
         const v = 0.82 + n * 0.32 + (hash(i * 3.1, j * 1.7) - 0.5) * 0.06;
@@ -249,6 +352,7 @@ export class Terrain {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aKind', new THREE.BufferAttribute(kind, 4));
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
@@ -283,7 +387,7 @@ export class Terrain {
 
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.36,
+      roughness: 0.22,
       metalness: 0.0,
       transparent: true,
       opacity: 0.9,
@@ -304,8 +408,8 @@ uniform vec2 uWaterSize;`,
           '#include <color_fragment>',
           `#include <color_fragment>
   float shoreV = texture2D(uShore, vWPos.xz / uWaterSize).r;
-  vec3 deep = vec3(0.012, 0.06, 0.1);
-  vec3 shallow = vec3(0.06, 0.2, 0.2);
+  vec3 deep = vec3(0.006, 0.075, 0.17);
+  vec3 shallow = vec3(0.04, 0.34, 0.38);
   diffuseColor.rgb = mix(deep, shallow, smoothstep(0.3, 1.0, shoreV));
   // Thin, broken foam line right at the shore.
   float foamN = sin(vWPos.x * 9.0 + uTime * 1.7) * sin(vWPos.z * 8.3 - uTime * 1.3);
@@ -315,7 +419,7 @@ uniform vec2 uWaterSize;`,
   diffuseColor.a = mix(0.9, 0.55, smoothstep(0.6, 1.0, shoreV));`,
         )
         // Soft sun glints instead of large white patches.
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.25;')
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.5;')
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
@@ -343,6 +447,13 @@ uniform vec2 uWaterSize;`,
     const { width: W, height: H } = this.map;
     const trees: THREE.Matrix4[] = [];
     const treeCol: THREE.Color[] = [];
+    const leafy: THREE.Matrix4[] = [];
+    const leafyCol: THREE.Color[] = [];
+    const bushes: THREE.Matrix4[] = [];
+    const bushCol: THREE.Color[] = [];
+    const palms: THREE.Matrix4[] = [];
+    const palmCol: THREE.Color[] = [];
+    const desert = this.map.tiles.filter((t) => t === 'sand').length > this.map.tiles.length * 0.3;
     const rocks: THREE.Matrix4[] = [];
     const blocks: THREE.Matrix4[][] = CITY.map(() => []);
     const blockCol: THREE.Color[][] = CITY.map(() => []);
@@ -360,14 +471,14 @@ uniform vec2 uWaterSize;`,
       for (let tx = 0; tx < W; tx++) {
         const t = this.tile(tx, ty);
         const r = (k: number) => hash(tx * 13.7 + k * 3.3, ty * 7.9 + k * 1.1);
-        if (t === 'grass' || t === 'forest' || t === 'hill' || (t === 'sand' && r(20) < 0.3)) {
-          const n = t === 'sand' ? 1 : 3;
+        if ((t === 'grass' && r(20) < 0.5) || t === 'forest' || t === 'hill' || (t === 'sand' && r(20) < 0.08)) {
+          const n = t === 'sand' ? 1 : 2;
           for (let i = 0; i < n; i++) {
             const x = tx + r(i + 21);
             const y = ty + r(i + 25);
             const s = 0.7 + r(i + 29) * 0.6;
             put(tufts, x, this.heightAt(x, y), y, s, s, s, r(i + 33) * 6.28);
-            tuftCol.push(new THREE.Color(t === 'grass' || t === 'forest' ? 0x7d9448 : 0xa3935a).multiplyScalar(0.7 + r(i + 37) * 0.6));
+            tuftCol.push(new THREE.Color(t === 'grass' || t === 'forest' ? 0xffffff : 0xffdf9a).multiplyScalar(0.8 + r(i + 37) * 0.5));
           }
         } else if (t === 'sand' || t === 'snow') {
           if (r(40) < 0.15) {
@@ -377,12 +488,28 @@ uniform vec2 uWaterSize;`,
             put(rocks, x, this.heightAt(x, y) - s * 0.2, y, s * 1.6, s * 1.4, s * 1.3, r(44) * 6.28);
           }
         }
+        // Bushes and lone palms in the open (scenery only: units walk past them).
+        if ((t === 'grass' && r(50) < 0.05) || (t === 'sand' && r(50) < 0.012)) {
+          const x = tx + 0.2 + r(51) * 0.6;
+          const y = ty + 0.2 + r(52) * 0.6;
+          const palm = t === 'sand' || r(53) < 0.12;
+          const s = palm ? 1.0 + r(54) * 0.4 : 0.45 + r(54) * 0.35;
+          put(palm ? palms : bushes, x, this.heightAt(x, y) - 0.02, y, s, s, s, r(55) * 6.28);
+          (palm ? palmCol : bushCol).push(new THREE.Color().setScalar(0.8 + r(56) * 0.4));
+        }
         if (t === 'forest') {
-          const n = 3 + Math.floor(r(0) * 2);
+          const n = this.snowy ? 3 + Math.floor(r(0) * 2) : 3;
           for (let i = 0; i < n; i++) {
             const x = tx + 0.15 + r(i + 1) * 0.7;
             const y = ty + 0.15 + r(i + 7) * 0.7;
             const s = 0.75 + r(i + 3) * 0.55;
+            if (!this.snowy) {
+              const palm = desert || r(i + 64) < 0.1;
+              const k = s * (palm ? 1.35 : 1.3);
+              put(palm ? palms : leafy, x, this.heightAt(x, y), y, k, k, k, r(i + 5) * 6.28);
+              (palm ? palmCol : leafyCol).push(new THREE.Color().setHSL(0.17 + r(i + 6) * 0.1, 0.35, 0.72 + r(i + 8) * 0.22));
+              continue;
+            }
             put(trees, x, this.heightAt(x, y), y, s, s * (0.9 + r(i + 4) * 0.4), s, r(i + 5) * 6.28);
             const c = new THREE.Color().setHSL(0.24 + r(i + 6) * 0.06, 0.35 + r(i + 2) * 0.2, 0.75 + r(i + 8) * 0.25);
             if (this.snowy) c.lerp(new THREE.Color(1.6, 1.65, 1.7), 0.45);
@@ -442,16 +569,29 @@ uniform vec2 uWaterSize;`,
       this.fow.patch(mat);
       return mat;
     };
-    const matte = (o: THREE.MeshLambertMaterialParameters) => {
-      const mat = new THREE.MeshLambertMaterial(o);
-      this.fow.patch(mat);
-      return mat;
-    };
-    mk(propGeometry('pine'), matte({ vertexColors: true, color: AMBIENT, flatShading: true }), trees, treeCol);
-    if (!this.snowy) mk(tuftGeometry(), matte({ color: AMBIENT }), tufts, tuftCol, false);
+    const cards = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      map: foliageTexture(),
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      color: new THREE.Color(1.45, 1.24, 1.1),
+    });
+    this.fow.patch(cards, bothSides);
+    // Two shapes of tree, so a forest does not repeat.
+    for (const half of [0, 1]) {
+      const pick = <T>(list: T[]) => list.filter((_, i) => i % 2 === half);
+      mk(treeGeometry(half ? 11 : 5), cards, pick(leafy), pick(leafyCol));
+    }
+    for (const half of [0, 1]) {
+      const pick = <T>(list: T[]) => list.filter((_, i) => i % 2 === half);
+      mk(firGeometry(half ? 23 : 8, this.snowy), cards, pick(trees), pick(treeCol));
+    }
+    mk(bushGeometry(), cards, bushes, bushCol);
+    mk(palmGeometry(), cards, palms, palmCol);
+    if (!this.snowy) mk(grassGeometry(), cards, tufts, tuftCol, false);
     mk(propGeometry('rock'), lit({ color: this.snowy ? 0xb5b8b8 : 0x857860, roughness: 0.95, flatShading: true }), rocks);
-    const city = lit({ vertexColors: true, roughness: 0.8, flatShading: true });
-    CITY.forEach((name, i) => mk(propGeometry(name), city, blocks[i], blockCol[i]));
+    const city = lit({ vertexColors: true, roughness: 0.85 });
+    CITY.forEach((kind, i) => mk(houseGeometry(kind), city, blocks[i], blockCol[i]));
     mk(
       propGeometry('crystal'),
       lit({ vertexColors: true, emissive: 0x6a430c, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.3, flatShading: true }),
@@ -459,28 +599,6 @@ uniform vec2 uWaterSize;`,
     );
     return out;
   }
-}
-
-/** Tuft of grass: five leaning blades. Normals point up so it is lit like the ground it stands on. */
-function tuftGeometry(): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const nor: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + (i % 2) * 0.5;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const lean = 0.05 + (i % 3) * 0.015;
-    const p = [c * 0.01 - s * 0.014, 0, s * 0.01 + c * 0.014];
-    const q = [c * 0.01 + s * 0.014, 0, s * 0.01 - c * 0.014];
-    const top = [c * lean, 0.08 + (i % 2) * 0.03, s * lean];
-    // Both windings instead of a double-sided material, which would flip the normals of back faces.
-    pos.push(...p, ...q, ...top, ...q, ...p, ...top);
-    for (let k = 0; k < 6; k++) nor.push(0, 1, 0);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return g;
 }
 
 /** Tiling grain for the ground: r = height, g / b = slope. */

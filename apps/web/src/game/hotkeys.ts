@@ -1,3 +1,4 @@
+import { POWER_IDS } from '@shadow-front/game-data';
 import type { GameController } from './GameController';
 import { actionFor, type HotkeyAction } from './keybinds';
 
@@ -73,6 +74,12 @@ export class Hotkeys {
         return;
       default:
         break;
+    }
+    const power = /^F([1-9])$/.exec(e.code);
+    if (power && POWER_IDS[Number(power[1]) - 1]) {
+      e.preventDefault();
+      c.aimPower(POWER_IDS[Number(power[1]) - 1]);
+      return;
     }
     switch (e.code) {
       case 'Minus':

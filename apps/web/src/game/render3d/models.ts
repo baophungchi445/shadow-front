@@ -1,20 +1,25 @@
 import type * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { BuildingTypeId, UnitTypeId } from '@shadow-front/shared-types';
+import { structure } from './structures';
+import { force } from './forces';
+import { vehicle } from './vehicles';
 import modelsUrl from './assets/models.glb?url';
 
 /**
- * Ready-made models of the 3D battlefield (v0.21), all in one file built by tools/models/build.mjs (authors and
+ * Models of the 3D battlefield. Buildings (structures.ts), ground vehicles (vehicles.ts), soldiers, aircraft and
+ * ships (forces.ts) are made in code; some scenery and the walls are ready-made models, in one file built by tools/models/build.mjs (authors and
  * licences: assets/credits.json).
  *
  * Axes: +X forward, +Y up, +Z right-hand side; 1 unit = 1 tile. A model is split into parts so one InstancedMesh per
  * part can draw every unit of a type in one call:
  * - pivot: `hull` follows the body, `turret` turns with the weapon, `rotor` / `spin` rotate on their own,
+ *          `gun` is a turret's barrels (they recoil), `rotor2` turns the other way,
  *          `thigh…` / `shin…` are a soldier's legs (the shin hangs on its thigh);
  * - tint:  `paint` is multiplied by the faction camouflage, `team` by the player colour, `fixed` keeps its colours,
  *          `glow` is unlit (windows, lights — bright at night so bloom picks them up).
  */
-export type Pivot = 'hull' | 'turret' | 'rotor' | 'spin' | 'thighL' | 'thighR' | 'shinL' | 'shinR';
+export type Pivot = 'hull' | 'turret' | 'gun' | 'rotor' | 'rotor2' | 'spin' | 'thighL' | 'thighR' | 'shinL' | 'shinR';
 export type Tint = 'paint' | 'team' | 'fixed' | 'glow';
 
 export interface ModelPart {
@@ -31,6 +36,10 @@ export interface Model {
   parts: ModelPart[];
   /** Footprint radius (team ring under units). */
   radius: number;
+  /** End of the gun: distance ahead and height. */
+  muzzle?: [number, number];
+  /** Mouths of smoking chimneys. */
+  chimneys?: [number, number, number][];
 }
 
 const models = new Map<string, Model>();
@@ -43,13 +52,16 @@ export function loadModels(): Promise<void> {
       for (const node of gltf.scene.children) {
         const parts: ModelPart[] = node.children.map((child) => {
           const [pivot, tint] = (child.userData.part as string).split('|') as [Pivot, Tint];
-          const geometry = (child as THREE.Mesh).geometry;
+          // Flat faces: every triangle gets its own corners.
+          const geometry = (child as THREE.Mesh).geometry.toNonIndexed();
           geometry.computeVertexNormals();
           return { pivot, tint, origin: child.position.clone(), rest: (child.userData.rest as number) ?? 0, geometry };
         });
         const hips = new Map(parts.filter((p) => p.pivot.startsWith('thigh')).map((p) => [p.pivot.slice(-1), p.origin]));
         for (const p of parts) if (p.pivot.startsWith('shin')) p.origin.sub(hips.get(p.pivot.slice(-1))!);
-        models.set(node.userData.id as string, { parts, radius: (node.userData.radius as number) ?? 0.5 });
+        const id = node.userData.id as string;
+        const m: Model = { parts, radius: (node.userData.radius as number) ?? 0.5 };
+        models.set(id, m);
       }
     },
     (e) => {
@@ -67,7 +79,30 @@ function model(id: string): Model {
   return m;
 }
 
-export const unitModel = (type: UnitTypeId): Model => model(`u:${type}`);
-export const buildingModel = (type: BuildingTypeId): Model => model(`b:${type}`);
+/** Models made in code are built when they are first needed. */
+function made(id: string, build: () => Model | null): Model {
+  let m = built.get(id);
+  if (!m) built.set(id, (m = build() ?? model(id)));
+  return m;
+}
+const built = new Map<string, Model>();
+
+/** Finds the end of the barrels. */
+function armed(m: Model | null): Model | null {
+  if (!m) return null;
+  const guns = m.parts.filter((p) => p.pivot === 'gun');
+  const from = guns.length ? guns : m.parts.filter((p) => p.pivot === 'turret');
+  for (const p of from) {
+    const pos = p.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + p.origin.x;
+      if (!m.muzzle || x > m.muzzle[0]) m.muzzle = [x, pos.getY(i) + p.origin.y];
+    }
+  }
+  return m;
+}
+
+export const unitModel = (type: UnitTypeId): Model => made(`u:${type}`, () => armed(vehicle(type) ?? force(type)));
+export const buildingModel = (type: BuildingTypeId): Model => made(`b:${type}`, () => structure(type));
 /** Scenery with a single part, 1 tile high: pine, rock, crystal, city0…city4. */
 export const propGeometry = (name: string): THREE.BufferGeometry => model(`p:${name}`).parts[0].geometry;

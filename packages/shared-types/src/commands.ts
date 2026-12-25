@@ -1,4 +1,4 @@
-import type { AiTactic, BuildingTypeId, EntityId, PlayerId, ResearchId, TeamId, UnitTypeId } from './ids';
+import type { AiTactic, BuildingTypeId, EntityId, PlayerId, PowerId, ResearchId, TeamId, UnitTypeId } from './ids';
 import type { TileKind, WeaponType } from './definitions';
 
 /** Group move formation. `spread` = loose blob (default); the others keep shape and move at the slowest unit's speed. */
@@ -47,7 +47,11 @@ export type Command =
   /** Turn a deployable vehicle (Mobile Command Vehicle) into its building where it stands. */
   | { type: 'deploy'; player: PlayerId; unit: EntityId }
   /** The nearest ready grenadier among `units` throws a smoke grenade at (x, y). */
-  | { type: 'smoke'; player: PlayerId; units: EntityId[]; x: number; y: number };
+  | { type: 'smoke'; player: PlayerId; units: EntityId[]; x: number; y: number }
+  /** Engineers take over an enemy building (they are used up). */
+  | { type: 'capture'; player: PlayerId; units: EntityId[]; target: EntityId }
+  /** Commander power aimed at (x, y). */
+  | { type: 'power'; player: PlayerId; power: PowerId; x: number; y: number };
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };
 
@@ -90,4 +94,8 @@ export type GameEvent =
   /** Survival: a wave has entered the map. */
   | { type: 'waveSpawned'; wave: number; x: number; y: number; count: number }
   /** v0.17: an AI commander changed its tactics (learned from the match). */
-  | { type: 'aiAdapted'; player: PlayerId; tactic: AiTactic; remembered?: boolean };
+  | { type: 'aiAdapted'; player: PlayerId; tactic: AiTactic; remembered?: boolean }
+  /** An engineer took over a building. */
+  | { type: 'captured'; id: EntityId; player: PlayerId; from: PlayerId; x: number; y: number }
+  /** A commander power was ordered; it hits (x, y) in `inTicks` ticks. */
+  | { type: 'power'; power: PowerId; player: PlayerId; x: number; y: number; inTicks: number };

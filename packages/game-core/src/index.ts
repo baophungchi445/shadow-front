@@ -9,4 +9,6 @@ export type * from './types';
 export { turnToward } from './systems/movement';
 export * from './tutorial';
 export * from './missions';
+export { powerCharge } from './systems/powers';
+export { captureError } from './systems/capture';
 export * from './progression';

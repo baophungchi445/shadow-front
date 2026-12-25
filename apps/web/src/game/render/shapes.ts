@@ -277,6 +277,20 @@ export function drawBuilding(
       g.fillEllipse(c.x, c.y - 22, 34, 6);
       break;
     }
+    case 'missile-silo': {
+      const top = drawPrism(g, w - 0.3, h - 0.3, 14, mix(CONCRETE, STEEL, 0.4), 3);
+      stripe(g, top, team);
+      const c = iso(0, 0);
+      g.fillStyle(0x16181b);
+      g.fillEllipse(c.x, c.y - 14, 60, 30);
+      g.fillStyle(0xe4e4e0);
+      g.fillRect(c.x - 8, c.y - 46, 16, 32);
+      g.fillStyle(team);
+      g.fillRect(c.x - 8, c.y - 38, 16, 5);
+      g.fillStyle(0xb8432c);
+      g.fillTriangle(c.x - 8, c.y - 46, c.x + 8, c.y - 46, c.x, c.y - 64);
+      break;
+    }
     case 'defense-turret':
     case 'sam-site':
     case 'missile-launcher': {

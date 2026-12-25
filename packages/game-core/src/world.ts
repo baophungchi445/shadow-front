@@ -43,6 +43,7 @@ import type {
   Player,
   Projectile,
   SmokeCloud,
+  Strike,
   SurvivalState,
   Unit,
 } from './types';
@@ -57,6 +58,8 @@ import { updateWaves } from './systems/waves';
 import { updateSupport } from './systems/support';
 import { updateBoarding } from './systems/transport';
 import { updateFlags } from './systems/flags';
+import { updateCapture } from './systems/capture';
+import { updatePowers } from './systems/powers';
 
 export class World {
   readonly map: MapDef;
@@ -91,6 +94,9 @@ export class World {
   readonly unitCap: number;
   /** Active smoke screens. */
   smokes: SmokeCloud[] = [];
+  /** v0.24: commander powers under way, and areas in sight through a Recon Scan. */
+  strikes: Strike[] = [];
+  scans: { team: TeamId; x: number; y: number; radius: number; until: number }[] = [];
   /** Survival mode state (null in other missions). */
   readonly survival: SurvivalState | null = null;
   /** Remaining hit points of destructible tiles (forest, urban; 0 elsewhere), v0.12. */
@@ -180,6 +186,7 @@ export class World {
         lastUnderAttackTick: -1000,
         researched: [],
         unitUpgrades: [],
+        powers: {},
         raider: false,
       });
     });
@@ -285,6 +292,7 @@ export class World {
       lastUnderAttackTick: -1000,
       researched: [],
       unitUpgrades: [],
+      powers: {},
       raider: true,
     });
     const entries = this.map.spawns.slice(id).map((s) => ({ x: s.tx + 1.5, y: s.ty + 1.5 }));
@@ -936,6 +944,8 @@ export class World {
     updateUnitUpgrades(this);
     updateSupport(this);
     updateBoarding(this);
+    updateCapture(this);
+    updatePowers(this);
     updateFlags(this);
     if (this.tick % 10 === 0) updateControlPoints(this);
     updateWaves(this);
@@ -1105,6 +1115,7 @@ export class World {
     }
     for (const pt of this.points)
       if (pt.team !== null) this.fog.reveal(pt.team, pt.x, pt.y, BALANCE.pointVision);
+    for (const s of this.scans) this.fog.reveal(s.team, s.x, s.y, s.radius);
     this.fog.endUpdate();
   }
 

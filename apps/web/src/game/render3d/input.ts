@@ -127,6 +127,15 @@ export class BattleInput {
       c.commandMode = 'none';
       return;
     }
+    if (c.commandMode === 'power') {
+      const w = this.view.groundAt(p.x, p.y);
+      // Kept aiming after a refused target.
+      if (w && c.firePower(w.x, w.y)) {
+        this.view.marker(w.x, w.y, 0xe98a2b);
+        c.commandMode = 'none';
+      }
+      return;
+    }
     if (c.commandMode === 'smoke' || c.commandMode === 'patrol') {
       const w = this.view.groundAt(p.x, p.y);
       if (w) {
@@ -242,6 +251,11 @@ export class BattleInput {
     } else if (shift && ownUnit) c.toggleSelection(e.id);
     else c.setSelection([e.id]);
     this.lastClick = { time: now, id: e.id };
+  }
+
+  /** Ground under the pointer while a commander power is aimed. */
+  aimPoint(): { x: number; y: number } | null {
+    return this.ctrl.commandMode === 'power' && this.pointer ? this.view.groundAt(this.pointer.x, this.pointer.y) : null;
   }
 
   /** Top-left tile of the building being placed, centred under the pointer. */

@@ -40,6 +40,73 @@ body,
   .btn-primary:hover:not(:disabled) {
     @apply bg-mil-600/80;
   }
+  /* In-match console: riveted gunmetal with amber lights. */
+  .console,
+  .console-panel {
+    background:
+      radial-gradient(circle at 7px 7px, #a9905c 0 1.5px, #1a150c 2px 3px, transparent 3.5px),
+      radial-gradient(circle at calc(100% - 7px) 7px, #a9905c 0 1.5px, #1a150c 2px 3px, transparent 3.5px),
+      linear-gradient(180deg, #4b4638 0, #2f2c25 14px, #211f1b 60%, #171613);
+    border: 1px solid #0a0908;
+    box-shadow:
+      inset 0 1px 0 #8a7d5c,
+      inset 1px 0 0 #6b6148,
+      inset -1px -1px 0 #0d0c0a,
+      0 6px 20px rgba(0, 0, 0, 0.6);
+  }
+  .console {
+    border-left: 3px solid #8f7440;
+  }
+  .console-panel {
+    @apply rounded-[3px];
+  }
+  .console-panel .btn {
+    @apply px-2 py-1 text-xs;
+  }
+  .console-well {
+    @apply rounded-sm;
+    background: linear-gradient(180deg, #0c0d0c, #161815);
+    box-shadow:
+      inset 0 2px 6px #000,
+      0 1px 0 #6b6148;
+  }
+  .console-key,
+  .console-panel .btn {
+    @apply rounded-sm font-display font-semibold uppercase tracking-wide text-gray-200;
+    border: 1px solid #0a0908;
+    background: linear-gradient(180deg, #5d5644, #37332a 45%, #28251f);
+    box-shadow: inset 0 1px 0 #978863;
+  }
+  .console-key:hover,
+  .console-panel .btn:hover:not(:disabled) {
+    border-color: #e9a43a;
+    background: linear-gradient(180deg, #6e6650, #453f33 45%, #332f27);
+  }
+  .console-key.is-on {
+    color: #ffd27a;
+    border-color: #e9a43a;
+    background: linear-gradient(180deg, #7c2a18, #5a1c10 45%, #3c130b);
+  }
+  .cameo {
+    @apply relative rounded-sm text-gray-300;
+    border: 1px solid #000;
+    background: radial-gradient(circle at 50% 35%, #7f8a94, #39424b 70%, #1f252b);
+    box-shadow: 0 0 0 1px #6b6148;
+  }
+  .cameo:hover:not(:disabled),
+  .cameo.is-on {
+    box-shadow: 0 0 0 1px #ffb640, 0 0 10px rgba(255, 170, 40, 0.55);
+  }
+  .cameo:disabled {
+    filter: grayscale(0.9) brightness(0.5);
+  }
+  .credits {
+    color: #ffc04a;
+    text-shadow: 0 0 8px rgba(255, 150, 20, 0.7);
+  }
+  .power-cells {
+    background: repeating-linear-gradient(0deg, currentColor 0 4px, #000 4px 6px);
+  }
   .field {
     @apply rounded border border-graphite-600 bg-graphite-850 px-2 py-1.5 text-sm text-gray-100 outline-none focus:border-mil-500;
   }

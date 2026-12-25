@@ -5,9 +5,11 @@ import { snapshotHud } from '../game/hudModel';
 import { useApp } from '../stores/appStore';
 import { keyLabel } from '../game/keybinds';
 import { useHud } from '../stores/hudStore';
+import { useThumbs } from '../stores/thumbStore';
 import { TopBar } from '../components/hud/TopBar';
-import { Minimap } from '../components/hud/Minimap';
-import { BuildPanel, CommandPanel, SelectionPanel, TeamStatus } from '../components/hud/BottomPanels';
+import { Sidebar } from '../components/hud/Sidebar';
+import { PowerBar } from '../components/hud/PowerBar';
+import { CommandPanel, SelectionPanel } from '../components/hud/BottomPanels';
 import { FullscreenButton, VolumeSlider } from './InfoPages';
 import { ObjectivesPanel } from '../components/hud/ObjectivesPanel';
 import { FpsCounter } from '../components/hud/FpsCounter';
@@ -28,6 +30,8 @@ export function GamePage({ match }: { match: MatchConfig }) {
 
   useEffect(() => {
     reset();
+    // Pictures of the last match may show another faction or colour.
+    useThumbs.getState().clear();
     const offMsg = controller.events.on('message', (m) => pushToast(m));
     const offOver = controller.events.on('gameOver', (r) => {
       // Let the final explosions play before switching screens.
@@ -107,7 +111,9 @@ export function GamePage({ match }: { match: MatchConfig }) {
 
       {hud && (
         <div className="pointer-events-none absolute inset-0">
-          <TopBar hud={hud} onMenu={() => openMenu(true)} onSpeed={(s) => controller.setSpeed(s)} />
+          <TopBar hud={hud} />
+          <Sidebar hud={hud} controller={controller} onMenu={() => openMenu(true)} />
+          <PowerBar hud={hud} controller={controller} />
 
           {hud.objectives && (
             <div className="absolute left-2 top-14">
@@ -115,20 +121,7 @@ export function GamePage({ match }: { match: MatchConfig }) {
             </div>
           )}
 
-          <div className="pointer-events-none absolute right-2 top-14 flex flex-col items-end gap-2">
-            <div className="panel pointer-events-auto p-2">
-              <div className="panel-title mb-1 flex justify-between">
-                <span>{hud.mapName}</span>
-                <span className="text-gray-500">
-                  {hud.army.units}u · {hud.army.buildings}b
-                </span>
-              </div>
-              <Minimap controller={controller} />
-              <TeamStatus hud={hud} controller={controller} />
-            </div>
-          </div>
-
-          <div className="absolute left-1/2 top-16 flex -translate-x-1/2 flex-col items-center gap-1.5">
+          <div className="absolute left-[calc(50%-136px)] top-16 flex -translate-x-1/2 flex-col items-center gap-1.5">
             {toasts.map((t) => (
               <div
                 key={t.id}
@@ -145,10 +138,9 @@ export function GamePage({ match }: { match: MatchConfig }) {
             ))}
           </div>
 
-          <div className="absolute inset-x-2 bottom-2 flex h-[168px] gap-2">
+          <div className="absolute bottom-2 left-2 right-[280px] flex h-[148px] items-end gap-2">
             <SelectionPanel sel={hud.selection} controller={controller} />
             <CommandPanel sel={hud.selection} controller={controller} mode={hud.commandMode} />
-            <BuildPanel build={hud.build} controller={controller} placing={hud.placing} />
           </div>
         </div>
       )}

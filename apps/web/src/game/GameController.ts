@@ -9,12 +9,14 @@ import type {
   ResearchId,
   MatchConfig,
   PlayerId,
+  PowerId,
   UnitTypeId,
 } from '@shadow-front/shared-types';
-import { BUILDABLE, BUILDINGS, RESEARCH, TICK_MS, TICK_RATE, UNITS } from '@shadow-front/game-data';
+import { BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import {
   TutorialTracker,
   World,
+  powerCharge,
   getMission,
   missionTracker,
   type Building,
@@ -27,7 +29,7 @@ import { AICommander } from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { Sfx } from './audio';
 
-export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke';
+export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke' | 'power';
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -128,6 +130,8 @@ export class GameController {
   /** Front side of the building being placed (0..3, see Building.facing); rotated with the Retreat key. */
   placingFacing = 0;
   commandMode: CommandMode = 'none';
+  /** Commander power being aimed (with `commandMode` 'power'). */
+  aiming: PowerId | null = null;
   /** Formation for group move orders (mirrors Settings.formation). */
   formation: Formation = 'spread';
   /** Called when the formation changes in game (hotkey / buttons) so the setting is saved. */
@@ -271,8 +275,45 @@ export class GameController {
             const b = this.world.get(e.id);
             if (b) this.message(`${b.kind === 'building' ? b.def.name : ''} construction complete`, 'info');
             this.sfx.play('built');
+          } else {
+            const b = this.world.get(e.id);
+            if (b?.kind === 'building' && b.type === 'missile-silo' && b.team !== this.team) {
+              this.message(`${this.world.players[e.player].name} has built a Missile Silo`, 'alert');
+              this.sfx.play('alert');
+            }
           }
           break;
+        case 'captured': {
+          const b = this.world.get(e.id);
+          const name = b?.kind === 'building' ? b.def.name : 'Building';
+          if (e.player === this.humanId) {
+            this.message(`${name} captured`, 'info');
+            this.sfx.play('built');
+          } else if (e.from === this.humanId) {
+            this.message(`The enemy captured our ${name}`, 'alert');
+            this.sfx.play('alert');
+            this.ping(e.x, e.y);
+          }
+          break;
+        }
+        case 'power': {
+          const p = this.world.players[e.player];
+          if (e.power === 'recon-scan') break;
+          if (p.team === this.team) {
+            this.message(`${POWERS[e.power].name} on its way`, 'info');
+            break;
+          }
+          // The launch is announced to everyone; planes only when they come for something of ours.
+          const ours = [...this.world.playerBuildings(this.humanId), ...this.world.playerUnits(this.humanId)];
+          if (e.power !== 'missile-strike' && !ours.some((o) => Math.hypot(o.x - e.x, o.y - e.y) < 8)) break;
+          this.message(
+            e.power === 'missile-strike' ? 'Enemy missile launched — press Space to see the target' : 'Enemy airstrike incoming',
+            'alert',
+          );
+          this.sfx.play('alert');
+          this.ping(e.x, e.y);
+          break;
+        }
         case 'playerDefeated': {
           const p = this.world.players[e.player];
           if (p.raider) this.message('All waves repelled!', 'info');
@@ -387,6 +428,14 @@ export class GameController {
     }
     // Drop dead entities from the selection.
     for (const id of this.selection) if (!this.world.get(id)) this.selection.delete(id);
+  }
+
+  /** Red ring on the minimap; Space jumps to it. */
+  private ping(x: number, y: number): void {
+    this.alerts = [
+      ...this.alerts.filter((a) => performance.now() - a.time < 8000).slice(-4),
+      { x, y, time: performance.now(), building: true },
+    ];
   }
 
   drainRenderEvents(): GameEvent[] {
@@ -570,9 +619,33 @@ export class GameController {
   }
 
   attackTarget(target: EntityId): boolean {
-    const units = this.selectedOwnUnits();
-    if (!units.length) return false;
+    const all = this.selectedOwnUnits();
+    if (!all.length) return false;
+    // Engineers take the building over; everyone else shoots at the target.
+    const crew = this.world.get(target)?.kind === 'building' ? all.filter((u) => u.def.captures) : [];
+    const units = all.filter((u) => !crew.includes(u));
+    if (crew.length) {
+      const ok = this.issue({ type: 'capture', player: this.humanId, units: crew.map((u) => u.id), target });
+      if (!units.some((u) => u.def.weapon)) return ok;
+    }
     return this.issue({ type: 'attack', player: this.humanId, units: units.map((u) => u.id), target });
+  }
+
+  /** Starts aiming a commander power. */
+  aimPower(id: PowerId): void {
+    const def = POWERS[id];
+    if (!this.world.hasCompleted(this.humanId, def.requires)) this.message(`Requires ${BUILDINGS[def.requires].name}`, 'warn');
+    else if (powerCharge(this.world, this.humanId, id) < 1) this.message(`${def.name} is not ready`, 'warn');
+    else {
+      this.placing = null;
+      this.aiming = id;
+      this.commandMode = 'power';
+    }
+  }
+
+  /** Releases the power being aimed at (x, y). */
+  firePower(x: number, y: number): boolean {
+    return !!this.aiming && this.issue({ type: 'power', player: this.humanId, power: this.aiming, x, y });
   }
 
   /** Force fire (Ctrl + right click): keep shooting at a spot until another order is given. */

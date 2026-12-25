@@ -4,12 +4,14 @@ import type {
   BuildingTypeId,
   PlayerId,
   PlayStyle,
+  PowerId,
   TeamId,
   UnitTypeId,
 } from '@shadow-front/shared-types';
 import {
   BALANCE,
   BUILDINGS,
+  POWERS,
   RESEARCH,
   RESEARCH_IDS,
   DIFFICULTY,
@@ -22,7 +24,7 @@ import {
   type DifficultyProfile,
   type PersonalityProfile,
 } from '@shadow-front/game-data';
-import type { Building, Unit, World } from '@shadow-front/game-core';
+import { captureError, powerCharge, type Building, type Unit, type World } from '@shadow-front/game-core';
 import { findExtractorSite, findPlacement, findShoreSite } from './placement';
 import { Adaptation } from './adaptation';
 
@@ -205,6 +207,8 @@ export class AICommander {
     this.manageArmy();
     this.learn();
     this.manageTech();
+    this.managePowers();
+    this.manageEngineers();
     this.manageExpansion();
   }
 
@@ -395,7 +399,8 @@ export class AICommander {
     this.enemyArmy = Math.max(this.enemyArmy, seen);
     // Forget remembered buildings whose location is visible again but which are gone.
     for (const [id, k] of this.known) {
-      if (this.world.fog.isVisible(team, k.x, k.y) && !this.world.get(id)) this.known.delete(id);
+      const b = this.world.get(id);
+      if (b?.team === team || (!b && this.world.fog.isVisible(team, k.x, k.y))) this.known.delete(id);
     }
   }
 
@@ -477,6 +482,17 @@ export class AICommander {
       this.pers.unitWeights['attack-helicopter']
     )
       return 'airfield';
+    // v0.24: the superweapon. Saved up for (see reserve) only while a real army stands, so the front is not starved.
+    if (
+      (p.difficulty === 'hard' || p.difficulty === 'insane') &&
+      this.world.tick > 20 * 60 * 12 &&
+      this.count('missile-silo') < 1 &&
+      this.world.playerUnits(this.playerId).filter((u) => u.def.weapon).length >= 12 &&
+      this.world.hasCompleted(this.playerId, 'research-center')
+    )
+      return p.powerProduced - p.powerUsed < 40 - BUILDINGS['missile-silo'].power && this.count('power-plant') < 10
+        ? 'power-plant'
+        : 'missile-silo';
     return null;
   }
 
@@ -1601,6 +1617,56 @@ export class AICommander {
   }
 
   /** Research technologies in personality order and repair damaged buildings when safe. */
+  /** v0.24: commander powers, aimed only at what the team has seen. */
+  private managePowers(): void {
+    const w = this.world;
+    const p = this.player;
+    if (p.difficulty === 'easy') return;
+    const ready = (id: PowerId) =>
+      powerCharge(w, this.playerId, id) >= 1 && w.hasCompleted(this.playerId, POWERS[id].requires);
+    const use = (id: PowerId, t: { x: number; y: number }) => {
+      if (w.issue({ type: 'power', player: this.playerId, power: id, x: t.x, y: t.y }).ok)
+        this.lastDecision = `power ${id}`;
+    };
+    if (ready('recon-scan')) {
+      const t = this.squads.find((s) => s.target)?.target ?? (this.known.size ? null : this.searchTarget());
+      if (t) use('recon-scan', t);
+    }
+    const strikes = (['airstrike', 'missile-strike'] as const).filter(ready);
+    if (!strikes.length) return;
+    const targets: { x: number; y: number; value: number }[] = [];
+    for (const k of this.known.values())
+      if (k.type !== 'wall') targets.push({ x: k.x, y: k.y, value: BUILDINGS[k.type].cost });
+    for (const e of w.visibleEnemies(p.team))
+      if (e.kind === 'unit' && !e.air && !e.def.submarine) targets.push({ x: e.x, y: e.y, value: e.def.cost });
+    for (const id of strikes) {
+      const r = POWERS[id].radius * 0.8;
+      let best: { x: number; y: number } | null = null;
+      let bestValue = id === 'airstrike' ? 1200 : 2500;
+      for (const t of targets) {
+        const value = targets.reduce((s, o) => (Math.hypot(o.x - t.x, o.y - t.y) <= r ? s + o.value : s), 0);
+        if (value > bestValue) {
+          bestValue = value;
+          best = t;
+        }
+      }
+      if (best) use(id, best);
+    }
+  }
+
+  /** v0.24: idle engineers take over enemy buildings close to them. */
+  private manageEngineers(): void {
+    const w = this.world;
+    if (this.player.difficulty === 'easy') return;
+    for (const u of w.playerUnits(this.playerId)) {
+      if (!u.def.captures || u.order.type !== 'idle') continue;
+      const b = w
+        .visibleEnemies(this.player.team)
+        .find((e) => Math.hypot(e.x - u.x, e.y - u.y) < 12 && !captureError(w, this.playerId, e));
+      if (b) w.issue({ type: 'capture', player: this.playerId, units: [u.id], target: b.id });
+    }
+  }
+
   private manageTech(): void {
     const w = this.world;
     const p = this.player;

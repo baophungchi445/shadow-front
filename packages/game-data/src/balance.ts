@@ -85,6 +85,10 @@ export const BALANCE = {
   artilleryScatterPerTile: 0.025,
   /** Force fire at the ground: scatter (tiles) of direct-fire weapons. */
   forceFireScatter: 0.3,
+  /** v0.24: ticks an engineer works on an enemy building before it changes hands; a Headquarters must first be
+   *  worn down to this share of its health. */
+  captureTicks: 60,
+  captureHqHealth: 0.5,
   /** High ground (v0.12): ground units / buildings standing on a hill tile see further and shoot further; direct
    *  fire from below at a target on a hill misses this often (artillery and aircraft are unaffected). */
   hillVision: 2,

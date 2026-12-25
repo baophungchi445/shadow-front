@@ -3,6 +3,7 @@ import type { Building, Entity, Unit, World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { buildingModel, unitModel, type Model, type ModelPart } from './models';
 import type { FogOfWarLayer } from './fow';
+import { armour } from './surface';
 import { WATER_Y, type Terrain } from './terrain';
 
 /** Flight altitude (tiles) of air units. */
@@ -17,7 +18,7 @@ const ALTITUDE: Partial<Record<UnitTypeId, number>> = {
 
 /** Faction camouflage (multiplied into `paint` parts). */
 const CAMO: Record<FactionId, number> = {
-  western: 0x7f8854,
+  western: 0x7d8a4e,
   eastern: 0x66785e,
   pacific: 0x71848f,
   desert: 0xb39a6a,
@@ -26,12 +27,21 @@ const CAMO: Record<FactionId, number> = {
 /** Ships are navy grey whatever the faction. */
 const NAVY = new THREE.Color(0x8b959c);
 const BUILDING_PAINT: Record<FactionId, number> = {
-  western: 0x8a9688,
-  eastern: 0x849082,
+  western: 0x7d8a5c,
+  eastern: 0x74845c,
   pacific: 0x8a9aa6,
   desert: 0xb8a078,
   iron: 0x7c7f86,
 };
+
+/** Vehicle paint: faction camouflage; the player's colour comes from the panels. */
+export const unitPaint = (faction: FactionId, color: number) =>
+  new THREE.Color(CAMO[faction] ?? CAMO.western).lerp(new THREE.Color(color), 0.06);
+/** Uniforms: camouflage with a clear touch of the player's colour, as soldiers are small on screen. */
+export const uniformPaint = (faction: FactionId, color: number) =>
+  new THREE.Color(CAMO[faction] ?? CAMO.western).lerp(new THREE.Color(color), 0.22);
+export const buildingPaint = (faction: FactionId, color: number) =>
+  new THREE.Color(BUILDING_PAINT[faction] ?? BUILDING_PAINT.western).lerp(new THREE.Color(color), 0.05);
 
 export interface EntityPos {
   x: number;
@@ -154,18 +164,19 @@ class ModelBatch {
 
   /**
    * `base` places the model; turret parts turn by `turret` (relative yaw), rotors by `rotor`.
-   * `colors` = paint / team / fixed colour (wrecks pass dark colours).
+   * `kick` moves the barrels back. `colors` = paint / team / fixed colour (wrecks pass dark colours).
    */
-  push(base: THREE.Matrix4, turret: number, rotor: number, paint: THREE.Color, team: THREE.Color, fixed: THREE.Color, glow: THREE.Color, gait?: Gait): void {
+  push(base: THREE.Matrix4, turret: number, rotor: number, paint: THREE.Color, team: THREE.Color, fixed: THREE.Color, glow: THREE.Color, gait?: Gait, kick = 0): void {
     for (const pb of this.parts) {
       const p = pb.part;
       let m = base;
       if (p.pivot.startsWith('thigh') || p.pivot.startsWith('shin')) m = this.leg(base, p, gait);
       else if (p.pivot !== 'hull') {
-        const a = p.pivot === 'turret' ? turret : p.pivot === 'spin' ? rotor * 0.08  : rotor;
+        const a = p.pivot === 'turret' || p.pivot === 'gun' ? turret : p.pivot === 'spin' ? rotor * 0.08 : p.pivot === 'rotor2' ? -rotor : rotor;
         _q.setFromAxisAngle(Y, a);
         _p.compose(p.origin, _q, _s);
         m = _m.multiplyMatrices(base, _p);
+        if (kick && p.pivot === 'gun') m.multiply(_p.makeTranslation(-kick, 0, 0));
       }
       pb.push(m, p.tint === 'paint' ? paint : p.tint === 'team' ? team : p.tint === 'glow' ? glow : fixed);
     }
@@ -236,6 +247,9 @@ interface Wreck {
 }
 
 /** Draws units, buildings, wrecks, team rings and health bars. */
+/** Flight height of an airstrike (tiles). */
+export const STRIKE_HEIGHT = 4.2;
+
 export class EntityRenderer {
   readonly group = new THREE.Group();
   private batches = new Map<string, ModelBatch>();
@@ -258,6 +272,7 @@ export class EntityRenderer {
   private teamColors: THREE.Color[] = [];
   private paints: THREE.Color[] = [];
   private bPaints: THREE.Color[] = [];
+  private uniforms: THREE.Color[] = [];
   readonly glow = new THREE.Color(1, 1, 1);
   /** Ground units hidden by the fog are skipped when fog is on. */
   viewTeam = 0;
@@ -270,6 +285,13 @@ export class EntityRenderer {
   private seen = new Map<EntityId, LastSeen>();
   private readonly gaits = new Map<EntityId, Gait>();
   private lastTime = 0;
+  /** When a unit last fired. */
+  private readonly shots = new Map<EntityId, number>();
+
+  fired(id: EntityId, time: number): void {
+    if (this.shots.size > 2000) this.shots.clear();
+    this.shots.set(id, time);
+  }
 
   constructor(
     private readonly world: World,
@@ -278,23 +300,24 @@ export class EntityRenderer {
   ) {
     const lit = (o: THREE.MeshStandardMaterialParameters) => {
       const m = new THREE.MeshStandardMaterial(o);
-      fow.patch(m);
+      fow.patch(m, armour);
       return m;
     };
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     fow.patch(glowMat);
     this.mats = {
-      paint: lit({ vertexColors: true, roughness: 0.72, metalness: 0.15, flatShading: true }),
-      team: lit({ vertexColors: true, roughness: 0.55, metalness: 0.1, flatShading: true }),
-      fixed: lit({ vertexColors: true, roughness: 0.6, metalness: 0.35, flatShading: true }),
+      paint: lit({ vertexColors: true, roughness: 0.5, metalness: 0.25 }),
+      team: lit({ vertexColors: true, roughness: 0.42, metalness: 0.12 }),
+      fixed: lit({ vertexColors: true, roughness: 0.48, metalness: 0.4 }),
       glow: glowMat,
     };
     for (const p of world.players) {
       this.teamColors[p.id] = new THREE.Color(p.color);
       // Lamps are warm; a good share of the team colour tells whose base it is.
       this.poolColors[p.id] = new THREE.Color(0xffb060).lerp(this.teamColors[p.id], 0.55);
-      this.paints[p.id] = new THREE.Color(CAMO[p.faction] ?? CAMO.western);
-      this.bPaints[p.id] = new THREE.Color(BUILDING_PAINT[p.faction] ?? BUILDING_PAINT.western);
+      this.uniforms[p.id] = uniformPaint(p.faction, p.color);
+      this.paints[p.id] = unitPaint(p.faction, p.color);
+      this.bPaints[p.id] = buildingPaint(p.faction, p.color);
     }
     this.outlineMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, fog: false });
     this.outlineMat.onBeforeCompile = (shader) => {
@@ -341,7 +364,7 @@ export class EntityRenderer {
   }
 
   /** Draws the rim of one entity; same placement as its model. */
-  private outline(key: string, model: () => Model, e: Entity, turret: number, rotor: number, gait?: Gait): void {
+  private outline(key: string, model: () => Model, e: Entity, turret: number, rotor: number, gait?: Gait, kick = 0): void {
     const color = this.highlight(e);
     if (!color) return;
     let b = this.outlines.get(key);
@@ -350,7 +373,7 @@ export class EntityRenderer {
       b = new ModelBatch(outlineModel(model()), { paint: m, team: m, fixed: m, glow: m }, this.group, false);
       this.outlines.set(key, b);
     }
-    b.push(_base, turret, rotor, color, color, color, color, gait);
+    b.push(_base, turret, rotor, color, color, color, color, gait, kick);
   }
 
   /** Units drawn recently (destroyed units are already gone from the world when the event arrives). */
@@ -433,17 +456,21 @@ export class EntityRenderer {
         _m.compose(_v.set(x, h, y), _q, _s);
         const rotor = time * (u.def.category === 'air' ? 28 : 1);
         const glow = this.glow;
+        // Barrels jump back in an instant and slide forward again.
+        const since = time - (this.shots.get(u.id) ?? -9);
+        const kick = since >= 0 && since < 0.45 ? (u.def.category === 'infantry' ? 0.03 : u.def.weapon?.type === 'bullet' ? 0.035 : 0.13) * (1 - since / 0.45) ** 2 : 0;
         _base.copy(_m);
-        this.outline(`u:${u.type}`, () => unitModel(u.type), u, -(u.turretFacing - u.facing), rotor, gait);
+        this.outline(`u:${u.type}`, () => unitModel(u.type), u, -(u.turretFacing - u.facing), rotor, gait, kick);
         this.batch(`u:${u.type}`, () => unitModel(u.type)).push(
           _base,
           -(u.turretFacing - u.facing),
           rotor,
-          u.naval ? NAVY : this.paints[u.owner],
+          u.naval ? NAVY : u.def.category === 'infantry' ? this.uniforms[u.owner] : this.paints[u.owner],
           this.teamColors[u.owner],
           WHITE,
           glow,
           gait,
+          kick,
         );
         const r = unitModel(u.type).radius;
         const gh = u.air ? Math.max(this.terrain.heightAt(x, y), u.naval ? WATER_Y : 0) : u.naval ? WATER_Y : h;
@@ -473,6 +500,23 @@ export class EntityRenderer {
       if (!last.b.dead && w.entities.has(id)) continue;
       if (w.fog.isVisible(this.viewTeam, last.b.x, last.b.y)) this.seen.delete(id);
       else if (fogOn) this.drawBuilding(last, time);
+    }
+    // Bombers of an airstrike fly over their target and away.
+    for (const s of w.strikes) {
+      if (s.power !== 'airstrike') continue;
+      const t = w.tick - 1 + alpha - (s.impact + 6);
+      if (t < -70) continue;
+      const dx = Math.cos(s.angle);
+      const dy = Math.sin(s.angle);
+      for (const [back, side] of [[0, 0], [1.6, 1.7], [1.6, -1.7]]) {
+        const along = t * 0.3 - back;
+        const x = s.x + dx * along - dy * side;
+        const y = s.y + dy * along + dx * side;
+        if (fogOn && !w.fog.isVisible(this.viewTeam, x, y)) continue;
+        _q.setFromEuler(new THREE.Euler(Math.sin(time * 1.3 + side) * 0.05, -s.angle, 0, 'YXZ'));
+        _m.compose(_v.set(x, STRIKE_HEIGHT, y), _q, _s);
+        this.batch('u:bomber', () => unitModel('bomber')).push(_m.clone(), 0, time * 28, this.paints[s.owner], this.teamColors[s.owner], WHITE, this.glow);
+      }
     }
     // Wrecks: burnt-out hulls that sink into the ground before they disappear.
     this.wrecks = this.wrecks.filter((wk) => wk.until > time);
@@ -507,8 +551,14 @@ export class EntityRenderer {
     return g;
   }
 
+  private readonly cleared = new Set<EntityId>();
+
   private drawBuilding(s: LastSeen, time: number): void {
     const b = s.b;
+    if (!this.cleared.has(b.id)) {
+      this.cleared.add(b.id);
+      this.terrain.clear(b.x, b.y, b.w, b.h);
+    }
     const yaw = buildingYaw(b.w, b.h, b.facing);
     const grow = s.complete ? 1 : Math.max(0.08, s.progress);
     _q.setFromAxisAngle(Y, -yaw);

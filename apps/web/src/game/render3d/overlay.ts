@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { frontOf, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
@@ -88,6 +88,7 @@ export class Overlay {
     distance: number,
     time: number,
     placeAt: { tx: number; ty: number } | null,
+    aimAt: { x: number; y: number } | null = null,
   ): void {
     this.right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     this.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -102,6 +103,7 @@ export class Overlay {
     this.drawFlags(time);
     this.drawShells(k);
     this.drawForceFire(k, time);
+    this.drawPowers(k, time, aimAt);
     if (this.ctrl.placing) this.drawBuildArea(k, time);
     this.drawPlacement(placeAt, k);
     const now = performance.now();
@@ -291,6 +293,28 @@ export class Overlay {
       const enemy = p.team !== team;
       const r = Math.max(0.8, p.weapon.splash ?? 0.8) * (1.2 - 0.4 * t);
       this.ground.ring(p.tx, p.ty, r, 0.05 * k, enemy ? 0xff4a3a : 0xffffff, (enemy ? 0.35 : 0.15) + 0.4 * t);
+    }
+  }
+
+  /** Aiming circle of a commander power, and the places about to be hit. */
+  private drawPowers(k: number, time: number, aimAt: { x: number; y: number } | null): void {
+    const { world, team, aiming } = this.ctrl;
+    const target = (x: number, y: number, r: number, color: number, alpha: number) => {
+      this.ground.ring(x, y, r, 0.09 * k, color, alpha);
+      this.ground.ring(x, y, r * 0.55, 0.05 * k, color, alpha * 0.6);
+      for (let i = 0; i < 4; i++) {
+        const a = time * 0.7 + (i * Math.PI) / 2;
+        this.ground.line(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r * 1.12, 0.1 * k, color, alpha);
+      }
+    };
+    if (aimAt && aiming) {
+      const ok = aiming === 'recon-scan' || world.fog.isExplored(team, Math.floor(aimAt.x), Math.floor(aimAt.y));
+      target(aimAt.x, aimAt.y, POWERS[aiming].radius, ok ? 0xffc23a : BAD, 0.9);
+    }
+    for (const s of world.strikes) {
+      if (world.tick >= s.impact || (s.team !== team && s.power === 'airstrike' && !world.fog.isVisible(team, s.x, s.y))) continue;
+      const t = (world.tick - s.start) / (s.impact - s.start);
+      target(s.x, s.y, POWERS[s.power].radius * (1.25 - 0.25 * t), BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
     }
   }
 

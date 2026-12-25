@@ -221,6 +221,23 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     hotkey: 'L',
     description: 'Cheap, sturdy concrete block that blocks ground units. Shift+click to place several.',
   },
+  'missile-silo': {
+    id: 'missile-silo',
+    name: 'Missile Silo',
+    cost: 3000,
+    buildTime: 800,
+    hp: 2600,
+    w: 3,
+    h: 3,
+    power: -120,
+    vision: 6,
+    height: 46,
+    requires: ['research-center'],
+    weapon: null,
+    unique: true,
+    hotkey: 'I',
+    description: 'Superweapon. Launches a ballistic missile every 6 minutes; everyone sees the countdown.',
+  },
   'missile-launcher': {
     id: 'missile-launcher',
     name: 'Missile Launcher',
@@ -406,6 +423,7 @@ export const BUILDABLE: BuildingTypeId[] = [
   'repair-bay',
   'oil-derrick',
   'bastion',
+  'missile-silo',
 ];
 
 /** True when a commander of `faction` may build `building`. */

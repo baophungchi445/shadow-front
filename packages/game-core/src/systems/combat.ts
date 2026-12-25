@@ -178,6 +178,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   switch (order.type) {
     case 'retreat':
     case 'board':
+    case 'capture':
       return;
     case 'move':
       if (!order.attackMove) return;
@@ -322,7 +323,7 @@ function enemyAt(world: World, team: number, weapon: WeaponDef, x: number, y: nu
   return best;
 }
 
-function impact(
+export function impact(
   world: World,
   owner: number,
   team: number,

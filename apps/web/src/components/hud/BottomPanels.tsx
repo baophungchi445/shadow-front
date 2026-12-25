@@ -8,7 +8,7 @@ const FORMATION_HINTS: Record<Formation, string> = {
   column: 'Two abreast, one pair behind the other (good for roads and bridges)',
   wedge: 'Arrowhead with the toughest units at the tip',
 };
-import type { BuildOption, HudSnapshot, SelectionInfo } from '../../game/hudModel';
+import type { HudSnapshot, SelectionInfo } from '../../game/hudModel';
 import { Icon } from '../Icon';
 import { useApp } from '../../stores/appStore';
 import { keyLabel, type HotkeyAction } from '../../game/keybinds';
@@ -31,7 +31,7 @@ const hpColor = (f: number) => (f > 0.6 ? '#6fd24a' : f > 0.3 ? '#f2c94a' : '#e0
 export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; controller: GameController }) {
   const t = useT();
   return (
-    <div className="panel pointer-events-auto flex h-full w-72 flex-col p-2.5">
+    <div className="console-panel pointer-events-auto flex h-full w-72 flex-col p-2.5">
       <div className="panel-title mb-1.5">{t('Selection')}</div>
       {sel.kind === 'none' && (
         <div className="text-sm text-gray-500">
@@ -80,7 +80,7 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
         </div>
       )}
       {sel.kind === 'units' && !sel.single && (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid min-h-0 auto-rows-min grid-cols-5 gap-1 overflow-y-auto">
           {sel.groups.map((g) => (
             <button
               key={g.type}
@@ -238,12 +238,11 @@ export function CommandPanel({
 }) {
   const kb = useApp((st) => st.settings.keybinds);
   const formation = useApp((st) => st.settings.formation);
-  const is3d = useApp((st) => st.settings.renderer === '3d');
   const t = useT();
   const k = (a: HotkeyAction) => keyLabel(kb[a]);
   if (sel.kind === 'building' && sel.own && sel.research.length) {
     return (
-      <div className="panel pointer-events-auto flex h-full flex-1 flex-col p-2.5">
+      <div className="console-panel pointer-events-auto flex max-h-full min-w-0 max-w-[640px] flex-1 flex-col p-2.5">
         <div className="panel-title mb-1.5">{t('Research — {name}', { name: t(sel.name) })}</div>
         <div className="flex gap-1.5">
           {sel.research.map((r) => (
@@ -285,7 +284,7 @@ export function CommandPanel({
 
   if (sel.kind === 'building' && sel.own && sel.options.length) {
     return (
-      <div className="panel pointer-events-auto flex h-full flex-1 flex-col p-2.5">
+      <div className="console-panel pointer-events-auto flex max-h-full min-w-0 max-w-[640px] flex-1 flex-col p-2.5">
         <div className="panel-title mb-1.5 flex justify-between">
           <span>{t('Production — {name}', { name: t(sel.name) })}</span>
           <span className="text-gray-500 normal-case tracking-normal">
@@ -413,7 +412,7 @@ export function CommandPanel({
     { label: 'Retreat', key: k('retreat'), run: () => controller.retreatSelected() },
   ];
   return (
-    <div className="panel pointer-events-auto flex h-full flex-1 flex-col p-2.5">
+    <div className="console-panel pointer-events-auto flex max-h-full min-w-0 max-w-[640px] flex-1 flex-col p-2.5">
       <div className="panel-title mb-1.5">{t('Commands')}</div>
       <div className="flex flex-wrap gap-1.5">
         {cmds.map((c) => (
@@ -445,61 +444,6 @@ export function CommandPanel({
             className={`btn px-2 py-0.5 text-xs ${formation === f ? 'border-warn-500 text-warn-400' : ''}`}
           >
             {t(FORMATION_NAMES[f])}
-          </button>
-        ))}
-      </div>
-      <div className="mt-auto text-[11px] leading-snug text-gray-500">
-        {t(
-          'Right-click: move / attack / get in · Ctrl + right-click: force fire · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed',
-          { patrol: k('patrol'), unload: k('unload'), alert: k('alert') },
-        )}
-        {is3d && ` · ${t('[ / ]: turn camera')}`}
-      </div>
-    </div>
-  );
-}
-
-/** Right: construction menu. */
-export function BuildPanel({
-  build,
-  controller,
-  placing,
-}: {
-  build: BuildOption[];
-  controller: GameController;
-  placing: string | null;
-}) {
-  const t = useT();
-  const retreatKey = useApp((st) => keyLabel(st.settings.keybinds.retreat));
-  return (
-    <div className="panel pointer-events-auto flex h-full w-[470px] flex-col p-2.5">
-      <div className="panel-title mb-1.5 flex justify-between">
-        <span>{t('Construction')}</span>
-        {placing && (
-          <span className="normal-case tracking-normal text-warn-400">
-            {t('Placing… {key}: rotate · right-click / Esc to cancel', { key: retreatKey })}
-          </span>
-        )}
-      </div>
-      <div className="grid grid-cols-7 gap-1">
-        {build.map((b) => (
-          <button
-            key={b.type}
-            disabled={!b.available}
-            title={`${t(b.name)} — ${t('{cost} credits, {power} power', { cost: b.cost, power: `${b.power > 0 ? '+' : ''}${b.power}` })}${b.reason ? `\n${t.msg(b.reason)}` : ''}`}
-            onClick={() => controller.beginPlacement(b.type)}
-            className={`relative flex flex-col items-center rounded border bg-graphite-800 px-1 pb-0.5 pt-1 text-mil-400 transition-colors hover:border-mil-500 hover:bg-graphite-700 disabled:opacity-40 ${placing === b.type ? 'border-warn-500' : 'border-graphite-600'}`}
-          >
-            <Icon id={b.type} className="h-5 w-5" />
-            <span className="w-full truncate text-center text-[10px] leading-tight text-gray-200">
-              {t(b.name)}
-            </span>
-            <span className="text-[10px] tabular-nums text-warn-400">◆{b.cost}</span>
-            {b.constructing !== null && (
-              <div className="absolute inset-x-1 top-0.5">
-                <Bar value={b.constructing} color="#e2b23a" />
-              </div>
-            )}
           </button>
         ))}
       </div>

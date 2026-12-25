@@ -99,6 +99,15 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
         ctx.arc(a.x, a.y, 1.5 + phase * 5, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Commander powers about to hit.
+      for (const s of world.strikes) {
+        if (world.tick >= s.impact || (s.team !== team && s.power === 'airstrike')) continue;
+        ctx.strokeStyle = `rgba(255,120,60,${0.6 + 0.4 * Math.sin(now / 90)})`;
+        ctx.lineWidth = 1.6 / k;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       // Strategic points (public map knowledge): owner colour or neutral grey.
       for (const pt of world.points) {
         ctx.fillStyle = pt.player !== null ? hex(world.players[pt.player].color) : '#c8ccd0';

@@ -35,7 +35,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     id: 'power',
     title: 'Build a Power Plant',
-    hint: 'Click Power Plant in the Construction panel (bottom right), then click near your HQ. Every building needs power.',
+    hint: 'Click Power Plant in the console on the right (first tab), then click near your HQ. Every building needs power.',
     done: (w, pid) => w.hasCompleted(pid, 'power-plant'),
   },
   {

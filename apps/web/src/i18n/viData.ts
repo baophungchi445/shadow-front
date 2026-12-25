@@ -26,7 +26,8 @@ export const VI_DATA: Record<string, string> = {
   Medic: 'Quân y',
   'Unarmed. Heals nearby wounded infantry.': 'Không vũ khí. Chữa bộ binh bị thương ở gần.',
   Engineer: 'Công binh',
-  'Unarmed. Repairs nearby vehicles and buildings for free.': 'Không vũ khí. Sửa xe và công trình ở gần miễn phí.',
+  'Unarmed. Repairs nearby vehicles and buildings for free. Right-click an enemy building to capture it.':
+    'Không vũ khí. Sửa xe và công trình ở gần miễn phí. Chuột phải vào nhà địch để chiếm.',
   'Ranger (Special Forces)': 'Biệt kích (Đặc nhiệm)',
   'Western Alliance only. Elite, fast infantry with heavy rifles.':
     'Chỉ Liên minh phương Tây. Bộ binh tinh nhuệ, nhanh, súng mạnh.',
@@ -103,6 +104,17 @@ export const VI_DATA: Record<string, string> = {
   'Missile Launcher': 'Bệ tên lửa',
   'Long-range anti-ground missile battery. Outranges tanks; cannot hit aircraft.':
     'Bệ tên lửa tầm xa đánh mặt đất. Bắn xa hơn xe tăng; không bắn được máy bay.',
+  'Missile Silo': 'Hầm phóng tên lửa',
+  'Superweapon. Launches a ballistic missile every 6 minutes; everyone sees the countdown.':
+    'Siêu vũ khí. Cứ 6 phút phóng một tên lửa đạn đạo; mọi người đều thấy đồng hồ đếm ngược.',
+  // ------------------------------------------------------------ commander powers
+  'Recon Scan': 'Quét trinh sát',
+  'Reveals an area anywhere on the map for 12 seconds.': 'Soi sáng một vùng bất kỳ trên bản đồ trong 12 giây.',
+  Airstrike: 'Không kích',
+  'Three bombers drop a carpet of bombs on an explored area.': 'Ba máy bay ném bom rải thảm một vùng đã khám phá.',
+  'Ballistic Missile': 'Tên lửa đạn đạo',
+  'Superweapon: a huge blast on an explored area. Everyone is warned of the launch.':
+    'Siêu vũ khí: vụ nổ cực lớn ở một vùng đã khám phá. Mọi người đều được báo khi phóng.',
   Bunker: 'Lô cốt',
   'Fortified bunker for up to 4 infantry, who fire out safely (damage grows with the garrison). Empty bunkers do not shoot.':
     'Lô cốt cho tối đa 4 bộ binh bắn ra an toàn (càng nhiều quân càng mạnh). Lô cốt trống không bắn.',
@@ -232,8 +244,8 @@ export const VI_DATA: Record<string, string> = {
   'Move out': 'Xuất phát',
   'With units selected, right-click on open ground to move them there.': 'Khi đang chọn unit, chuột phải lên đất trống để đưa chúng tới đó.',
   'Build a Power Plant': 'Xây Nhà máy điện',
-  'Click Power Plant in the Construction panel (bottom right), then click near your HQ. Every building needs power.':
-    'Bấm Nhà máy điện trong bảng Xây dựng (góc dưới phải), rồi bấm gần Sở chỉ huy. Mọi công trình đều cần điện.',
+  'Click Power Plant in the console on the right (first tab), then click near your HQ. Every building needs power.':
+    'Bấm Nhà máy điện trong bảng điều khiển bên phải (thẻ đầu tiên), rồi bấm gần Sở chỉ huy. Mọi công trình đều cần điện.',
   'Build a Resource Extractor': 'Xây Máy khai thác',
   'Place a Resource Extractor right next to the dark ore field near your base. It earns credits until the ore runs out.':
     'Đặt Máy khai thác sát mỏ quặng gần căn cứ. Nó kiếm tiền cho tới khi hết quặng.',

@@ -282,10 +282,11 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     radius: 0.22,
     weapon: null,
     support: { heals: 'mechanical', rate: 15, range: 3 },
+    captures: true,
     producedBy: 'barracks',
     requires: [],
     hotkey: 'T',
-    description: 'Unarmed. Repairs nearby vehicles and buildings for free.',
+    description: 'Unarmed. Repairs nearby vehicles and buildings for free. Right-click an enemy building to capture it.',
     smoke: true,
   },
 

@@ -12,8 +12,9 @@ import { Overlay, buildingTop } from './overlay';
 import { QUALITY_SETTINGS, Stage, moodOf, type Quality } from './stage';
 import { WATER_Y, Terrain } from './terrain';
 
-/** The bottom HUD covers more than the top bar: the view centre moves up by this many pixels. */
-const HUD_LIFT = 60;
+/** The view centre moves out from under the HUD (bottom panels, console on the right) by this many pixels. */
+const HUD_LIFT = 45;
+const HUD_SIDE = 136;
 
 /** Dynamic resolution: lowered a little below ~30 FPS (more would show jagged edges), tried higher again when the frame rate has been steady for a while. */
 const SLOW_MS = 34;
@@ -62,7 +63,7 @@ export class Battle3D {
     this.quality = settings.graphicsQuality3d;
     this.mood = moodOf(world.map);
     this.rig = new CameraRig(host, { w: world.map.width, h: world.map.height }, false);
-    this.rig.setDistance(27);
+    this.rig.setDistance(19);
     this.stage = new Stage(host, this.rig.camera);
     this.fow = new FogOfWarLayer(world.map.width, world.map.height);
     this.fow.enabled = true;
@@ -107,11 +108,21 @@ export class Battle3D {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.loop);
+    // The match waits for the shaders.
+    const start = () => {
+      if (this.disposed) return;
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.loop);
+    };
+    this.ready = this.stage.prepare().then(start, start);
   }
 
+  /** Settles when the first frame is about to be drawn. */
+  readonly ready: Promise<void>;
+  private disposed = false;
+
   dispose(): void {
+    this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
     this.off.forEach((f) => f());
@@ -123,7 +134,7 @@ export class Battle3D {
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
-    this.rig.resize(w, h, HUD_LIFT);
+    this.rig.resize(w, h, HUD_LIFT, HUD_SIDE);
     this.stage.resize();
     this.effects.pointScale =
       (h * this.stage.renderer.getPixelRatio()) /
@@ -175,7 +186,7 @@ export class Battle3D {
     this.consumeEvents(c.drainRenderEvents());
     this.entities.update(this.alpha, this.clock, this.rig.camera);
     this.effects.update(step, this.alpha, this.clock, this.rig.target);
-    this.overlay.update(this.rig.camera, this.rig.distance, this.clock, this.input.placementTile());
+    this.overlay.update(this.rig.camera, this.rig.distance, this.clock, this.input.placementTile(), this.input.aimPoint());
     this.terrain.update(this.clock);
     this.stage.render();
     this.publishCameraView();
@@ -201,6 +212,8 @@ export class Battle3D {
       next = Math.min(1, this.scale / 0.92);
       p.steady = 0;
     }
+    // Still too slow at the lowest resolution: give up the glow.
+    if (avg > SLOW_MS && this.scale <= MIN_SCALE) this.stage.dropPost();
     if (next === this.scale) return;
     this.scale = next;
     this.stage.setScale(next);
@@ -229,10 +242,13 @@ export class Battle3D {
     const { world, team, sfx } = this.ctrl;
     this.effects.handle(events, this.clock);
     for (const e of events) {
+      // A ballistic missile is heard everywhere.
+      if (e.type === 'hit' && e.splash >= 4) sfx.play('explosionBig', 1);
       if (!('x' in e) || !world.fog.isVisible(team, e.x, e.y)) continue;
       const loud = this.audibility(e.x, e.y);
       if (e.type === 'shot') sfx.play(e.weapon, loud);
       else if (e.type === 'crit') this.overlay.marker(e.x, e.y, 0xffe14a);
+      else if (e.type === 'hit' && e.splash >= 1.6) sfx.play('explosion', loud);
       else if (e.type === 'smoke') sfx.play('explosion', loud * 0.3);
       else if (e.type === 'destroyed')
         sfx.play(e.kind === 'building' ? 'explosionBig' : 'explosion', loud * (e.big ? 1 : 0.5));

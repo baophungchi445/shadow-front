@@ -27,6 +27,8 @@ export interface WeaponDef {
 }
 
 export interface UnitDef {
+  /** Can take over enemy buildings (v0.24). */
+  captures?: boolean;
   id: UnitTypeId;
   name: string;
   category: UnitCategory;
@@ -72,6 +74,8 @@ export interface SupportDef {
 }
 
 export interface BuildingDef {
+  /** At most one per commander. */
+  unique?: boolean;
   id: BuildingTypeId;
   name: string;
   cost: number;

@@ -330,7 +330,25 @@ export function updateMovement(world: World): void {
       else if (u.pathGoal) pathTo(world, u, u.pathGoal.x, u.pathGoal.y);
     }
   }
+  crush(world, units);
   separate(world, units);
+}
+
+/** Tanks and other heavy ground vehicles roll over enemy infantry (v0.24). */
+function canCrush(u: Unit, e: Unit): boolean {
+  return (
+    u.def.armor === 'heavy' && !u.air && !u.naval && e.def.category === 'infantry' && u.team !== e.team
+  );
+}
+
+function crush(world: World, units: Unit[]): void {
+  for (const u of units) {
+    if (!u.moving || u.dead || u.def.armor !== 'heavy') continue;
+    world.spatial.query(u.x, u.y, 1.2, (e) => {
+      if (e.kind !== 'unit' || e.dead || !canCrush(u, e)) return;
+      if (Math.hypot(e.x - u.x, e.y - u.y) < u.radius * 0.8) world.damage(e, e.hp, u.owner, u.id);
+    });
+  }
 }
 
 /**
@@ -343,6 +361,8 @@ function separate(world: World, units: Unit[]): void {
     let py = 0;
     world.spatial.query(u.x, u.y, 1.2, (e) => {
       if (e === u || e.kind !== 'unit' || e.dead || e.air !== u.air) return;
+      // No pushing between a tank on the move and the enemy soldiers under its tracks.
+      if ((e.moving && canCrush(e, u)) || (u.moving && canCrush(u, e))) return;
       let dx = u.x - e.x;
       let dy = u.y - e.y;
       let d = Math.hypot(dx, dy);

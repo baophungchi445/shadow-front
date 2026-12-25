@@ -123,6 +123,8 @@ export class BuildingView {
   readonly head: Phaser.GameObjects.Image | null;
   /** Has the local team ever seen this building (enemy ghosts remain in explored fog). */
   seen = false;
+  /** Whose colours it is drawn in. */
+  readonly owner: number;
   readonly sx: number;
   readonly sy: number;
   private readonly animated: boolean;
@@ -137,6 +139,7 @@ export class BuildingView {
     readonly color: number,
     map: World['map'],
   ) {
+    this.owner = building.owner;
     const p = worldToScreen(building.x, building.y);
     p.y -= groundElevation(map, building.x, building.y);
     this.sx = p.x;

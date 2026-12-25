@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameEvent, Weather, WeaponType } from '@shadow-front/shared-types';
 import type { World } from '@shadow-front/game-core';
-import { buildingYaw, type EntityRenderer } from './entities';
+import { buildingModel, unitModel } from './models';
+import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
 import type { FogOfWarLayer } from './fow';
 import type { Terrain } from './terrain';
 
@@ -24,6 +26,7 @@ class Particles {
   private readonly c1: Float32Array;
   private readonly drag: Float32Array;
   private readonly grav: Float32Array;
+  private readonly turn: Float32Array;
   private n = 0;
 
   constructor(
@@ -46,15 +49,21 @@ class Particles {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aColor', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    // Every puff has its own angle, so a cloud does not show one picture many times.
+    this.turn = Float32Array.from({ length: max }, () => Math.random() * 6.283);
+    g.setAttribute('aTurn', new THREE.BufferAttribute(this.turn, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     const mat = new THREE.ShaderMaterial({
       uniforms: { uTex: { value: texture }, uScale: { value: 600 } },
       vertexShader: `
         attribute vec4 aColor;
         attribute float aSize;
+        attribute float aTurn;
         uniform float uScale;
         varying vec4 vColor;
+        varying vec2 vTurn;
         void main() {
+          vTurn = vec2(cos(aTurn), sin(aTurn));
           vColor = aColor;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_PointSize = aSize * uScale / -mv.z;
@@ -63,8 +72,10 @@ class Particles {
       fragmentShader: `
         uniform sampler2D uTex;
         varying vec4 vColor;
+        varying vec2 vTurn;
         void main() {
-          vec4 t = texture2D(uTex, gl_PointCoord);
+          vec2 p = gl_PointCoord - 0.5;
+          vec4 t = texture2D(uTex, mat2(vTurn.x, vTurn.y, -vTurn.y, vTurn.x) * p + 0.5);
           gl_FragColor = vec4(vColor.rgb * t.rgb, vColor.a * t.a);
           if (gl_FragColor.a < 0.004) discard;
         }`,
@@ -138,7 +149,7 @@ class Particles {
     }
     const g = this.points.geometry;
     g.setDrawRange(0, this.n);
-    for (const a of ['position', 'aColor', 'aSize']) (g.getAttribute(a) as THREE.BufferAttribute).needsUpdate = true;
+    for (const a of ['position', 'aColor', 'aSize', 'aTurn']) (g.getAttribute(a) as THREE.BufferAttribute).needsUpdate = true;
   }
 
   private kill(i: number): void {
@@ -150,11 +161,11 @@ class Particles {
     mv(this.col, 4);
     mv(this.c0, 4);
     mv(this.c1, 4);
-    for (const a of [this.life, this.maxLife, this.s0, this.s1, this.drag, this.grav, this.size]) a[i] = a[j];
+    for (const a of [this.life, this.maxLife, this.s0, this.s1, this.drag, this.grav, this.size, this.turn]) a[i] = a[j];
   }
 }
 
-function blobTexture(soft: number, noisy: boolean): THREE.Texture {
+function blobTexture(soft: number): THREE.Texture {
   const S = 64;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
@@ -164,21 +175,61 @@ function blobTexture(soft: number, noisy: boolean): THREE.Texture {
     for (let i = 0; i < S; i++) {
       const dx = (i + 0.5) / S - 0.5;
       const dy = (j + 0.5) / S - 0.5;
-      let d = Math.hypot(dx, dy) * 2;
-      if (noisy) {
-        const a = Math.atan2(dy, dx);
-        d *= 1 + 0.18 * Math.sin(a * 5 + 1.3) * Math.sin(a * 3 - 0.7) + 0.08 * Math.sin(a * 11);
-      }
+      const d = Math.hypot(dx, dy) * 2;
       const v = Math.max(0, 1 - d);
       const k = (j * S + i) * 4;
-      const shade = noisy ? 200 + 55 * Math.max(0, 1 - Math.hypot(dx + 0.12, dy + 0.15) * 2.2) : 255;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = shade;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
       img.data[k + 3] = Math.round(255 * Math.pow(v, soft));
     }
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** Billowing puff: many small lit balls inside a round cloud. */
+function puffTexture(contrast: number, glowing = false): THREE.Texture {
+  const S = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.39996;
+    const d = Math.sqrt((90 - i) / 90) * S * 0.3;
+    const x = S / 2 + Math.cos(a) * d;
+    const y = S / 2 + Math.sin(a) * d;
+    const r = S * (0.09 + 0.09 * Math.abs(Math.sin(i * 7.3)));
+    const v = 1 - contrast * (0.35 + 0.65 * Math.abs(Math.sin(i * 3.1)));
+    const g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r);
+    const hi = Math.round(255 * v);
+    const lo = Math.round(255 * v * (1 - contrast * 0.6));
+    g.addColorStop(0, `rgba(${hi}, ${hi}, ${hi}, 0.55)`);
+    g.addColorStop(0.6, `rgba(${lo}, ${lo}, ${lo}, 0.3)`);
+    g.addColorStop(1, `rgba(${lo}, ${lo}, ${lo}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, S, S);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  // Fire is multiplied as it is: decoded from sRGB its rolls would come out nearly black.
+  if (!glowing) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Rocket in flight: white body, red tip, four fins; or a plain shell. */
+function roundGeometry(kind: 'rocket' | 'shell'): THREE.BufferGeometry {
+  const paint = (g: THREE.BufferGeometry, r: number, gr: number, b: number) => {
+    const out = g.index ? g.toNonIndexed() : g;
+    out.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: out.getAttribute('position').count }, () => [r, gr, b]).flat(), 3));
+    return out;
+  };
+  const rod = (r0: number, r1: number, len: number, x: number) => new THREE.CylinderGeometry(r1, r0, len, 8).rotateZ(-Math.PI / 2).translate(x, 0, 0);
+  if (kind === 'shell') return mergeGeometries([paint(rod(0.04, 0.04, 0.12, -0.05), 0.35, 0.22, 0.07), paint(rod(0.04, 0.008, 0.11, 0.065), 0.1, 0.1, 0.1)]);
+  return mergeGeometries([
+    paint(rod(0.032, 0.032, 0.26, 0), 0.8, 0.78, 0.72),
+    paint(rod(0.032, 0.004, 0.09, 0.175), 0.7, 0.04, 0.03),
+    paint(new THREE.BoxGeometry(0.08, 0.012, 0.16).translate(-0.1, 0, 0), 0.12, 0.12, 0.13),
+    paint(new THREE.BoxGeometry(0.08, 0.16, 0.012).translate(-0.1, 0, 0), 0.12, 0.12, 0.13),
+  ]);
 }
 
 function scorchTexture(): THREE.Texture {
@@ -229,9 +280,9 @@ export interface EffectQuality {
   keepEvery: number;
 }
 
-const FIRE0 = [6, 3.6, 1.2, 1];
-const FIRE1 = [1.2, 0.25, 0.05, 0];
-const FLASH0 = [9, 7, 4, 1];
+const FIRE0 = [6, 2.5, 0.5, 1];
+const FIRE1 = [1.3, 0.2, 0.03, 0];
+const FLASH0 = [6, 4.2, 2.1, 1];
 const FLASH1 = [3, 1.5, 0.4, 0];
 const SPARK0 = [7, 5, 2, 1];
 const SPARK1 = [2, 0.6, 0.1, 0];
@@ -239,9 +290,14 @@ const SPARK1 = [2, 0.6, 0.1, 0];
 export class Effects {
   readonly group = new THREE.Group();
   private add: Particles;
+  private fire: Particles;
   private smoke: Particles;
   private lights: { light: THREE.PointLight; life: number; max: number; power: number }[] = [];
   private proj: THREE.InstancedMesh;
+  private readonly rockets: THREE.InstancedMesh;
+  private readonly shells: THREE.InstancedMesh;
+  /** Burning pieces thrown out by large explosions, each drawing a trail of smoke. */
+  private chunks: { x: number; y: number; h: number; vx: number; vy: number; vh: number; left: number }[] = [];
   private projPrev = new Map<number, { x: number; y: number }>();
   private decals: THREE.InstancedMesh;
   private decalList: { x: number; y: number; h: number; s: number; r: number; until: number }[] = [];
@@ -250,12 +306,16 @@ export class Effects {
   private waveList: { x: number; y: number; h: number; size: number; age: number }[] = [];
   /** Follow-up blasts of collapsing buildings. */
   private pending: { x: number; y: number; size: number; wait: number }[] = [];
+  /** Smoke that follows the fireballs. */
+  private late: { x: number; y: number; size: number; wait: number }[] = [];
   /** Burning patches left on the ground. */
   private fires: { x: number; y: number; h: number; r: number; left: number }[] = [];
   private optional = 0;
   /** Recent large events the camera may follow. */
   hotspot: { x: number; y: number; t: number } | null = null;
   shake = 0;
+  /** Snow throws so much light back that flashes are dimmed on it. */
+  private readonly bright: number;
   private weather: THREE.LineSegments | THREE.Points | null = null;
   private weatherKind: Weather = 'clear';
   private weatherVel = new Float32Array(0);
@@ -267,9 +327,16 @@ export class Effects {
     private readonly fow: FogOfWarLayer,
     private q: EffectQuality,
   ) {
-    this.add = new Particles(q.particles, true, blobTexture(1.6, false));
-    this.smoke = new Particles(q.particles, false, blobTexture(1.2, true));
-    this.group.add(this.add.points, this.smoke.points);
+    this.bright = terrain.snowy ? 0.35 : 1;
+    this.add = new Particles(q.particles, true, blobTexture(1.6));
+    this.fire = new Particles(q.particles / 2, false, puffTexture(0.75, true));
+    this.smoke = new Particles(q.particles, false, puffTexture(0.45));
+    // Opaque puffs brighter than white: the rolls of the fireball stay visible where many overlap.
+    this.fire.points.renderOrder = 5.5;
+    this.group.add(this.add.points, this.fire.points, this.smoke.points);
+    const metal = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.rockets = this.rounds(roundGeometry('rocket'), metal);
+    this.shells = this.rounds(roundGeometry('shell'), metal);
     for (let i = 0; i < 8; i++) {
       const light = new THREE.PointLight(0xffa860, 0, 7, 2);
       this.lights.push({ light, life: 0, max: 1, power: 0 });
@@ -314,6 +381,16 @@ export class Effects {
     this.group.add(this.waves);
   }
 
+  private rounds(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh {
+    const im = new THREE.InstancedMesh(geometry, material, 256);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false;
+    im.castShadow = true;
+    im.count = 0;
+    this.group.add(im);
+    return im;
+  }
+
   setQuality(q: EffectQuality): void {
     this.q = q;
     this.setLightCount(q.lights);
@@ -325,11 +402,12 @@ export class Effects {
   }
 
   get particleCount(): number {
-    return this.add.count + this.smoke.count;
+    return this.add.count + this.fire.count + this.smoke.count;
   }
 
   set pointScale(v: number) {
     this.add.scale = v;
+    this.fire.scale = v;
     this.smoke.scale = v;
   }
 
@@ -364,6 +442,7 @@ export class Effects {
     for (const e of events) {
       switch (e.type) {
         case 'shot':
+          this.entities.fired(e.from, time);
           this.muzzle(e.from, e.tx, e.ty, e.weapon);
           break;
         case 'hit':
@@ -410,7 +489,7 @@ export class Effects {
   }
 
   private flame(x: number, h: number, y: number): void {
-    this.add.emit(x, h, y, 0, 0.6, 0, 0.4, 0.4, 0.12, FIRE0, FIRE1);
+    this.fire.emit(x, h, y, 0, 0.8, 0, 0.5, 0.55, 0.16, FIRE0, FIRE1);
   }
 
   private muzzle(from: number, tx: number, ty: number, weapon: WeaponType): void {
@@ -419,19 +498,50 @@ export class Effects {
     if (!p || !ent || !this.visible(p.x, p.y)) return;
     const a = Math.atan2(ty - p.y, tx - p.x);
     const air = ent.kind === 'unit' && ent.air;
-    const reach = ent.kind === 'building' ? 0.9 : ent.kind === 'unit' && ent.def.category === 'infantry' ? 0.18 : 0.55;
-    const x = p.x + Math.cos(a) * reach;
-    const y = p.y + Math.sin(a) * reach;
-    const h = p.h + (air ? -0.05 : ent.kind === 'unit' && ent.def.category === 'infantry' ? 0.27 : 0.38);
-    const big = weapon === 'shell' || weapon === 'artillery';
-    const s = weapon === 'bullet' ? 0.25 : big ? 0.8 : 0.45;
-    this.add.emit(x, h, y, 0, 0, 0, 0.06, s, s * 1.4, FLASH0, FLASH1);
-    if (weapon !== 'bullet') {
-      for (let i = 0; i < (big ? 5 : 2); i++)
-        if (this.keep())
-          this.smoke.emit(x, h, y, Math.cos(a) * 0.6 + (Math.random() - 0.5) * 0.4, 0.3, Math.sin(a) * 0.6 + (Math.random() - 0.5) * 0.4, 1.2 + Math.random(), 0.25, big ? 1.2 : 0.7, [0.6, 0.58, 0.55, 0.45], [0.5, 0.5, 0.5, 0], 0.4);
-      this.flashLight(x, h + 0.3, y, big ? 3 : 1.5, 0.08, 0xffb070);
+    const soldier = ent.kind === 'unit' && ent.def.category === 'infantry';
+    const tip = ent.kind === 'unit' ? unitModel(ent.type).muzzle : undefined;
+    const reach = tip?.[0] ?? (ent.kind === 'building' ? 0.9 : soldier ? 0.18 : 0.5);
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const x = p.x + dx * reach;
+    const y = p.y + dy * reach;
+    const h = p.h + (tip?.[1] ?? (air ? -0.05 : ent.kind === 'building' ? 0.55 : 0.4));
+    const rnd = (k: number) => (Math.random() - 0.5) * k;
+    if (weapon === 'bullet') {
+      const s = soldier ? 0.17 : 0.27;
+      this.add.emit(x, h, y, 0, 0, 0, 0.05, s, s * 1.2, FLASH0, FLASH1);
+      for (let i = 1; i <= 2; i++) this.add.emit(x + dx * s * 0.42 * i, h, y + dy * s * 0.42 * i, 0, 0, 0, 0.045, s * (0.75 - i * 0.2), s * 0.2, FLASH0, FLASH1);
+      if (this.keep()) this.smoke.emit(x, h, y, dx * 0.3, 0.25, dy * 0.3, 0.6, 0.08, 0.32, [0.6, 0.58, 0.55, 0.3], [0.6, 0.6, 0.6, 0], 0.3);
+      return;
     }
+    const big = weapon === 'shell' || weapon === 'artillery';
+    const s = weapon === 'artillery' ? 1 : big ? (reach > 0.75 ? 0.9 : 0.68) : 0.4;
+    // Tongue of fire along the barrel, with two side jets from the muzzle brake.
+    this.add.emit(x, h, y, 0, 0, 0, 0.07, s * 0.8, s * 1.3, FLASH0, FLASH1);
+    for (let i = 0; i < (big ? 5 : 2); i++) {
+      const k = i * 0.17 * s;
+      this.fire.emit(x + dx * k, h, y + dy * k, dx * 2.2 * s, 0.1, dy * 2.2 * s, 0.11 + i * 0.015, s * (0.52 - i * 0.07), s * 0.3, FIRE0, FIRE1, 0.02);
+    }
+    if (big) {
+      for (const side of [-1, 1]) this.fire.emit(x - dy * side * 0.12 * s, h, y + dx * side * 0.12 * s, -dy * side * 2 * s, 0, dx * side * 2 * s, 0.09, 0.3 * s, 0.2 * s, FIRE0, FIRE1, 0.02);
+      for (let i = 0; i < 4; i++)
+        if (this.keep()) this.add.emit(x, h, y, dx * 5 + rnd(2), 0.6 + rnd(1.4), dy * 5 + rnd(2), 0.25, 0.05, 0.02, SPARK0, SPARK1, 0.2, 5);
+    }
+    for (let i = 0; i < (big ? 8 : 4); i++)
+      if (this.keep()) this.smoke.emit(x, h, y, dx * (0.5 + Math.random() * 1.6) * s + rnd(0.4), 0.2 + Math.random() * 0.3, dy * (0.5 + Math.random() * 1.6) * s + rnd(0.4), 1.1 + Math.random(), 0.22 * s + 0.08, big ? 1.1 * s : 0.6, [0.62, 0.59, 0.55, 0.5], [0.52, 0.51, 0.5, 0], 0.25);
+    // Backblast of rockets; dust shaken off the ground by big guns.
+    if (!big && !air)
+      for (let i = 0; i < 4; i++)
+        if (this.keep()) this.smoke.emit(p.x - dx * 0.35, h, p.y - dy * 0.35, -dx * (1 + Math.random() * 2) + rnd(0.5), 0.1, -dy * (1 + Math.random() * 2) + rnd(0.5), 0.9, 0.16, 0.75, [0.72, 0.7, 0.66, 0.5], [0.65, 0.63, 0.6, 0], 0.15);
+    if (big && !air && !(ent.kind === 'unit' && ent.naval)) {
+      const n = Math.round(9 * s);
+      for (let i = 0; i < n; i++) {
+        if (!this.keep()) continue;
+        const b = (i / n) * 6.283 + rnd(0.5);
+        this.smoke.emit(p.x + Math.cos(b) * 0.45, p.h + 0.06, p.y + Math.sin(b) * 0.45, Math.cos(b) * 1.5 * s, 0.12, Math.sin(b) * 1.5 * s, 0.9, 0.18, 0.75 * s, [0.5, 0.42, 0.3, 0.38], [0.5, 0.44, 0.34, 0], 0.08);
+      }
+    }
+    this.flashLight(x, h + 0.3, y, big ? 3.4 : 1.6, 0.1, 0xffb070);
   }
 
   private impact(x: number, y: number, weapon: WeaponType, splash: number): void {
@@ -442,44 +552,100 @@ export class Effects {
       if (this.keep()) this.smoke.emit(x, g + 0.1, y, 0, 0.25, 0, 0.7, 0.15, 0.45, [0.55, 0.5, 0.42, 0.5], [0.55, 0.5, 0.42, 0], 0.5);
       return;
     }
+    if (splash >= 4) {
+      this.missileBlast(x, y, splash);
+      return;
+    }
     this.explosion(x, y, Math.max(0.35, Math.min(1.2, 0.35 + splash * 0.5)), -1);
   }
 
-  /** Fireball, flash, sparks, smoke column, debris and a scorch mark. `size` ≈ 0.5 small .. 2 building. */
+  /** Rising column of smoke, left leaning by the wind. */
+  private column(x: number, y: number, size: number): void {
+    const water = this.terrain.isWater(x, y);
+    const g = water ? -0.1 : Math.max(0, this.terrain.heightAt(x, y));
+    const sn = Math.round(9 * size);
+    for (let i = 0; i < sn; i++)
+      if (this.keep()) {
+        const a = Math.random() * Math.PI * 2;
+        const v = Math.random() * 0.6 * size;
+        const c = water ? [0.85, 0.9, 0.92, 0.7] : [0.5, 0.36, 0.25, 0.6];
+        this.smoke.emit(x, g + (0.3 + Math.random() * 0.4) * size, y, Math.cos(a) * v + 0.1, (0.5 + Math.random() * 0.9) * size, Math.sin(a) * v, 2 + Math.random() * 2.2, 0.55 * size, 2.1 * size, c, water ? [0.9, 0.92, 0.95, 0] : [0.24, 0.22, 0.2, 0], 0.5);
+      }
+  }
+
+  /** Superweapon: one huge blast, a ring of smaller ones running outwards, and a mushroom cloud. */
+  private missileBlast(x: number, y: number, r: number): void {
+    this.explosion(x, y, 3.2, -1);
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4;
+      const d = r * Math.sqrt((i + 1) / 26);
+      this.pending.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, size: 0.9 + Math.random() * 0.7, wait: 0.05 + (d / r) * 0.5 });
+    }
+    const g = Math.max(0, this.terrain.heightAt(x, y));
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const cap = i % 2 === 0;
+      const v = cap ? 0.8 + Math.random() * 0.9 : Math.random() * 0.3;
+      const up = cap ? 2.3 + Math.random() * 0.7 : 0.4 + Math.random() * 2;
+      const c = Math.random() * 0.08;
+      this.smoke.emit(x, g + 0.5, y, Math.cos(a) * v, up, Math.sin(a) * v, 4.5 + Math.random() * 2.5, 1.3, cap ? 3.6 : 2.4, [0.75 + c, 0.52 + c, 0.36 + c, 0.75], [0.36, 0.33, 0.3, 0], 0.5);
+      if (i % 3 === 0) this.fire.emit(x, g + 0.5, y, Math.cos(a) * v, up, Math.sin(a) * v, 1 + Math.random() * 0.6, 1.4, 1.9, FIRE0, FIRE1, 0.3);
+    }
+    this.flashLight(x, g + 3, y, 20 * this.bright, 1.1, 0xffc890);
+    this.shake = 1;
+  }
+
+  /** Flash, rolling fireball, sparks, thrown earth or water, burning pieces, smoke and a scorch mark. `size` ≈ 0.5 small .. 2 building. */
   private explosion(x: number, y: number, size: number, time: number): void {
     const water = this.terrain.isWater(x, y);
     const g = water ? -0.1 : Math.max(0, this.terrain.heightAt(x, y));
-    this.add.emit(x, g + 0.3 * size, y, 0, 0, 0, 0.12, 1.4 * size, 2.6 * size, FLASH0, FLASH1);
-    const n = Math.round(10 * size);
+    const rnd = (k: number) => (Math.random() - 0.5) * k;
+    this.add.emit(x, g + 0.3 * size, y, 0, 0, 0, 0.09, 0.9 * size, 1.7 * size, FLASH0, FLASH1);
+    // Fireball: a hot core that climbs, and a skirt rolling outwards.
+    const n = Math.round(13 * Math.sqrt(size) * (0.6 + size * 0.4));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const v = (0.6 + Math.random()) * size;
-      this.add.emit(x, g + 0.15 * size, y, Math.cos(a) * v, (0.6 + Math.random() * 1.2) * size, Math.sin(a) * v, 0.35 + Math.random() * 0.3, 0.6 * size, 1.1 * size, FIRE0, FIRE1, 0.08);
+      const core = i % 3 === 0;
+      const v = (core ? 0.35 : 0.9 + Math.random() * 1.3) * size;
+      this.fire.emit(
+        x + rnd(0.25 * size), g + (core ? 0.35 : 0.15) * size, y + rnd(0.25 * size),
+        Math.cos(a) * v, (core ? 1.6 + Math.random() * 1.6 : 0.3 + Math.random() * 1.1) * size, Math.sin(a) * v,
+        0.38 + Math.random() * 0.4 + size * 0.06, 0.5 * size, (core ? 1.35 : 0.95) * size, FIRE0, FIRE1, 0.06,
+      );
     }
     for (let i = 0; i < n; i++)
       if (this.keep()) {
         const a = Math.random() * Math.PI * 2;
-        this.add.emit(x, g + 0.2, y, Math.cos(a) * 4 * size, (2 + Math.random() * 3) * size, Math.sin(a) * 4 * size, 0.6 + Math.random() * 0.4, 0.07, 0.03, SPARK0, SPARK1, 0.6, 9);
+        const v = 2 + Math.random() * 4;
+        this.add.emit(x, g + 0.2, y, Math.cos(a) * v * size, (2 + Math.random() * 4) * size, Math.sin(a) * v * size, 0.6 + Math.random() * 0.5, 0.075, 0.03, SPARK0, SPARK1, 0.6, 9);
       }
-    const sn = Math.round(8 * size);
-    for (let i = 0; i < sn; i++)
-      if (this.keep()) {
-        const a = Math.random() * Math.PI * 2;
-        const v = Math.random() * 0.5 * size;
-        const c = water ? [0.85, 0.9, 0.92, 0.7] : [0.2, 0.18, 0.16, 0.75];
-        this.smoke.emit(x, g + 0.25 * size, y, Math.cos(a) * v, (0.4 + Math.random() * 0.6) * size, Math.sin(a) * v, 2.2 + Math.random() * 2, 0.7 * size, 2.4 * size, c, water ? [0.9, 0.92, 0.95, 0] : [0.35, 0.33, 0.31, 0], 0.55);
-      }
+    // Smoke swallows the fireball a moment later.
+    if (this.late.length < 14) this.late.push({ x, y, size, wait: water ? 0 : 0.2 + 0.05 * size });
+    // Spikes of earth or water.
+    const spikes = Math.round((water ? 14 : 9) * Math.min(1.4, size));
+    for (let i = 0; i < spikes; i++) {
+      if (!water && !this.keep()) continue;
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.3 + Math.random() * 0.9) * size;
+      this.smoke.emit(x, g + 0.05, y, Math.cos(a) * v, (2.6 + Math.random() * 3) * Math.sqrt(size), Math.sin(a) * v, 0.75 + Math.random() * 0.35, 0.2 * size, 0.62 * size, water ? [0.86, 0.93, 0.96, 0.85] : [0.3, 0.22, 0.13, 0.9], water ? [0.9, 0.95, 1, 0] : [0.4, 0.32, 0.22, 0], 0.5, 6.5);
+    }
     if (!water) {
-      for (let i = 0; i < Math.round(6 * size); i++)
+      for (let i = 0; i < Math.round(8 * size); i++)
         if (this.keep()) {
           const a = Math.random() * Math.PI * 2;
-          this.smoke.emit(x, g + 0.2, y, Math.cos(a) * 2.5 * size, (2.5 + Math.random() * 2) * size, Math.sin(a) * 2.5 * size, 1.1, 0.09, 0.07, [0.08, 0.07, 0.06, 1], [0.08, 0.07, 0.06, 0.8], 0.8, 9);
+          this.smoke.emit(x, g + 0.2, y, Math.cos(a) * 2.8 * size, (2.5 + Math.random() * 2.5) * size, Math.sin(a) * 2.8 * size, 1.1, 0.1, 0.07, [0.08, 0.07, 0.06, 1], [0.08, 0.07, 0.06, 0.8], 0.8, 9);
+        }
+      if (size >= 1.1)
+        for (let i = 0; i < 5 && this.chunks.length < 60; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = 1.4 + Math.random() * 2.2;
+          this.chunks.push({ x, y, h: g + 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vh: 3.2 + Math.random() * 2.6, left: 1.6 });
         }
       this.decal(x, y, g, 1.15 * size + 0.3);
       if (size >= 0.7 && this.fires.length < 40)
         this.fires.push({ x, y, h: g, r: 0.35 * size, left: 2 + size * 2 + Math.random() * 2 });
     }
-    this.flashLight(x, g + 0.8 * size, y, 4 * size, 0.35 + 0.2 * size);
+    this.flashLight(x, g + 0.8 * size, y, 3.2 * Math.min(1.6, size) * this.bright, 0.35 + 0.2 * size);
     if (size >= 0.7) {
       if (this.waveList.length >= 24) this.waveList.shift();
       this.waveList.push({ x, y, h: g + 0.09, size, age: 0 });
@@ -505,6 +671,8 @@ export class Effects {
     const sc = new THREE.Vector3();
     const c = new THREE.Color();
     let n = 0;
+    let rockets = 0;
+    let shells = 0;
     for (const p of this.world.projectiles) {
       if (n >= 512) break;
       const prev = this.projPrev.get(p.id) ?? { x: p.startX, y: p.startY };
@@ -514,27 +682,83 @@ export class Effects {
       const total = Math.hypot(p.tx - p.startX, p.ty - p.startY) || 1;
       const t = Math.min(1, Math.hypot(x - p.startX, y - p.startY) / total);
       const src = this.entities.positions.get(p.sourceId);
-      const h0 = (src?.h ?? this.terrain.heightAt(p.startX, p.startY)) + 0.35;
+      const shooter = this.world.entities.get(p.sourceId);
+      const lift = (shooter?.kind === 'unit' ? unitModel(shooter.type).muzzle?.[1] : 0.55) ?? 0.35;
+      const h0 = (src?.h ?? this.terrain.heightAt(p.startX, p.startY)) + lift;
       const tgtEnt = p.targetId !== null ? this.entities.positions.get(p.targetId) : undefined;
       const h1 = (tgtEnt?.h ?? Math.max(0, this.terrain.heightAt(p.tx, p.ty))) + (p.air ? 0 : 0.25);
       const h = h0 + (h1 - h0) * t + 4 * p.apex * 0.5 * t * (1 - t);
       const dh = (h1 - h0) / total + 4 * p.apex * 0.5 * (1 - 2 * t) / total;
       const yaw = Math.atan2(p.ty - p.startY, p.tx - p.startX);
       const w = p.weapon.type;
-      const len = w === 'bullet' ? 1.6 : w === 'artillery' || w === 'shell' ? 0.7 : 1;
-      const thick = w === 'bullet' ? 0.6 : w === 'artillery' ? 1.6 : 1.2;
+      const guided = w === 'rocket' || w === 'missile';
       e.set(0, -yaw, Math.atan(dh), 'YXZ');
-      m.compose(v.set(x, h, y), q.setFromEuler(e), sc.set(len, thick, thick));
+      q.setFromEuler(e);
+      if (guided) {
+        // Real rocket on a tail of fire and a rope of smoke.
+        const k = w === 'missile' ? 1.45 : 1;
+        if (rockets < 256) this.rockets.setMatrixAt(rockets++, m.compose(v.set(x, h, y), q, sc.setScalar(k)));
+        const bx = x - Math.cos(yaw) * 0.2 * k;
+        const by = y - Math.sin(yaw) * 0.2 * k;
+        const bh = h - dh * 0.2 * k;
+        this.add.emit(bx, bh, by, 0, 0, 0, 0.05, 0.26 * k, 0.12, FLASH0, FIRE1);
+        this.fire.emit(bx, bh, by, 0, 0, 0, 0.16, 0.2 * k, 0.05, FIRE0, FIRE1);
+        const drift = () => (Math.random() - 0.5) * 0.12;
+        this.smoke.emit(bx, bh, by, drift(), 0.08, drift(), 1.1 + Math.random() * 0.7, 0.13 * k, 0.5 * k, [0.8, 0.78, 0.75, 0.6], [0.68, 0.68, 0.68, 0], 0.5);
+        continue;
+      }
+      if (w === 'bullet') {
+        m.compose(v.set(x, h, y), q, sc.set(2.1, 0.42, 0.42));
+        c.setRGB(7, 4.4, 1.3);
+      } else {
+        // Shell with a glowing tracer behind it.
+        const k = w === 'artillery' ? 1.6 : 1.1;
+        if (shells < 256) this.shells.setMatrixAt(shells++, m.compose(v.set(x, h, y), q, sc.setScalar(k)));
+        m.compose(v.set(x - Math.cos(yaw) * 0.22 * k, h - dh * 0.22 * k, y - Math.sin(yaw) * 0.22 * k), q, sc.set(1.5 * k, 0.55 * k, 0.55 * k));
+        c.setRGB(5, 2.2, 0.5);
+        if (this.keep()) this.smoke.emit(x, h, y, 0, 0.05, 0, 0.5, 0.07, 0.24, [0.7, 0.68, 0.65, 0.3], [0.7, 0.7, 0.7, 0], 0.5);
+      }
       this.proj.setMatrixAt(n, m);
-      if (w === 'bullet') c.setRGB(6, 4.2, 1.6);
-      else if (w === 'rocket' || w === 'missile') c.setRGB(8, 4, 1.2);
-      else c.setRGB(4, 2.4, 1);
       this.proj.setColorAt(n, c);
       n++;
-      if ((w === 'rocket' || w === 'missile') && this.keep())
-        this.smoke.emit(x, h, y, (Math.random() - 0.5) * 0.1, 0.1, (Math.random() - 0.5) * 0.1, 1 + Math.random() * 0.6, 0.12, 0.55, [0.75, 0.73, 0.7, 0.5], [0.7, 0.7, 0.7, 0], 0.5);
-      if (w === 'rocket' || w === 'missile') this.add.emit(x, h, y, 0, 0, 0, 0.05, 0.25, 0.1, FIRE0, FIRE1);
     }
+    for (const s of this.world.strikes) {
+      const now = this.world.tick - 1 + alpha;
+      if (s.power === 'airstrike') {
+        // Bombs tumble down from the planes.
+        for (const b of s.blasts) {
+          const t = 1 - (b.tick - now) / 16;
+          if (t < 0 || t > 1 || !this.visible(b.x, b.y) || shells >= 256) continue;
+          q.setFromEuler(e.set(0, -s.angle, -0.4 - t * 1.1, 'YXZ'));
+          const back = (1 - t) * 1.6;
+          this.shells.setMatrixAt(shells++, m.compose(v.set(b.x - Math.cos(s.angle) * back, STRIKE_HEIGHT * (1 - t * t), b.y - Math.sin(s.angle) * back), q, sc.setScalar(2.6)));
+        }
+        continue;
+      }
+      // Ballistic missile: climbs out of its silo, comes down on the target.
+      const up = now - s.start;
+      const left = s.impact - now;
+      const rising = up < 50;
+      if (left < 0 || (!rising && left > 26)) continue;
+      const x = rising ? s.fromX : s.x - Math.cos(s.angle) * left * 0.12;
+      const y = rising ? s.fromY : s.y - Math.sin(s.angle) * left * 0.12;
+      const h = rising ? 0.5 + 0.008 * up * up : 0.2 + left * 0.75;
+      if (!this.visible(x, y) || rockets >= 256) continue;
+      q.setFromEuler(e.set(0, -s.angle, rising ? Math.PI / 2 : -Math.PI / 2 + 0.16, 'YXZ'));
+      this.rockets.setMatrixAt(rockets++, m.compose(v.set(x, h, y), q, sc.setScalar(6)));
+      if (dt <= 0) continue;
+      const tail = rising ? h - 1 : h + 1;
+      this.add.emit(x, tail, y, 0, 0, 0, 0.06, 1.5, 0.8, FLASH0, FIRE1);
+      for (let i = 0; i < 3; i++) {
+        const r = () => (Math.random() - 0.5) * 0.6;
+        this.fire.emit(x + r() * 0.3, tail, y + r() * 0.3, r(), rising ? -2 : 1, r(), 0.35, 0.8, 0.3, FIRE0, FIRE1);
+        this.smoke.emit(x + r() * 0.4, tail - (rising ? 0.3 : -0.3), y + r() * 0.4, r() * (rising && up < 20 ? 6 : 1), 0.1, r() * (rising && up < 20 ? 6 : 1), 2.5 + Math.random(), 0.7, 1.9, [0.85, 0.83, 0.8, 0.7], [0.7, 0.7, 0.7, 0], 0.4);
+      }
+    }
+    this.rockets.count = rockets;
+    this.rockets.instanceMatrix.needsUpdate = true;
+    this.shells.count = shells;
+    this.shells.instanceMatrix.needsUpdate = true;
     this.proj.count = n;
     this.proj.instanceMatrix.needsUpdate = true;
     if (this.proj.instanceColor) this.proj.instanceColor.needsUpdate = true;
@@ -543,8 +767,8 @@ export class Effects {
     for (const wk of this.entities.activeWrecks) {
       const left = wk.until - time;
       if (left > 2 && Math.random() < dt * 6 && this.visible(wk.x, wk.y)) {
-        this.smoke.emit(wk.x, wk.h + 0.35, wk.y, 0.15, 0.35, 0.05, 2.5 + Math.random(), 0.25, 1.3, [0.12, 0.11, 0.1, 0.6], [0.3, 0.3, 0.3, 0], 0.85);
-        if (left > 7 && Math.random() < 0.5) this.add.emit(wk.x, wk.h + 0.3, wk.y, 0, 0.5, 0, 0.35, 0.3, 0.1, FIRE0, FIRE1);
+        this.smoke.emit(wk.x, wk.h + 0.35, wk.y, 0.15, 0.35, 0.05, 2.5 + Math.random(), 0.25, 1.3, [0.3, 0.27, 0.24, 0.5], [0.36, 0.36, 0.36, 0], 0.85);
+        if (left > 7 && Math.random() < 0.5) this.fire.emit(wk.x, wk.h + 0.3, wk.y, 0, 0.5, 0, 0.35, 0.3, 0.1, FIRE0, FIRE1);
       }
     }
     for (const e of this.world.entities.values()) {
@@ -563,14 +787,15 @@ export class Effects {
       if (hurt > 0.4 && Math.random() < dt * 8 * hurt && this.visible(b.x, b.y)) {
         const x = b.x + (Math.random() - 0.5) * b.w * 0.6;
         const y = b.y + (Math.random() - 0.5) * b.h * 0.6;
-        this.smoke.emit(x, pos.h + 0.9, y, 0.1, 0.4, 0, 3, 0.35, 1.6, [0.1, 0.09, 0.08, 0.65], [0.3, 0.3, 0.3, 0], 0.85);
-        if (hurt > 0.65) this.add.emit(x, pos.h + 0.7, y, 0, 0.6, 0, 0.4, 0.45, 0.15, FIRE0, FIRE1);
+        this.smoke.emit(x, pos.h + 0.9, y, 0.1, 0.4, 0, 3, 0.35, 1.6, [0.28, 0.25, 0.22, 0.55], [0.36, 0.36, 0.36, 0], 0.85);
+        if (hurt > 0.65) this.fire.emit(x, pos.h + 0.7, y, 0, 0.6, 0, 0.4, 0.45, 0.15, FIRE0, FIRE1);
       }
-      // Smoke from the two power plant chimneys.
-      if (b.type === 'power-plant' && Math.random() < dt * 4 && this.visible(b.x, b.y)) {
+      // Chimneys.
+      const stacks = buildingModel(b.type).chimneys;
+      if (stacks?.length && Math.random() < dt * 5 && this.visible(b.x, b.y)) {
         const yaw = buildingYaw(b.w, b.h, b.facing);
-        for (const d of [-0.02, 0.32])
-          this.smoke.emit(b.x + Math.cos(yaw) * d, pos.h + 1.35, b.y + Math.sin(yaw) * d, 0.12, 0.4, 0.04, 3.5, 0.14, 0.9, [0.85, 0.85, 0.85, 0.4], [0.8, 0.8, 0.82, 0], 0.9);
+        const [cx, cy, cz] = stacks[Math.floor(Math.random() * stacks.length)];
+        this.smoke.emit(b.x + Math.cos(yaw) * cx - Math.sin(yaw) * cz, pos.h + cy, b.y + Math.sin(yaw) * cx + Math.cos(yaw) * cz, 0.14, 0.42, 0.05, 3.2, 0.16, 0.95, [0.16, 0.15, 0.14, 0.5], [0.4, 0.39, 0.38, 0], 0.9);
       }
     }
 
@@ -580,6 +805,8 @@ export class Effects {
       this.pending = this.pending.filter((p) => p.wait > 0);
       for (const p of due) this.explosion(p.x, p.y, p.size, time);
     }
+    for (const p of this.late) if ((p.wait -= dt) <= 0) this.column(p.x, p.y, p.size);
+    this.late = this.late.filter((p) => p.wait > 0);
     for (const f of this.fires) {
       f.left -= dt;
       const k = Math.min(1, f.left / 2);
@@ -592,7 +819,21 @@ export class Effects {
     }
     this.fires = this.fires.filter((f) => f.left > 0);
 
+    for (const k of this.chunks) {
+      k.left -= dt;
+      k.vh -= 9 * dt;
+      k.x += k.vx * dt;
+      k.y += k.vy * dt;
+      k.h += k.vh * dt;
+      if (k.h < this.terrain.heightAt(k.x, k.y)) k.left = 0;
+      if (dt <= 0 || !this.visible(k.x, k.y)) continue;
+      this.fire.emit(k.x, k.h, k.y, 0, 0, 0, 0.22, 0.2, 0.06, FIRE0, FIRE1);
+      if (this.keep()) this.smoke.emit(k.x, k.h, k.y, 0, 0.1, 0, 1.2, 0.14, 0.5, [0.14, 0.13, 0.12, 0.6], [0.35, 0.34, 0.33, 0], 0.6);
+    }
+    this.chunks = this.chunks.filter((k) => k.left > 0);
+
     this.add.update(dt);
+    this.fire.update(dt);
     this.smoke.update(dt);
 
     for (const w of this.waveList) w.age += dt;
@@ -602,7 +843,7 @@ export class Effects {
       const d = (0.6 + 3.6 * Math.sqrt(t)) * w.size;
       this.waves.setMatrixAt(i, m.compose(v.set(w.x, w.h, w.y), q.identity(), sc.set(d, 1, d)));
       const b = (1 - t) * (1 - t);
-      this.waves.setColorAt(i, c.setRGB(0.9 * b, 0.6 * b, 0.35 * b));
+      this.waves.setColorAt(i, c.setRGB(0.45 * b, 0.3 * b, 0.17 * b));
     });
     this.waves.count = this.waveList.length;
     this.waves.instanceMatrix.needsUpdate = true;
@@ -663,7 +904,7 @@ export class Effects {
         new THREE.PointsMaterial({
           color: kind === 'snow' ? 0xffffff : 0xc9a66b,
           size: kind === 'snow' ? 0.09 : 0.06,
-          map: blobTexture(1.5, false),
+          map: blobTexture(1.5),
           transparent: true,
           opacity: kind === 'snow' ? 0.9 : 0.55,
           depthWrite: false,

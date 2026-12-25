@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.24.0
+
+Red Alert 3 is the reference for this version; all art is our own and built in code.
+
+- **Commander powers** (buttons left of the console, F1–F3, then click the target): Recon Scan (Radar Station), Airstrike
+  (Airfield) and Ballistic Missile (new **Missile Silo**, one per player). Every superweapon's countdown is visible to all.
+- **Tanks crush infantry**: heavily armoured ground vehicles on the move kill enemy soldiers they drive over.
+- **Engineers capture buildings**: right-click an enemy building. A headquarters must be below half health first.
+- AI commanders use the powers; Hard and Insane save up for a silo in long matches.
+- **New models** for every building, vehicle, soldier, aircraft and ship, with large areas in the owner's colour.
+- **New ground**: paved roads with kerbs and markings, worn earth, dunes, turquoise shallows; leafy trees, palms, snowy firs,
+  town houses.
+- **New weapon effects**: rolling fireballs that turn to smoke, falling bombs, missile launch and mushroom cloud.
+- Medium quality has glow (bloom at half resolution, shadows redrawn every other frame). It switches the glow off by itself
+  when the GPU cannot keep up.
+- New command console on the right: radar, power gauge, credits, and tabs for buildings, defenses, infantry, vehicles,
+  aircraft and ships, with pictures taken from the 3D models. Units can be trained without selecting the producer.
+- The camera starts closer, with a slightly wider lens.
+
 ## 0.23.0 — in progress (force fire, livelier picture)
 
 - **Force fire: Ctrl + right-click** (or the "Force fire" button, then click): selected units keep shooting at that spot

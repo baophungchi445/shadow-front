@@ -21,7 +21,7 @@ export function FpsCounter() {
   }, []);
   return (
     <div
-      className="pointer-events-none absolute bottom-[180px] right-2 rounded bg-black/60 px-2 py-0.5 font-mono text-xs text-mil-300"
+      className="pointer-events-none absolute bottom-2 right-[280px] rounded bg-black/60 px-2 py-0.5 font-mono text-xs text-mil-300"
       data-testid="fps"
     >
       {fps} FPS
