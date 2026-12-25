@@ -56,6 +56,9 @@ export class Hotkeys {
       case 'smoke':
         if (c.selectedOwnUnits().some((u) => u.def.smoke)) c.commandMode = 'smoke';
         return;
+      case 'ability':
+        c.nextAbility();
+        return;
       case 'stop':
         c.stopSelected();
         return;

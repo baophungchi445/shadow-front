@@ -8,5 +8,6 @@ export * from './rng';
 export * from './research';
 export * from './survival';
 export * from './powers';
+export * from './abilities';
 export * from './tiled';
 export * from './customMap';

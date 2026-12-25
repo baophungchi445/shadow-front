@@ -50,6 +50,8 @@ export type Command =
   | { type: 'smoke'; player: PlayerId; units: EntityId[]; x: number; y: number }
   /** Engineers take over an enemy building (they are used up). */
   | { type: 'capture'; player: PlayerId; units: EntityId[]; target: EntityId }
+  /** v0.25: units of one type use their special ability (at (x, y) / on `target` when it is aimed). */
+  | { type: 'ability'; player: PlayerId; units: EntityId[]; x?: number; y?: number; target?: EntityId }
   /** Commander power aimed at (x, y). */
   | { type: 'power'; player: PlayerId; power: PowerId; x: number; y: number };
 
@@ -97,5 +99,7 @@ export type GameEvent =
   | { type: 'aiAdapted'; player: PlayerId; tactic: AiTactic; remembered?: boolean }
   /** An engineer took over a building. */
   | { type: 'captured'; id: EntityId; player: PlayerId; from: PlayerId; x: number; y: number }
+  /** A unit at (x, y) used its special ability on (tx, ty). */
+  | { type: 'ability'; id: EntityId; unit: UnitTypeId; player: PlayerId; x: number; y: number; tx: number; ty: number }
   /** A commander power was ordered; it hits (x, y) in `inTicks` ticks. */
   | { type: 'power'; power: PowerId; player: PlayerId; x: number; y: number; inTicks: number };

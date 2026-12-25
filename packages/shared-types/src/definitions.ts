@@ -20,10 +20,72 @@ export interface WeaponDef {
   canTargetAir: boolean;
   /** Incendiary: targets hit keep burning (damage per second for `seconds`). */
   burn?: { dps: number; seconds: number };
+  /** v0.25: units hit neither move nor shoot for a while. */
+  stun?: StunDef;
   /** v0.15: can hit submerged submarines, with this damage multiplier against them. */
   antiSub?: number;
   /** v0.15: torpedoes — only ships (naval units) can be hit. */
   navalOnly?: boolean;
+}
+
+export interface StunDef {
+  who: 'infantry' | 'mechanical';
+  seconds: number;
+}
+
+/** Temporary changes to a unit while its ability lasts. */
+export interface AbilityBuff {
+  /** Multipliers: movement speed, reload speed, damage taken. */
+  speed?: number;
+  reload?: number;
+  taken?: number;
+  /** Extra weapon range (tiles). */
+  range?: number;
+  /** The unit stands still; moving ends the effect. */
+  rooted?: boolean;
+  /** Invisible to enemies that are not right beside it. */
+  cloak?: boolean;
+  /** Submarine: not even sonar finds it, but its weapons are locked. */
+  silent?: boolean;
+}
+
+/** What the AI looks for before using an ability. */
+export type AbilityUse =
+  | 'fight'
+  | 'hurt'
+  | 'escape'
+  | 'heal'
+  | 'cluster'
+  | 'armor'
+  | 'infantry'
+  | 'mechanical'
+  | 'subs'
+  | 'scout';
+
+/** v0.25: special ability of a unit type (one each). Times are in ticks, distances in tiles. */
+export interface AbilityDef {
+  name: string;
+  description: string;
+  target: 'self' | 'point';
+  cooldown: number;
+  /** How long `buff` lasts. */
+  duration?: number;
+  range?: number;
+  minRange?: number;
+  /** Area shown while aiming, and reached by healing, marking and depth charges. */
+  radius?: number;
+  /** Only one of the selected units uses it per order. */
+  solo?: boolean;
+  buff?: AbilityBuff;
+  heal?: { who: 'infantry' | 'mechanical'; amount: number };
+  /** Shots spread over the area (or along a `line` with this spacing). */
+  barrage?: { weapon: WeaponDef; shots: number; interval: number; line?: number; homing?: boolean };
+  /** Enemies in the area take more damage. */
+  mark?: { ticks: number };
+  scan?: { ticks: number };
+  smoke?: boolean;
+  depth?: { damage: number };
+  ai: AbilityUse;
 }
 
 export interface UnitDef {

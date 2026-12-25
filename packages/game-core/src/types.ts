@@ -35,7 +35,9 @@ export type Order =
   /** Walking to a transport / bunker to get in. */
   | { type: 'board'; carrier: EntityId }
   /** Engineer taking over an enemy building; `work` counts the ticks spent on it. */
-  | { type: 'capture'; target: EntityId; work: number };
+  | { type: 'capture'; target: EntityId; work: number }
+  /** Getting into range to use the special ability. */
+  | { type: 'ability'; x: number; y: number; target: EntityId | null };
 
 interface EntityBase {
   id: EntityId;
@@ -59,6 +61,9 @@ interface EntityBase {
   lastFiredTick: number;
   /** Incendiary damage still to be applied (null = not burning). */
   burn: { ticks: number; dps: number; owner: PlayerId } | null;
+  /** v0.25: out of action / painted (more damage taken) until these ticks. */
+  stunnedUntil: number;
+  markedUntil: number;
 }
 
 export interface Unit extends EntityBase {
@@ -100,6 +105,10 @@ export interface Unit extends EntityBase {
   suppression: number;
   /** Tick from which the smoke grenade can be thrown again. */
   smokeReadyTick: number;
+  /** v0.25 special ability: tick it is ready again, tick its effect ends, and the salvo being fired. */
+  abilityReadyTick: number;
+  abilityUntil: number;
+  salvo: { x: number; y: number; angle: number; shot: number; next: number; target: EntityId | null } | null;
 }
 
 /** Smoke screen on the ground. */

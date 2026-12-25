@@ -102,6 +102,26 @@ function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: nu
   world.emit({ type: 'shot', from: u.id, x: u.x, y: u.y, tx: x, ty: y, weapon: weapon.type });
 }
 
+/** One round of a special ability: homing on `t`, or at a spot. */
+export function fireSalvo(
+  world: World,
+  u: Unit,
+  weapon: WeaponDef,
+  at: { x: number; y: number },
+  t: Entity | null,
+): void {
+  const dist = Math.hypot(at.x - u.x, at.y - u.y);
+  launch(world, u, weapon, {
+    tx: at.x,
+    ty: at.y,
+    targetId: t?.id ?? null,
+    homing: !!t,
+    apex: weapon.type === 'artillery' && !u.air ? dist * BALANCE.ballisticApexRatio : 0,
+    air: !!t && t.kind === 'unit' && t.air,
+  });
+  world.emit({ type: 'shot', from: u.id, x: u.x, y: u.y, tx: at.x, ty: at.y, weapon: weapon.type });
+}
+
 /** Puts a round in the air and starts the reload. */
 function launch(
   world: World,
@@ -179,6 +199,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     case 'retreat':
     case 'board':
     case 'capture':
+    case 'ability':
       return;
     case 'move':
       if (!order.attackMove) return;
@@ -206,7 +227,8 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     return;
   }
 
-  const hold = order.type === 'hold';
+  const buff = world.buffOf(u);
+  const hold = order.type === 'hold' || !!buff?.rooted;
   const scanRadius = hold ? weapon.range + world.rangeBonus(u) : world.visionOf(u);
   let t = validTarget(world, u, weapon, u.targetId);
   if (t && hold && !inWeaponRange(weapon, u.x, u.y, t, world.rangeBonus(u))) t = null;
@@ -258,14 +280,16 @@ export function updateCombat(world: World): void {
   for (const e of world.entities.values()) {
     if (e.dead) continue;
     const weapon = e.def.weapon;
-    if (!weapon) continue;
+    if (!weapon || world.isStunned(e)) continue;
     if (e.kind === 'building') {
       if (!e.complete) continue;
       const rate = world.isLowPower(e.owner) ? BALANCE.lowPowerFireRate : 1;
       e.cooldown = Math.max(0, e.cooldown - rate);
       updateBuilding(world, e, weapon);
     } else {
-      e.cooldown = Math.max(0, e.cooldown - (world.isSuppressed(e) ? BALANCE.suppressedFireRate : 1));
+      const buff = world.buffOf(e);
+      e.cooldown = Math.max(0, e.cooldown - (world.isSuppressed(e) ? BALANCE.suppressedFireRate : 1) * (buff?.reload ?? 1));
+      if (e.salvo || buff?.silent) continue;
       updateUnit(world, e, weapon);
     }
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { frontOf, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
@@ -104,6 +104,7 @@ export class Overlay {
     this.drawShells(k);
     this.drawForceFire(k, time);
     this.drawPowers(k, time, aimAt);
+    this.drawAbilities(k, time, aimAt);
     if (this.ctrl.placing) this.drawBuildArea(k, time);
     this.drawPlacement(placeAt, k);
     const now = performance.now();
@@ -315,6 +316,52 @@ export class Overlay {
       if (world.tick >= s.impact || (s.team !== team && s.power === 'airstrike' && !world.fog.isVisible(team, s.x, s.y))) continue;
       const t = (world.tick - s.start) / (s.impact - s.start);
       target(s.x, s.y, POWERS[s.power].radius * (1.25 - 0.25 * t), BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
+    }
+  }
+
+  /** Aiming a special ability, units on their way to use one, and units under an effect. */
+  private drawAbilities(k: number, time: number, aimAt: { x: number; y: number } | null): void {
+    const { world, team, commandMode, aimingUnit } = this.ctrl;
+    const area = (x: number, y: number, r: number, alpha: number) => {
+      this.ground.ring(x, y, r, 0.08 * k, 0xffc23a, alpha);
+      this.ground.ring(x, y, 0.14 * k, 0.14 * k, 0xffc23a, alpha);
+    };
+    if (commandMode === 'ability' && aimingUnit && aimAt) {
+      const def = ABILITIES[aimingUnit];
+      area(aimAt.x, aimAt.y, def.radius ?? 1, 0.9);
+      const drawn: Unit[] = [];
+      for (const u of this.ctrl.selectedOwnUnits()) {
+        // One range ring per knot of units is enough.
+        if (u.type !== aimingUnit || drawn.some((o) => Math.hypot(o.x - u.x, o.y - u.y) < 2)) continue;
+        drawn.push(u);
+        this.ground.ring(u.x, u.y, def.range!, 0.05 * k, 0xffc23a, 0.4);
+        if (def.minRange) this.ground.ring(u.x, u.y, def.minRange, 0.04 * k, BAD, 0.4);
+      }
+    }
+    for (const u of this.ctrl.selectedOwnUnits())
+      if (u.order.type === 'ability') area(u.order.x, u.order.y, ABILITIES[u.type].radius ?? 1, 0.45);
+    for (const s of world.scans) if (s.team === team) this.ground.ring(s.x, s.y, 0.3 + ((time * 1.2) % 1) * 1.2, 0.05 * k, 0x6fc3ff, 0.8);
+    for (const id of this.entities.shown) {
+      const e = world.get(id);
+      if (!e || !world.isVisibleTo(team, e)) continue;
+      const p = this.entities.positions.get(id);
+      if (!p) continue;
+      const r = e.kind === 'unit' ? 0.34 + e.radius * 0.8 : Math.max(e.w, e.h) * 0.62;
+      if (world.isStunned(e))
+        // Crackling sparks around the hull.
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.05 + Math.floor(time * 14 + e.id) * 1.7;
+          this.ground.line(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, p.x + Math.cos(a + 0.5) * r * 0.7, p.y + Math.sin(a + 0.5) * r * 0.7, 0.05 * k, 0x9fe4ff, 0.95);
+        }
+      if (world.tick < e.markedUntil)
+        for (let i = 0; i < 4; i++) {
+          const a = time * 1.5 + (i * Math.PI) / 2;
+          this.ground.line(p.x + Math.cos(a) * r * 1.25, p.y + Math.sin(a) * r * 1.25, p.x + Math.cos(a) * r * 0.8, p.y + Math.sin(a) * r * 0.8, 0.08 * k, 0xff4a40, 0.95);
+        }
+      if (e.kind === 'unit' && world.buffOf(e)) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 6 + e.id);
+        this.ground.ring(p.x, p.y, r * (1 + 0.12 * pulse), 0.05 * k, 0xffd24a, 0.55 + 0.35 * pulse);
+      }
     }
   }
 

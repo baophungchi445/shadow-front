@@ -46,7 +46,7 @@ function giveUp(u: Unit): void {
 export function updateCapture(world: World): void {
   for (const u of world.units()) {
     const o = u.order;
-    if (o.type !== 'capture') continue;
+    if (o.type !== 'capture' || world.isStunned(u)) continue;
     const b = world.get(o.target);
     if (!b || b.kind !== 'building' || captureError(world, u.owner, b)) {
       giveUp(u);

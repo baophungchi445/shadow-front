@@ -268,6 +268,14 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **AI**: uses all powers; engineers capture buildings within 12 tiles; Hard / Insane save for a silo after 12 minutes while
   they have at least 12 armed units.
 
+## 5t. v0.25 special abilities
+
+- One per unit type, defined as data in `game-data/abilities.ts` (`ABILITIES`); `ability` command, `systems/abilities.ts`.
+- Building blocks: `buff` (speed, reload, damage taken, range, rooted, cloak, silent), `heal`, `barrage`, `mark` (+30% damage),
+  `scan`, `smoke`, `depth`. A weapon may carry `stun` (infantry, or vehicles / ships / armed buildings; never aircraft).
+- `rooted` effects end when the unit moves. `solo` abilities are used by one of the selected units per order.
+- `ai` tells the AI commander when an ability pays off (`manageAbilities`). Easy commanders do not use abilities.
+
 ## 6. Fog of War
 
 - Per team: `explored` (ever seen) and `visible` (seen now) bitsets, recomputed at 4 Hz from vision radius of units and buildings.

@@ -8,6 +8,7 @@ import { useHud } from '../stores/hudStore';
 import { useThumbs } from '../stores/thumbStore';
 import { TopBar } from '../components/hud/TopBar';
 import { Sidebar } from '../components/hud/Sidebar';
+import { AbilityBar } from '../components/hud/AbilityBar';
 import { PowerBar } from '../components/hud/PowerBar';
 import { CommandPanel, SelectionPanel } from '../components/hud/BottomPanels';
 import { FullscreenButton, VolumeSlider } from './InfoPages';
@@ -114,6 +115,7 @@ export function GamePage({ match }: { match: MatchConfig }) {
           <TopBar hud={hud} />
           <Sidebar hud={hud} controller={controller} onMenu={() => openMenu(true)} />
           <PowerBar hud={hud} controller={controller} />
+          <AbilityBar hud={hud} controller={controller} />
 
           {hud.objectives && (
             <div className="absolute left-2 top-14">

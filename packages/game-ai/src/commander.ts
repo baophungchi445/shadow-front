@@ -1,4 +1,5 @@
 import type {
+  AbilityDef,
   AiTactic,
   ArmorClass,
   BuildingTypeId,
@@ -9,6 +10,7 @@ import type {
   UnitTypeId,
 } from '@shadow-front/shared-types';
 import {
+  ABILITIES,
   BALANCE,
   BUILDINGS,
   POWERS,
@@ -24,7 +26,18 @@ import {
   type DifficultyProfile,
   type PersonalityProfile,
 } from '@shadow-front/game-data';
-import { captureError, powerCharge, type Building, type Unit, type World } from '@shadow-front/game-core';
+import {
+  abilityWait,
+  canTarget,
+  captureError,
+  powerCharge,
+  stunnable,
+  wounded,
+  type Building,
+  type Entity,
+  type Unit,
+  type World,
+} from '@shadow-front/game-core';
 import { findExtractorSite, findPlacement, findShoreSite } from './placement';
 import { Adaptation } from './adaptation';
 
@@ -208,6 +221,7 @@ export class AICommander {
     this.learn();
     this.manageTech();
     this.managePowers();
+    this.manageAbilities();
     this.manageEngineers();
     this.manageExpansion();
   }
@@ -1652,6 +1666,89 @@ export class AICommander {
       }
       if (best) use(id, best);
     }
+  }
+
+  /**
+   * v0.25: units use their special abilities when they pay off. Normal commanders manage one per think, the better ones
+   * any number.
+   */
+  private manageAbilities(): void {
+    const w = this.world;
+    const p = this.player;
+    if (p.difficulty === 'easy') return;
+    let budget = p.difficulty === 'normal' ? 1 : Infinity;
+    const enemies = w.visibleEnemies(p.team);
+    // Healing works without an enemy in sight; everything else needs one.
+    for (const u of w.playerUnits(this.playerId)) {
+      if (budget <= 0) return;
+      const def = ABILITIES[u.type];
+      if (abilityWait(w, u) || u.salvo || w.isStunned(u) || w.buffOf(u)) continue;
+      if (u.order.type === 'ability' || u.order.type === 'board' || u.order.type === 'capture' || u.order.type === 'retreat') {
+        // On the run, only what helps to get away.
+        if (u.order.type !== 'retreat' || (def.ai !== 'escape' && def.ai !== 'hurt') || def.buff?.rooted) continue;
+      }
+      const at = this.abilityTarget(u, def, enemies);
+      if (!at) continue;
+      const r = w.issue({ type: 'ability', player: this.playerId, units: [u.id], ...(at === 'self' ? {} : at) });
+      if (!r.ok) continue;
+      this.lastDecision = `ability ${def.name}`;
+      budget--;
+    }
+  }
+
+  /** Where `u` should use its ability now ('self' for unaimed ones), or null when it would be wasted. */
+  private abilityTarget(
+    u: Unit,
+    def: AbilityDef,
+    enemies: Entity[],
+  ): 'self' | { x: number; y: number; target?: number } | null {
+    const w = this.world;
+    const near = (r: number) => enemies.some((e) => Math.hypot(e.x - u.x, e.y - u.y) < r);
+    const shooting = w.tick - u.lastFiredTick < 40;
+    switch (def.ai) {
+      case 'fight':
+        return shooting ? 'self' : null;
+      case 'hurt':
+        return u.hp < u.maxHp * 0.7 && near(9) ? 'self' : null;
+      case 'escape':
+        return u.hp < u.maxHp * 0.6 && near(9) ? 'self' : null;
+      case 'heal': {
+        const lost = wounded(w, u).reduce((s, e) => s + Math.min(def.heal!.amount, e.maxHp - e.hp), 0);
+        return lost >= def.heal!.amount * 1.5 ? 'self' : null;
+      }
+      case 'subs':
+        return enemies.some((e) => e.kind === 'unit' && e.def.submarine && Math.hypot(e.x - u.x, e.y - u.y) < def.radius!)
+          ? 'self'
+          : null;
+      case 'scout': {
+        const t = this.squads.find((s) => s.target)?.target;
+        return t && Math.hypot(t.x - u.x, t.y - u.y) < def.range! ? { x: t.x, y: t.y } : null;
+      }
+      default:
+        break;
+    }
+    // Aimed abilities: the densest group of suitable enemies already in range.
+    const suits = (e: Entity): boolean => {
+      if (def.barrage && !canTarget(def.barrage.weapon, e)) return false;
+      if (def.ai === 'infantry' || def.ai === 'mechanical') return stunnable(def.ai, e) && !w.isStunned(e);
+      if (def.ai === 'armor') return e.kind === 'building' ? !!e.def.weapon : e.def.category !== 'infantry';
+      return e.type !== 'wall' && !(def.mark && w.tick < e.markedUntil);
+    };
+    const inRange = enemies.filter((e) => {
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      return d <= def.range! && d >= (def.minRange ?? 0) && suits(e);
+    });
+    let best: Entity | null = null;
+    let bestValue = def.ai === 'infantry' ? 299 : def.ai === 'armor' ? 399 : 799;
+    for (const e of inRange) {
+      let value = 0;
+      for (const o of inRange) if (Math.hypot(o.x - e.x, o.y - e.y) <= def.radius!) value += o.def.cost;
+      if (value > bestValue) {
+        bestValue = value;
+        best = e;
+      }
+    }
+    return best && { x: best.x, y: best.y, target: def.barrage?.homing ? best.id : undefined };
   }
 
   /** v0.24: idle engineers take over enemy buildings close to them. */

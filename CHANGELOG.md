@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0
+
+- **Special abilities**: each of the 26 unit types has its own, free and limited only by a cooldown. Press **E** (rebindable)
+  or the buttons above the command panel; press again for the next unit type. Aimed ones show their area and range, and units
+  that are too far away drive closer first. Examples: riflemen dig in, snipers camouflage themselves, tanks fire faster,
+  artillery fires a barrage, bombers lay a carpet, the missile system shuts vehicles and turrets down with an EMP, recon
+  vehicles paint targets (+30% damage), submarines slip away from sonar.
+- AI commanders from Normal upwards use them too (Normal one at a time).
+- The Army page lists every ability.
+
 ## 0.24.0
 
 Red Alert 3 is the reference for this version; all art is our own and built in code.

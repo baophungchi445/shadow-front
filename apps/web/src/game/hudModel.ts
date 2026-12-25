@@ -1,6 +1,7 @@
-import { powerCharge } from '@shadow-front/game-core';
+import { abilityWait, powerCharge, wounded } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
+  ABILITIES,
   BALANCE,
   BUILDABLE,
   buildingAvailableTo,
@@ -166,6 +167,19 @@ export type SelectionInfo =
     };
 
 export interface HudSnapshot {
+  /** v0.25: special abilities of the selected unit types; `ready` of `count` units can use it, `next` = the hotkey acts on it. */
+  abilities: {
+    unit: UnitTypeId;
+    name: string;
+    description: string;
+    count: number;
+    ready: number;
+    seconds: number;
+    charge: number;
+    lasting: boolean;
+    active: boolean;
+    next: boolean;
+  }[];
   /** Commander powers (v0.24): charge 0..1, seconds left; `reason` = why it is not available at all. */
   powers: { id: PowerId; name: string; description: string; charge: number; seconds: number; ready: boolean; active: boolean; reason: string | null }[];
   /** Every superweapon standing on the map, ours and theirs (public, like the original genre rule). */
@@ -233,6 +247,8 @@ function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown })
       return 'Getting in';
     case 'capture':
       return 'Capturing';
+    case 'ability':
+      return 'Using its ability';
     default:
       return 'Idle';
   }
@@ -423,7 +439,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
               owner: w.players[one.owner].name,
               hp: Math.ceil(one.hp),
               maxHp: one.maxHp,
-              order: w.isSuppressed(one) ? 'Suppressed' : orderLabel(one.order),
+              order: w.isStunned(one) ? 'Stunned' : w.isSuppressed(one) ? 'Suppressed' : orderLabel(one.order),
               rank: one.rank,
               cargo: one.def.transport
                 ? {
@@ -448,7 +464,26 @@ export function snapshotHud(c: GameController): HudSnapshot {
   }
 
   const left = (id: PowerId, p: number) => Math.ceil(((1 - powerCharge(w, p, id)) * POWERS[id].cooldown) / TICK_RATE);
+  const groups = c.abilityGroups();
+  const aiming = c.commandMode === 'ability' ? c.aimingUnit : null;
+  const next = groups.find((g) => g.ready.length && (!ABILITIES[g.type].heal || g.ready.some((u) => wounded(w, u).length)))?.type;
   return {
+    abilities: groups.map(({ type, units, ready }) => {
+      const def = ABILITIES[type];
+      const wait = Math.min(...units.map((u) => abilityWait(w, u)));
+      return {
+        unit: type,
+        name: def.name,
+        description: def.description,
+        count: units.length,
+        ready: ready.length,
+        seconds: Math.ceil(wait / TICK_RATE),
+        charge: 1 - wait / def.cooldown,
+        lasting: units.some((u) => w.buffOf(u)),
+        active: aiming === type,
+        next: next === type,
+      };
+    }),
     powers: POWER_IDS.map((id) => {
       const def = POWERS[id];
       const have = w.hasCompleted(pid, def.requires);

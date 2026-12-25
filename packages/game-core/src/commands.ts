@@ -13,6 +13,7 @@ import {
 import type { World } from './world';
 import { canTarget } from './combat';
 import { captureError } from './systems/capture';
+import { useAbility } from './systems/abilities';
 import { usePower } from './systems/powers';
 import type { Building, Unit } from './types';
 import {
@@ -195,6 +196,12 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
         pathTo(world, u, b.x, b.y);
       }
       return ok;
+    }
+    case 'ability': {
+      const at = cmd.x === undefined || cmd.y === undefined ? null : { x: cmd.x, y: cmd.y, target: cmd.target };
+      if (at && (!Number.isFinite(at.x) || !Number.isFinite(at.y))) return fail('Bad target');
+      const err = useAbility(world, ownedUnits(world, cmd.player, cmd.units), at);
+      return err ? fail(err) : ok;
     }
     case 'power': {
       if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');

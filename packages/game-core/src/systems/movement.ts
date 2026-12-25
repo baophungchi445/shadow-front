@@ -279,6 +279,7 @@ export function updateMovement(world: World): void {
       u.moving = false;
       continue;
     }
+    if (world.isStunned(u)) continue;
 
     // Re-path when buildings changed and our remaining route crosses a now-blocked tile.
     const nav = world.navFor(u);
@@ -300,8 +301,10 @@ export function updateMovement(world: World): void {
     const turnRate = u.def.category === 'infantry' || u.air ? 0.5 : 0.18;
     if (d > 1e-6) u.facing = turnToward(u.facing, Math.atan2(dy, dx), turnRate);
 
-    const cap = u.order.type === 'move' && u.order.speed ? u.order.speed : Infinity;
-    const base = (world.isSuppressed(u) ? u.speed * BALANCE.suppressedSpeed : u.speed) * world.weatherSpeed(u);
+    const boost = world.buffOf(u)?.speed ?? 1;
+    // Whoever has a speed boost leaves the formation behind.
+    const cap = u.order.type === 'move' && u.order.speed && boost <= 1 ? u.order.speed : Infinity;
+    const base = (world.isSuppressed(u) ? u.speed * BALANCE.suppressedSpeed : u.speed) * world.weatherSpeed(u) * boost;
     const speed = Math.min(cap, carriers.has(u.id) ? base * BALANCE.flagCarrierSpeed : base);
     if (d <= speed) {
       u.x = wp.x;
@@ -343,7 +346,7 @@ function canCrush(u: Unit, e: Unit): boolean {
 
 function crush(world: World, units: Unit[]): void {
   for (const u of units) {
-    if (!u.moving || u.dead || u.def.armor !== 'heavy') continue;
+    if (!u.moving || u.dead || u.def.armor !== 'heavy' || world.isStunned(u)) continue;
     world.spatial.query(u.x, u.y, 1.2, (e) => {
       if (e.kind !== 'unit' || e.dead || !canCrush(u, e)) return;
       if (Math.hypot(e.x - u.x, e.y - u.y) < u.radius * 0.8) world.damage(e, e.hp, u.owner, u.id);

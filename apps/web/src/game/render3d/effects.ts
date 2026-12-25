@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { GameEvent, Weather, WeaponType } from '@shadow-front/shared-types';
+import type { GameEvent, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
+import { ABILITIES } from '@shadow-front/game-data';
 import type { World } from '@shadow-front/game-core';
 import { buildingModel, unitModel } from './models';
 import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
@@ -474,6 +475,9 @@ export class Effects {
             for (let i = 0; i < 6; i++) this.flame(x + (Math.random() - 0.5) * 0.6, h + 0.3, y + (Math.random() - 0.5) * 0.6);
           break;
         }
+        case 'ability':
+          if (this.visible(e.x, e.y)) this.ability(e.id, e.unit, e.player, e.tx, e.ty);
+          break;
         case 'smoke':
           if (!this.visible(e.x, e.y)) break;
           for (let i = 0; i < 40; i++) {
@@ -486,6 +490,48 @@ export class Effects {
           break;
       }
     }
+  }
+
+  /** What an ability looks like at the moment it is used (its shots, smoke and lasting state are drawn elsewhere). */
+  private ability(id: number, type: UnitTypeId, player: number, tx: number, ty: number): void {
+    const p = this.entities.positions.get(id);
+    if (!p) return;
+    const def = ABILITIES[type];
+    const ring = (x: number, y: number, h: number, r: number, c: readonly number[]) => {
+      const n = Math.round(14 + r * 7);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        this.add.emit(x, h, y, Math.cos(a) * r * 1.6, 0.25, Math.sin(a) * r * 1.6, 0.7, 0.2, 0.1, [...c, 1], [...c, 0], 0.35);
+      }
+    };
+    const rnd = (k: number) => (Math.random() - 0.5) * k;
+    if (def.heal) {
+      ring(p.x, p.y, p.h + 0.15, def.radius!, def.heal.who === 'infantry' ? [0.3, 1.4, 0.4] : [0.4, 0.9, 1.6]);
+      for (let i = 0; i < 24; i++) {
+        const a = Math.random() * 6.283;
+        const r = Math.random() * def.radius!;
+        this.add.emit(p.x + Math.cos(a) * r, p.h + 0.1, p.y + Math.sin(a) * r, 0, 0.8, 0, 1, 0.12, 0.04, [0.4, 1.3, 0.5, 0.9], [0.3, 1, 0.4, 0], 0.8);
+      }
+    } else if (def.mark || def.scan) {
+      const h = Math.max(0, this.terrain.heightAt(tx, ty)) + 0.15;
+      ring(tx, ty, h, def.radius!, def.mark ? [1.8, 0.25, 0.2] : [0.4, 1, 1.8]);
+    } else if (def.depth) {
+      // Columns of water around the boat.
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * 6.283 + rnd(0.6);
+        const x = p.x + Math.cos(a) * (1.4 + Math.random() * 1.6);
+        const y = p.y + Math.sin(a) * (1.4 + Math.random() * 1.6);
+        if (this.terrain.isWater(x, y)) this.pending.push({ x, y, size: 0.8, wait: k * 0.08 });
+      }
+    } else if (def.buff && !def.buff.cloak && !def.buff.silent) {
+      ring(p.x, p.y, p.h + 0.2, 0.9, [1.6, 1.1, 0.3]);
+      if (type === 'transport-helicopter')
+        for (let i = 0; i < 16; i++) this.add.emit(p.x, p.h, p.y, rnd(6), 1 + Math.random() * 1.5, rnd(6), 1.3, 0.28, 0.12, [3, 2.4, 1.4, 1], [1.5, 0.6, 0.2, 0], 0.4, 2.5);
+      else if (def.buff.speed && def.buff.speed > 1)
+        for (let i = 0; i < 8; i++) this.fire.emit(p.x + rnd(0.2), p.h + 0.15, p.y + rnd(0.2), rnd(1.4), 0.4, rnd(1.4), 0.35, 0.35, 0.1, FIRE0, FIRE1, 0.3);
+      else if (def.buff.rooted)
+        for (let i = 0; i < 10; i++) this.smoke.emit(p.x + rnd(0.5), p.h + 0.05, p.y + rnd(0.5), rnd(1.6), 0.3, rnd(1.6), 1, 0.2, 0.8, [0.5, 0.42, 0.3, 0.5], [0.5, 0.44, 0.34, 0], 0.2);
+    } else if (def.buff && this.world.players[player].team === this.entities.viewTeam) ring(p.x, p.y, p.h + 0.2, 0.7, [0.5, 0.7, 0.9]);
   }
 
   private flame(x: number, h: number, y: number): void {

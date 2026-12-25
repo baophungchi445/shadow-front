@@ -1,4 +1,5 @@
 import type {
+  AbilityBuff,
   BuildingTypeId,
   DayTime,
   Weather,
@@ -17,7 +18,10 @@ import type {
   WeaponDef,
 } from '@shadow-front/shared-types';
 import {
+  ABILITIES,
   BALANCE,
+  CLOAK_REVEAL,
+  MARKED_DAMAGE,
   BUILDINGS,
   FACTIONS,
   PLAYER_COLORS,
@@ -60,6 +64,7 @@ import { updateBoarding } from './systems/transport';
 import { updateFlags } from './systems/flags';
 import { updateCapture } from './systems/capture';
 import { updatePowers } from './systems/powers';
+import { stunnable, updateAbilities } from './systems/abilities';
 
 export class World {
   readonly map: MapDef;
@@ -376,6 +381,11 @@ export class World {
       burn: null,
       suppression: 0,
       smokeReadyTick: 0,
+      stunnedUntil: 0,
+      markedUntil: 0,
+      abilityReadyTick: 0,
+      abilityUntil: 0,
+      salvo: null,
     };
     this.entities.set(u.id, u);
     return u;
@@ -431,6 +441,8 @@ export class World {
       upgrading: null,
       unitUpgrade: null,
       burn: null,
+      stunnedUntil: 0,
+      markedUntil: 0,
     };
     const front = frontOf(b, 1.5);
     b.rallyX = front.x + (b.facing % 2 === 0 ? 1 : 0);
@@ -606,8 +618,12 @@ export class World {
   isVisibleTo(team: TeamId, e: Entity): boolean {
     if (e.team === team) return true;
     if (e.kind === 'unit' && e.def.submarine && !this.subDetected(team, e)) return false;
-    if (e.kind === 'unit' && !e.air && this.smokes.length && this.inSmoke(e.x, e.y)) {
-      // Hidden in smoke: only enemies right next to it can see it.
+    if (
+      e.kind === 'unit' &&
+      ((!e.air && this.smokes.length && this.inSmoke(e.x, e.y)) ||
+        (this.buffOf(e)?.cloak && this.tick - e.lastFiredTick >= CLOAK_REVEAL))
+    ) {
+      // Hidden in smoke or camouflaged: only enemies right next to it can see it.
       let spotted = false;
       this.spatial.query(e.x, e.y, BALANCE.smokeSpotRange + 1, (o) => {
         if (!spotted && !o.dead && o.team === team && o.kind === 'unit')
@@ -626,6 +642,7 @@ export class World {
 
   /** v0.15: whether `team` currently detects the submarine `sub` (sonar, close range or a torpedo just fired). */
   subDetected(team: TeamId, sub: Unit): boolean {
+    if (this.buffOf(sub)?.silent) return false;
     if (this.tick - sub.lastFiredTick < BALANCE.subRevealTicks) return true;
     let found = false;
     this.spatial.query(sub.x, sub.y, BALANCE.sonarRange + 1, (o) => {
@@ -796,6 +813,8 @@ export class World {
       this.hasResearch(target.owner, 'reactive-armor')
     )
       amount *= RESEARCH_EFFECTS.reactiveArmor;
+    if (target.kind === 'unit') amount *= this.buffOf(target)?.taken ?? 1;
+    if (this.tick < target.markedUntil) amount *= MARKED_DAMAGE;
     target.hp -= amount;
     const owner = this.players[target.owner];
     if (owner.lastUnderAttackTick + 100 < this.tick) {
@@ -936,6 +955,7 @@ export class World {
     updateProduction(this);
     updateEconomy(this);
     updateMovement(this);
+    updateAbilities(this);
     updateCombat(this);
     updateProjectiles(this);
     updateResearch(this);
@@ -977,9 +997,23 @@ export class World {
     if (Math.hypot(x - u.x, y - u.y) > BALANCE.smokeRange)
       return `Out of throwing range (${BALANCE.smokeRange} tiles)`;
     u.smokeReadyTick = this.tick + BALANCE.smokeCooldown;
-    this.smokes.push({ x, y, radius: BALANCE.smokeRadius, until: this.tick + BALANCE.smokeTicks });
-    this.emit({ type: 'smoke', x, y, player: u.owner });
+    this.addSmoke(x, y, u.owner);
     return null;
+  }
+
+  addSmoke(x: number, y: number, owner: PlayerId): void {
+    this.smokes.push({ x, y, radius: BALANCE.smokeRadius, until: this.tick + BALANCE.smokeTicks });
+    this.emit({ type: 'smoke', x, y, player: owner });
+  }
+
+  /** Effect of the special ability `u` is under right now (v0.25). */
+  buffOf(u: Unit): AbilityBuff | null {
+    return this.tick < u.abilityUntil ? (ABILITIES[u.type].buff ?? null) : null;
+  }
+
+  /** Knocked out by a stun grenade or an EMP. */
+  isStunned(e: Entity): boolean {
+    return this.tick < e.stunnedUntil;
   }
 
   /** True when an infantry unit is pinned down by suppressive fire. */
@@ -1005,6 +1039,8 @@ export class World {
   /** Called on a projectile hit: incendiary burn and infantry suppression. */
   applyHitEffects(target: Entity, weapon: WeaponDef, damage: number, owner: PlayerId): void {
     if (target.dead) return;
+    if (weapon.stun && stunnable(weapon.stun.who, target))
+      target.stunnedUntil = Math.max(target.stunnedUntil, this.tick + weapon.stun.seconds * 20);
     if (weapon.burn && !(target.kind === 'unit' && target.air)) {
       const ticks = Math.round(weapon.burn.seconds * 20);
       // Re-ignition refreshes the duration and keeps the stronger fire.
@@ -1090,7 +1126,7 @@ export class World {
 
   /** Extra weapon range from high ground. */
   rangeBonus(e: Entity): number {
-    return this.onHill(e) ? BALANCE.hillRange : 0;
+    return (this.onHill(e) ? BALANCE.hillRange : 0) + (e.kind === 'unit' ? (this.buffOf(e)?.range ?? 0) : 0);
   }
 
   /** Effective vision radius of an entity right now (weather, darkness, high ground). */

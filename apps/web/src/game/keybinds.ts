@@ -9,10 +9,12 @@ export type HotkeyAction =
   | 'selectArmy'
   | 'formation'
   | 'smoke'
+  | 'ability'
   | 'alert'
   | 'pause';
 
 export const HOTKEY_ACTIONS: HotkeyAction[] = [
+  'ability',
   'attackMove',
   'patrol',
   'stop',
@@ -36,6 +38,7 @@ export const DEFAULT_KEYS: Record<HotkeyAction, string> = {
   selectArmy: 'KeyQ',
   formation: 'KeyB',
   smoke: 'KeyZ',
+  ability: 'KeyE',
   alert: 'Space',
   pause: 'KeyP',
 };
@@ -50,6 +53,7 @@ export const ACTION_LABELS: Record<HotkeyAction, string> = {
   selectArmy: 'Select whole army',
   formation: 'Next formation (spread / line / column / wedge)',
   smoke: 'Smoke grenade (then click)',
+  ability: 'Special ability of the selected units',
   alert: 'Jump to latest alert, then base',
   pause: 'Pause menu (F10 always works)',
 };

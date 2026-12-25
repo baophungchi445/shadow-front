@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { EntityId, GameEvent } from '@shadow-front/shared-types';
 import type { Entity } from '@shadow-front/game-core';
+import { ABILITIES } from '@shadow-front/game-data';
 import type { GameController } from '../GameController';
 import type { SceneSettings } from '../scenes/BattleScene';
 import { CameraRig } from './camera';
@@ -249,6 +250,7 @@ export class Battle3D {
       if (e.type === 'shot') sfx.play(e.weapon, loud);
       else if (e.type === 'crit') this.overlay.marker(e.x, e.y, 0xffe14a);
       else if (e.type === 'hit' && e.splash >= 1.6) sfx.play('explosion', loud);
+      else if (e.type === 'ability' && e.player === this.ctrl.humanId && ABILITIES[e.unit].target === 'self') sfx.play('built', loud * 0.35);
       else if (e.type === 'smoke') sfx.play('explosion', loud * 0.3);
       else if (e.type === 'destroyed')
         sfx.play(e.kind === 'building' ? 'explosionBig' : 'explosion', loud * (e.big ? 1 : 0.5));

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
-import { BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { Hotkeys } from '../hotkeys';
 import type { HotkeyAction } from '../keybinds';
 import { frontOf, mapScreenBounds, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
@@ -211,6 +211,11 @@ export class BattleScene extends Phaser.Scene {
     if (c.commandMode === 'power') {
       const w = this.worldAt(p);
       if (c.firePower(w.x, w.y)) c.commandMode = 'none';
+      return;
+    }
+    if (c.commandMode === 'ability') {
+      const w = this.worldAt(p);
+      if (c.aimingUnit && c.useAbility(c.aimingUnit, w.x, w.y, this.pick(p)?.id)) c.commandMode = 'none';
       return;
     }
     if (c.commandMode === 'smoke') {
@@ -538,6 +543,12 @@ export class BattleScene extends Phaser.Scene {
           this.fx.marker(s.x, s.y - 8, 0xffe14a);
           break;
         }
+        case 'ability': {
+          if (!world.fog.isVisible(team, e.x, e.y) || (e.player !== this.ctrl.humanId && ABILITIES[e.unit].buff?.cloak)) break;
+          const s = worldToScreen(e.x, e.y);
+          this.fx.marker(s.x, s.y, ABILITIES[e.unit].heal ? 0x7fe07a : 0xffd24a);
+          break;
+        }
         case 'smoke': {
           if (!world.fog.isVisible(team, e.x, e.y)) break;
           sfx.play('explosion', this.audibility(e.x, e.y) * 0.3);
@@ -658,6 +669,27 @@ export class BattleScene extends Phaser.Scene {
     if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
       target(at.x, at.y, POWERS[c.aiming].radius, 0xffc23a, 0.9);
+    }
+    if (c.commandMode === 'ability' && c.aimingUnit && this.pointerInside) {
+      const at = this.worldAt(this.input.activePointer);
+      const def = ABILITIES[c.aimingUnit];
+      target(at.x, at.y, def.radius ?? 1, 0xffc23a, 0.9);
+      for (const u of c.selectedOwnUnits())
+        if (u.type === c.aimingUnit) {
+          const s = worldToScreen(u.x, u.y);
+          g.lineStyle(1, 0xffc23a, 0.35);
+          g.strokeEllipse(s.x, s.y, def.range! * 90, def.range! * 45);
+        }
+    }
+    // Units under an ability, stunned or painted.
+    for (const v of this.unitViews.values()) {
+      const u = v.unit;
+      if (!v.visible || u.dead) continue;
+      const state = world.isStunned(u) ? 0x7fd4ff : world.tick < u.markedUntil ? 0xff4a40 : world.buffOf(u) ? 0xffd24a : 0;
+      if (!state) continue;
+      const r = (14 + u.radius * 24) * (1 + 0.08 * Math.sin(world.tick * 0.4 + u.id));
+      g.lineStyle(2, state, 0.85);
+      g.strokeEllipse(v.sx, v.sy, r * 1.7, r * 0.85);
     }
     for (const s of world.strikes) {
       if (world.tick >= s.impact || (s.team !== c.team && s.power === 'airstrike' && !world.fog.isVisible(c.team, s.x, s.y))) continue;

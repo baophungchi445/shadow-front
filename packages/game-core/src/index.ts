@@ -10,5 +10,6 @@ export { turnToward } from './systems/movement';
 export * from './tutorial';
 export * from './missions';
 export { powerCharge } from './systems/powers';
+export { abilityWait, stunnable, wounded } from './systems/abilities';
 export { captureError } from './systems/capture';
 export * from './progression';

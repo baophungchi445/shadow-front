@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { GraphicsSettings } from '../components/GraphicsSettings';
 import MODEL_CREDITS from '../game/render3d/assets/credits.json';
 import {
+  ABILITIES,
   BUILDABLE,
   BUILDINGS,
   DAMAGE_TABLE,
@@ -66,6 +67,10 @@ export function ArmyPage() {
                   · {t('from {name}', { name: t(BUILDINGS[u.producedBy].name) })}
                 </div>
                 <div className="mt-1 text-gray-500">{t(u.description)}</div>
+                <div className="mt-1 text-warn-400">
+                  {t('Special ability: {name}', { name: t(ABILITIES[u.id].name) })}
+                </div>
+                <div className="text-gray-500">{t(ABILITIES[u.id].description)}</div>
               </div>
             </div>
           );

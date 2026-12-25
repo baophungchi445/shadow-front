@@ -12,10 +12,12 @@ import type {
   PowerId,
   UnitTypeId,
 } from '@shadow-front/shared-types';
-import { BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNITS } from '@shadow-front/game-data';
+import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNIT_IDS, UNITS } from '@shadow-front/game-data';
 import {
   TutorialTracker,
   World,
+  abilityWait,
+  wounded,
   powerCharge,
   getMission,
   missionTracker,
@@ -29,7 +31,7 @@ import { AICommander } from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { Sfx } from './audio';
 
-export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke' | 'power';
+export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -132,6 +134,8 @@ export class GameController {
   commandMode: CommandMode = 'none';
   /** Commander power being aimed (with `commandMode` 'power'). */
   aiming: PowerId | null = null;
+  /** Unit type whose special ability is being aimed (command mode 'ability'). */
+  aimingUnit: UnitTypeId | null = null;
   /** Formation for group move orders (mirrors Settings.formation). */
   formation: Formation = 'spread';
   /** Called when the formation changes in game (hotkey / buttons) so the setting is saved. */
@@ -646,6 +650,49 @@ export class GameController {
   /** Releases the power being aimed at (x, y). */
   firePower(x: number, y: number): boolean {
     return !!this.aiming && this.issue({ type: 'power', player: this.humanId, power: this.aiming, x, y });
+  }
+
+  /** Selected own unit types with their units, always in the same order; ready = can use the ability now. */
+  abilityGroups(): { type: UnitTypeId; units: Unit[]; ready: Unit[] }[] {
+    const groups = new Map<UnitTypeId, Unit[]>();
+    for (const u of this.selectedOwnUnits()) groups.set(u.type, [...(groups.get(u.type) ?? []), u]);
+    return [...groups]
+      .map(([type, units]) => ({
+        type,
+        units,
+        ready: units.filter((u) => !abilityWait(this.world, u) && !u.salvo && !this.world.isStunned(u)),
+      }))
+      .sort((a, b) => UNIT_IDS.indexOf(a.type) - UNIT_IDS.indexOf(b.type));
+  }
+
+  /** Uses the ability of the selected units of one type, or starts aiming it. */
+  startAbility(type: UnitTypeId): void {
+    if (ABILITIES[type].target === 'point') {
+      this.placing = null;
+      this.aimingUnit = type;
+      this.commandMode = 'ability';
+      return;
+    }
+    if (this.commandMode === 'ability') this.commandMode = 'none';
+    this.useAbility(type);
+  }
+
+  /** Hotkey: the next group whose ability is ready (pressing it again while aiming moves on to the next one). */
+  nextAbility(): void {
+    // Medics and engineers are passed over while nobody near them is hurt.
+    const ready = this.abilityGroups().filter(
+      (g) => g.ready.length && (!ABILITIES[g.type].heal || g.ready.some((u) => wounded(this.world, u).length)),
+    );
+    if (!ready.length) return;
+    const at = this.commandMode === 'ability' ? ready.findIndex((g) => g.type === this.aimingUnit) : -1;
+    this.startAbility(ready[(at + 1) % ready.length].type);
+  }
+
+  /** Orders the ability; aimed ones at (x, y), following `target` when the weapon can. */
+  useAbility(type: UnitTypeId, x?: number, y?: number, target?: EntityId): boolean {
+    const units = this.abilityGroups().find((g) => g.type === type)?.ready ?? [];
+    if (!units.length) return false;
+    return this.issue({ type: 'ability', player: this.humanId, units: units.map((u) => u.id), x, y, target });
   }
 
   /** Force fire (Ctrl + right click): keep shooting at a spot until another order is given. */
