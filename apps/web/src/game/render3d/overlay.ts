@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
-import { frontOf, type Building, type Unit } from '@shadow-front/game-core';
+import { frontOf, powerStats, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
 import { DrawLayer } from './drawLayer';
@@ -309,13 +309,16 @@ export class Overlay {
       }
     };
     if (aimAt && aiming) {
-      const ok = aiming === 'recon-scan' || world.fog.isExplored(team, Math.floor(aimAt.x), Math.floor(aimAt.y));
-      target(aimAt.x, aimAt.y, POWERS[aiming].radius, ok ? 0xffc23a : BAD, 0.9);
+      const ok = !!POWERS[aiming].anywhere || world.fog.isExplored(team, Math.floor(aimAt.x), Math.floor(aimAt.y));
+      target(aimAt.x, aimAt.y, powerStats(this.ctrl.human, aiming).radius, ok ? 0xffc23a : BAD, 0.9);
     }
+    // Umbrella of the selected missile defense.
+    for (const e of this.ctrl.selected())
+      if (e.kind === 'building' && e.def.interceptor && e.team === team) this.ground.ring(e.x, e.y, e.def.interceptor.range, 0.06 * k, 0x6fc3ff, 0.6);
     for (const s of world.strikes) {
-      if (world.tick >= s.impact || (s.team !== team && s.power === 'airstrike' && !world.fog.isVisible(team, s.x, s.y))) continue;
+      if (world.tick >= s.impact || !this.ctrl.knowsStrike(s)) continue;
       const t = (world.tick - s.start) / (s.impact - s.start);
-      target(s.x, s.y, POWERS[s.power].radius * (1.25 - 0.25 * t), BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
+      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius * (1.25 - 0.25 * t), s.power === 'paradrop' && s.team === team ? 0x7fe07a : BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
     }
   }
 

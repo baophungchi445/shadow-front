@@ -30,7 +30,10 @@ import {
   abilityWait,
   canTarget,
   captureError,
+  learnError,
   powerCharge,
+  powerLevel,
+  powerStats,
   stunnable,
   wounded,
   type Building,
@@ -52,6 +55,25 @@ const ESSENTIAL = new Set<BuildingTypeId>([
   'defense-turret',
   'bunker',
 ]);
+
+/** How the AI spends command points: levels in this order, skipping powers whose building it lacks. */
+const LEARN_ORDER: [PowerId, number][] = [
+  ['drone-swarm', 1],
+  ['cruise-missile', 1],
+  ['paradrop', 1],
+  ['airstrike', 2],
+  ['cruise-missile', 2],
+  ['icbm', 1],
+  ['drone-swarm', 2],
+  ['missile-strike', 2],
+  ['paradrop', 2],
+  ['airstrike', 3],
+  ['icbm', 2],
+  ['drone-swarm', 3],
+];
+
+/** Least value (credits) worth spending each strike on. */
+const STRIKE_VALUE = { 'drone-swarm': 900, 'cruise-missile': 700, airstrike: 1200, 'missile-strike': 2500, icbm: 3500 } as const;
 
 /** A team-wide call posted by one AI commander for its allies (attack target / base under attack). */
 interface TeamCall {
@@ -450,6 +472,13 @@ export class AICommander {
     const defenses = this.count('defense-turret') + this.count('sam-site');
     const maxExtractors = Math.min(this.diff.maxExtractors, this.pers.economyCap ?? Infinity);
     if (this.count('resource-extractor') < maxExtractors) return 'resource-extractor';
+    // v0.26: an enemy silo is announced to everyone; answer it with a missile defense battery (and the radar it needs).
+    if (
+      this.diff.maxProducers >= 3 &&
+      this.count('missile-defense') < 1 &&
+      this.world.players.some((o) => o.team !== p.team && !o.defeated && this.world.hasCompleted(o.id, 'missile-silo'))
+    )
+      return 'missile-defense';
     if (defenses < this.pers.defenses)
       return this.seenArmor.air > 2 && this.count('sam-site') <= this.count('defense-turret')
         ? 'sam-site'
@@ -642,6 +671,11 @@ export class AICommander {
       if (def.submarine) score = (this.seenShips >= 1 ? 2.6 : 0.5) + (this.adapt.has('naval') ? 1.5 : 0);
       if (type === 'patrol-boat' && fleet.filter((u) => u.type === 'patrol-boat').length < 1) score += 0.6;
       return score * (0.75 + this.rnd() * 0.5);
+    }
+    // One-way drones join the army a few at a time, for the commanders who like them.
+    if (def.kamikaze) {
+      const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
+      return this.pers.unitWeights[type] && have < 4 && this.army().length >= 6 && this.rnd() < 0.3 ? 100 : -1;
     }
     // Pure anti-air (Fighter Jet) only once enemy aircraft have been seen.
     if (def.weapon && !def.weapon.canTargetGround && this.seenArmor.air < 2) return -1;
@@ -1636,8 +1670,13 @@ export class AICommander {
     const w = this.world;
     const p = this.player;
     if (p.difficulty === 'easy') return;
+    // Points go to powers whose building stands, cheapest road to the strong ones first.
+    const learn = LEARN_ORDER.find(
+      ([id, level]) => powerLevel(p, id) < level && w.hasCompleted(this.playerId, POWERS[id].requires),
+    );
+    if (learn && !learnError(p, learn[0])) w.issue({ type: 'learn', player: this.playerId, power: learn[0] });
     const ready = (id: PowerId) =>
-      powerCharge(w, this.playerId, id) >= 1 && w.hasCompleted(this.playerId, POWERS[id].requires);
+      powerLevel(p, id) > 0 && powerCharge(w, this.playerId, id) >= 1 && w.hasCompleted(this.playerId, POWERS[id].requires);
     const use = (id: PowerId, t: { x: number; y: number }) => {
       if (w.issue({ type: 'power', player: this.playerId, power: id, x: t.x, y: t.y }).ok)
         this.lastDecision = `power ${id}`;
@@ -1646,7 +1685,16 @@ export class AICommander {
       const t = this.squads.find((s) => s.target)?.target ?? (this.known.size ? null : this.searchTarget());
       if (t) use('recon-scan', t);
     }
-    const strikes = (['airstrike', 'missile-strike'] as const).filter(ready);
+    // Paratroopers land beside the target of the attack while the squads are engaged there.
+    if (ready('paradrop')) {
+      const s = this.squads.find((q) => q.target && this.state === 'attack');
+      const lead = s && w.get([...s.ids].find((i) => w.get(i)));
+      if (s?.target && lead && Math.hypot(lead.x - s.target.x, lead.y - s.target.y) < 16) {
+        const d = Math.hypot(lead.x - s.target.x, lead.y - s.target.y) || 1;
+        use('paradrop', { x: s.target.x + ((lead.x - s.target.x) / d) * 6, y: s.target.y + ((lead.y - s.target.y) / d) * 6 });
+      }
+    }
+    const strikes = (Object.keys(STRIKE_VALUE) as (keyof typeof STRIKE_VALUE)[]).filter(ready);
     if (!strikes.length) return;
     const targets: { x: number; y: number; value: number }[] = [];
     for (const k of this.known.values())
@@ -1654,9 +1702,9 @@ export class AICommander {
     for (const e of w.visibleEnemies(p.team))
       if (e.kind === 'unit' && !e.air && !e.def.submarine) targets.push({ x: e.x, y: e.y, value: e.def.cost });
     for (const id of strikes) {
-      const r = POWERS[id].radius * 0.8;
+      const r = powerStats(p, id).radius * 0.8;
       let best: { x: number; y: number } | null = null;
-      let bestValue = id === 'airstrike' ? 1200 : 2500;
+      let bestValue: number = STRIKE_VALUE[id];
       for (const t of targets) {
         const value = targets.reduce((s, o) => (Math.hypot(o.x - t.x, o.y - t.y) <= r ? s + o.value : s), 0);
         if (value > bestValue) {
@@ -1708,6 +1756,8 @@ export class AICommander {
     switch (def.ai) {
       case 'fight':
         return shooting ? 'self' : null;
+      case 'close':
+        return u.targetId !== null && near(7) ? 'self' : null;
       case 'hurt':
         return u.hp < u.maxHp * 0.7 && near(9) ? 'self' : null;
       case 'escape':

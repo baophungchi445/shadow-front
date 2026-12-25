@@ -14,7 +14,7 @@ import type { World } from './world';
 import { canTarget } from './combat';
 import { captureError } from './systems/capture';
 import { useAbility } from './systems/abilities';
-import { usePower } from './systems/powers';
+import { learnPower, usePower } from './systems/powers';
 import type { Building, Unit } from './types';
 import {
   orderMove,
@@ -206,6 +206,10 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
     case 'power': {
       if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');
       const err = usePower(world, cmd.player, cmd.power, cmd.x, cmd.y);
+      return err ? fail(err) : ok;
+    }
+    case 'learn': {
+      const err = learnPower(world, cmd.player, cmd.power);
       return err ? fail(err) : ok;
     }
     case 'deploy': {

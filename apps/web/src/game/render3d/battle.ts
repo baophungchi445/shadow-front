@@ -245,6 +245,7 @@ export class Battle3D {
     for (const e of events) {
       // A ballistic missile is heard everywhere.
       if (e.type === 'hit' && e.splash >= 4) sfx.play('explosionBig', 1);
+      if (e.type === 'intercepted') sfx.play('explosion', Math.max(0.4, this.audibility(e.x, e.y)));
       if (!('x' in e) || !world.fog.isVisible(team, e.x, e.y)) continue;
       const loud = this.audibility(e.x, e.y);
       if (e.type === 'shot') sfx.play(e.weapon, loud);

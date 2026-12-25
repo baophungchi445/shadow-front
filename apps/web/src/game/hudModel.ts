@@ -1,8 +1,9 @@
-import { abilityWait, powerCharge, wounded } from '@shadow-front/game-core';
+import { abilityWait, learnError, pointCost, powerCharge, powerLevel, powerStats, wounded } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   ABILITIES,
   BALANCE,
+  COMMAND,
   BUILDABLE,
   buildingAvailableTo,
   BUILDINGS,
@@ -160,6 +161,8 @@ export type SelectionInfo =
       /** Credits returned if sold now (null when it cannot be sold). */
       sellValue: number | null;
       /** Bunkers: garrison / capacity. */
+      /** Missile Defense Battery: interceptors loaded. */
+      interceptors: { ready: number; of: number } | null;
       cargo: { count: number; capacity: number; vehicles?: boolean } | null;
       level: number;
       /** Level-2 upgrade: cost and progress (null = not upgrading); null when not upgradable / done. */
@@ -181,9 +184,27 @@ export interface HudSnapshot {
     next: boolean;
   }[];
   /** Commander powers (v0.24): charge 0..1, seconds left; `reason` = why it is not available at all. */
-  powers: { id: PowerId; name: string; description: string; charge: number; seconds: number; ready: boolean; active: boolean; reason: string | null }[];
+  powers: { id: PowerId; /** F key. */ slot: number; level: number; name: string; description: string; charge: number; seconds: number; ready: boolean; active: boolean; reason: string | null }[];
   /** Every superweapon standing on the map, ours and theirs (public, like the original genre rule). */
-  superweapons: { player: number; name: string; color: number; seconds: number }[];
+  /** v0.26: command tree. */
+  tree: {
+    open: boolean;
+    points: number;
+    /** 0..1 toward the next point. */
+    progress: number;
+    powers: {
+      id: PowerId;
+      name: string;
+      description: string;
+      branch: 'recon' | 'air' | 'strategic';
+      requires: string;
+      level: number;
+      levels: { cost: number; note: string }[];
+      /** Why the next level cannot be learned. */
+      error: string | null;
+    }[];
+  };
+  superweapons: { power: string; player: number; name: string; color: number; seconds: number }[];
   credits: number;
   powerProduced: number;
   powerUsed: number;
@@ -280,7 +301,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
         available: reason === null,
         reason,
         constructing: constructing.get(type) ?? null,
-        defense: def.weapon !== null || type === 'wall' || !!def.unique,
+        defense: def.weapon !== null || type === 'wall' || !!def.unique || !!def.interceptor,
       };
     },
   );
@@ -402,6 +423,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
             : [],
         repairing: b.repairing,
         damaged: b.complete && b.hp < b.maxHp,
+        interceptors: b.def.interceptor && b.complete ? { ready: b.interceptors, of: b.def.interceptor.magazine } : null,
         cargo: b.def.garrison ? { count: b.passengers.length, capacity: b.def.garrison.capacity } : null,
         level: b.level,
         upgrade:
@@ -463,7 +485,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     }
   }
 
-  const left = (id: PowerId, p: number) => Math.ceil(((1 - powerCharge(w, p, id)) * POWERS[id].cooldown) / TICK_RATE);
+  const left = (id: PowerId, p: number) => Math.ceil(((1 - powerCharge(w, p, id)) * powerStats(w.players[p], id).cooldown) / TICK_RATE);
   const groups = c.abilityGroups();
   const aiming = c.commandMode === 'ability' ? c.aimingUnit : null;
   const next = groups.find((g) => g.ready.length && (!ABILITIES[g.type].heal || g.ready.some((u) => wounded(w, u).length)))?.type;
@@ -484,11 +506,28 @@ export function snapshotHud(c: GameController): HudSnapshot {
         next: next === type,
       };
     }),
-    powers: POWER_IDS.map((id) => {
+    tree: {
+      open: c.treeOpen,
+      points: me.commandPoints,
+      progress: me.commandEarned >= COMMAND.max ? 1 : Math.min(1, me.commandXp / pointCost(me)),
+      powers: POWER_IDS.map((id) => ({
+        id,
+        name: POWERS[id].name,
+        description: POWERS[id].description,
+        branch: POWERS[id].branch,
+        requires: BUILDINGS[POWERS[id].requires].name,
+        level: powerLevel(me, id),
+        levels: POWERS[id].levels,
+        error: learnError(me, id),
+      })),
+    },
+    powers: POWER_IDS.filter((id) => powerLevel(me, id) > 0).map((id) => {
       const def = POWERS[id];
       const have = w.hasCompleted(pid, def.requires);
       return {
         id,
+        slot: POWER_IDS.indexOf(id) + 1,
+        level: powerLevel(me, id),
         name: def.name,
         description: def.description,
         charge: powerCharge(w, pid, id),
@@ -499,8 +538,16 @@ export function snapshotHud(c: GameController): HudSnapshot {
       };
     }),
     superweapons: w.players
-      .filter((p) => !p.defeated && w.hasCompleted(p.id, POWERS['missile-strike'].requires))
-      .map((p) => ({ player: p.id, name: p.name, color: p.color, seconds: left('missile-strike', p.id) })),
+      .filter((p) => !p.defeated)
+      .flatMap((p) =>
+        POWER_IDS.filter((id) => POWERS[id].superweapon && powerLevel(p, id) > 0 && w.hasCompleted(p.id, POWERS[id].requires)).map((id) => ({
+          player: p.id,
+          name: p.name,
+          color: p.color,
+          power: POWERS[id].name,
+          seconds: left(id, p.id),
+        })),
+      ),
     credits: Math.floor(me.credits),
     powerProduced: me.powerProduced,
     powerUsed: me.powerUsed,

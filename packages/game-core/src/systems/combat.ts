@@ -16,6 +16,7 @@ export function acquireTarget(world: World, s: Shooter, weapon: WeaponDef, radiu
     if (!canTarget(weapon, e)) return;
     if (Math.hypot(e.x - s.x, e.y - s.y) > radius + (e.kind === 'building' ? e.w / 2 : 0)) return;
     if (!world.isVisibleTo(s.team, e)) return;
+    if (s.kind === 'unit' && s.def.kamikaze && doomed(world, s, weapon, e)) return;
     const sc = targetScore(weapon, s.damageMul, s.x, s.y, e);
     if (sc > bestScore) {
       bestScore = sc;
@@ -23,6 +24,15 @@ export function acquireTarget(world: World, s: Shooter, weapon: WeaponDef, radiu
     }
   });
   return best;
+}
+
+/** Enough other drones of the team are already diving on `e`: one more would be wasted. */
+function doomed(world: World, s: Unit, weapon: WeaponDef, e: Entity): boolean {
+  let hp = e.hp;
+  for (const o of world.entities.values())
+    if (o.kind === 'unit' && !o.dead && o !== s && o.def.kamikaze && o.team === s.team && o.targetId === e.id)
+      hp -= computeDamage(weapon, o.damageMul, e);
+  return hp <= 0;
 }
 
 function validTarget(world: World, s: Shooter, weapon: WeaponDef, id: number | null): Entity | null {
@@ -50,7 +60,16 @@ export function leadPoint(s: { x: number; y: number }, t: Entity, speed: number)
   return { x: px, y: py };
 }
 
+/** One-way drones blow up where they are. */
+function detonate(world: World, u: Unit, weapon: WeaponDef, x: number, y: number, target: number | null): void {
+  const mul = u.damageMul * world.damageBonus(u.owner) * world.rankBonus(u);
+  // The blast first, so that its kills are credited to the drone.
+  impact(world, u.owner, u.team, weapon, mul, x, y, target, u.id);
+  world.destroy(u);
+}
+
 function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
+  if (s.kind === 'unit' && s.def.kamikaze) return detonate(world, s, weapon, t.x, t.y, t.id);
   let homing = weapon.type !== 'artillery';
   let tx = t.x;
   let ty = t.y;
@@ -86,6 +105,7 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
 
 /** Force fire: one round at a spot. Nothing is tracked, so it lands there whoever is around. */
 function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
+  if (u.def.kamikaze) return detonate(world, u, weapon, x, y, null);
   const dist = Math.hypot(x - u.x, y - u.y);
   const lobbed = weapon.type === 'artillery';
   const spread = lobbed
@@ -227,6 +247,8 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     return;
   }
 
+  // A drone standing by waits for orders; one from a swarm looks for something to hit until its fuel is gone.
+  if (u.def.kamikaze && order.type !== 'move' && !u.expiresTick) return;
   const buff = world.buffOf(u);
   const hold = order.type === 'hold' || !!buff?.rooted;
   const scanRadius = hold ? weapon.range + world.rangeBonus(u) : world.visionOf(u);

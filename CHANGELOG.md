@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0
+
+- **Command tree** (key **C** or the ★ button): destroying enemies, and time, earn command points that unlock commander powers
+  and raise them to level 3. Three branches: reconnaissance and drones, air force, strategic weapons.
+- New powers: **Paradrop** (infantry, later recon vehicles, by parachute), **Drone Swarm** (5–12 kamikaze drones),
+  **Cruise Missile** (precise, up to three) and **ICBM** (3–6 warheads, reaches unexplored places; needs the Missile Silo).
+- New unit: **Kamikaze Drone** (Airfield), a cheap one-way attack drone. It attacks only when ordered; air defenses stop it.
+- New building: **Missile Defense Battery**, shoots down cruise missiles, ballistic missiles and ICBM warheads within 9 tiles
+  while it has interceptors and the base has power.
+- AI commanders from Normal upwards spend command points and use the new powers; the better ones answer an enemy silo with
+  missile defense.
+
 ## 0.25.0
 
 - **Special abilities**: each of the 26 unit types has its own, free and limited only by a cooldown. Press **E** (rebindable)

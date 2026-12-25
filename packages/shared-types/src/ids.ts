@@ -41,7 +41,9 @@ export type UnitTypeId =
   // v0.14
   | 'landing-craft'
   // v0.15
-  | 'submarine';
+  | 'submarine'
+  // v0.26
+  | 'kamikaze-drone';
 
 export type BuildingTypeId =
   | 'headquarters'
@@ -68,10 +70,23 @@ export type BuildingTypeId =
   // v0.13 naval
   | 'naval-yard'
   // v0.24 superweapon
-  | 'missile-silo';
+  | 'missile-silo'
+  // v0.26
+  | 'missile-defense';
 
 /** Commander powers (v0.24). */
-export type PowerId = 'recon-scan' | 'airstrike' | 'missile-strike';
+export type PowerId =
+  | 'recon-scan'
+  | 'airstrike'
+  | 'missile-strike'
+  // v0.26
+  | 'paradrop'
+  | 'drone-swarm'
+  | 'cruise-missile'
+  | 'icbm';
+
+/** Powers that arrive from the sky some seconds after the order. */
+export type StrikePowerId = Exclude<PowerId, 'recon-scan' | 'drone-swarm'>;
 
 export type ResearchId =
   | 'composite-armor'

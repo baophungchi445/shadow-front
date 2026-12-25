@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { GameEvent, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
-import { ABILITIES } from '@shadow-front/game-data';
+import type { GameEvent, PowerId, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
+import { ABILITIES, INTERCEPT_TICKS } from '@shadow-front/game-data';
 import type { World } from '@shadow-front/game-core';
 import { buildingModel, unitModel } from './models';
 import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
@@ -288,6 +288,29 @@ const FLASH1 = [3, 1.5, 0.4, 0];
 const SPARK0 = [7, 5, 2, 1];
 const SPARK1 = [2, 0.6, 0.1, 0];
 
+/** Warheads fall this many tiles per tick. */
+const FALL = 0.5;
+
+/** Where a cruise missile is: it climbs out of the base, hugs the ground and dives at the end. `h` = height above ground. */
+function cruiseAt(
+  s: World['strikes'][number],
+  b: { x: number; y: number; tick: number },
+  now: number,
+): { x: number; y: number; h: number; pitch: number; t: number } | null {
+  // Missiles of a volley leave one after the other and need the same time.
+  const t = 1 - (b.tick - now) / (s.impact - s.start);
+  if (t < 0 || t > 1) return null;
+  const climb = Math.min(1, t / 0.12);
+  const dive = Math.min(1, (1 - t) / 0.08);
+  return {
+    x: s.fromX + (b.x - s.fromX) * t,
+    y: s.fromY + (b.y - s.fromY) * t,
+    h: 0.3 + 1.7 * climb * dive,
+    pitch: climb < 1 ? 0.6 : dive < 1 ? -0.7 : 0,
+    t,
+  };
+}
+
 export class Effects {
   readonly group = new THREE.Group();
   private add: Particles;
@@ -478,6 +501,15 @@ export class Effects {
         case 'ability':
           if (this.visible(e.x, e.y)) this.ability(e.id, e.unit, e.player, e.tx, e.ty);
           break;
+        case 'intercepted':
+          this.intercept(e.id, e.power, e.by, e.x, e.y);
+          break;
+        case 'landed': {
+          if (!this.visible(e.x, e.y)) break;
+          const h = this.terrain.heightAt(e.x, e.y);
+          for (let i = 0; i < 8; i++) this.smoke.emit(e.x, h + 0.05, e.y, (Math.random() - 0.5) * 1.2, 0.2, (Math.random() - 0.5) * 1.2, 0.8, 0.15, 0.6, [0.5, 0.42, 0.3, 0.45], [0.5, 0.44, 0.34, 0], 0.2);
+          break;
+        }
         case 'smoke':
           if (!this.visible(e.x, e.y)) break;
           for (let i = 0; i < 40; i++) {
@@ -532,6 +564,32 @@ export class Effects {
       else if (def.buff.rooted)
         for (let i = 0; i < 10; i++) this.smoke.emit(p.x + rnd(0.5), p.h + 0.05, p.y + rnd(0.5), rnd(1.6), 0.3, rnd(1.6), 1, 0.2, 0.8, [0.5, 0.42, 0.3, 0.5], [0.5, 0.44, 0.34, 0], 0.2);
     } else if (def.buff && this.world.players[player].team === this.entities.viewTeam) ring(p.x, p.y, p.h + 0.2, 0.7, [0.5, 0.7, 0.9]);
+  }
+
+  /** An interceptor races up from its battery and meets the missile above (x, y). */
+  private intercept(id: number, power: PowerId, by: number, x: number, y: number): void {
+    const from = this.entities.positions.get(id);
+    let h = 0.2 + INTERCEPT_TICKS * FALL;
+    if (power === 'cruise-missile') {
+      const s = this.world.strikes.find((o) => o.owner === by && o.power === power && o.x === x && o.y === y);
+      const c = s && cruiseAt(s, { x, y, tick: this.world.tick + INTERCEPT_TICKS }, this.world.tick);
+      if (c) [x, y, h] = [c.x, c.y, Math.max(0, this.terrain.heightAt(c.x, c.y)) + c.h];
+    }
+    if (from && this.visible(from.x, from.y)) {
+      this.add.emit(from.x, from.h + 0.9, from.y, 0, 0, 0, 0.12, 1, 1.4, FLASH0, FLASH1);
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40;
+        const r = () => (Math.random() - 0.5) * 0.14;
+        this.smoke.emit(from.x + (x - from.x) * t + r(), from.h + 0.8 + (h - from.h - 0.8) * t + r(), from.y + (y - from.y) * t + r(), r(), 0.08, r(), 1 + t * 1.2, 0.18, 0.55, [0.92, 0.92, 0.92, 0.75], [0.8, 0.8, 0.8, 0], 0.5);
+      }
+    }
+    if (!this.visible(x, y)) return;
+    const rnd = (k: number) => (Math.random() - 0.5) * k;
+    this.add.emit(x, h, y, 0, 0, 0, 0.14, 2.6, 4, FLASH0, FLASH1);
+    for (let i = 0; i < 16; i++) this.fire.emit(x, h, y, rnd(4), rnd(4), rnd(4), 0.4 + Math.random() * 0.3, 0.7, 1.5, FIRE0, FIRE1, 0.1);
+    for (let i = 0; i < 24; i++) this.add.emit(x, h, y, rnd(12), rnd(10), rnd(12), 0.8 + Math.random() * 0.6, 0.12, 0.04, SPARK0, SPARK1, 0.6, 6);
+    for (let i = 0; i < 12; i++) this.smoke.emit(x + rnd(0.6), h + rnd(0.6), y + rnd(0.6), rnd(1), rnd(0.6), rnd(1), 2 + Math.random(), 0.7, 1.9, [0.4, 0.38, 0.36, 0.7], [0.45, 0.45, 0.45, 0], 0.5);
+    this.flashLight(x, h, y, 8 * this.bright, 0.4);
   }
 
   private flame(x: number, h: number, y: number): void {
@@ -781,24 +839,38 @@ export class Effects {
         }
         continue;
       }
-      // Ballistic missile: climbs out of its silo, comes down on the target.
+      if (s.power === 'paradrop') continue;
+      // Missiles: `tail` points away from the way they fly.
+      const missile = (x: number, h: number, y: number, pitch: number, size: number, launch: boolean) => {
+        if (!this.visible(x, y) || rockets >= 256) return;
+        q.setFromEuler(e.set(0, -s.angle, pitch, 'YXZ'));
+        this.rockets.setMatrixAt(rockets++, m.compose(v.set(x, h, y), q, sc.set(size * 1.25, size * 0.75, size * 0.75)));
+        if (dt <= 0) return;
+        const back = size * 0.21;
+        const bx = x - Math.cos(s.angle) * Math.cos(pitch) * back;
+        const by = y - Math.sin(s.angle) * Math.cos(pitch) * back;
+        const bh = h - Math.sin(pitch) * back;
+        const k = size / 6;
+        const r = () => (Math.random() - 0.5) * 0.6 * k;
+        this.add.emit(bx, bh, by, 0, 0, 0, 0.06, 1.5 * k, 0.8 * k, FLASH0, FIRE1);
+        for (let i = 0; i < 3; i++) {
+          this.fire.emit(bx + r() * 0.3, bh, by + r() * 0.3, r(), -Math.sin(pitch) * 1.5, r(), 0.35, 0.8 * k, 0.3 * k, FIRE0, FIRE1);
+          this.smoke.emit(bx + r() * 0.4, bh, by + r() * 0.4, r() * (launch ? 6 : 1), 0.1, r() * (launch ? 6 : 1), 2.5 + Math.random(), 0.7 * k, 1.9 * k, [0.85, 0.83, 0.8, 0.7], [0.7, 0.7, 0.7, 0], 0.4);
+        }
+      };
+      if (s.power === 'cruise-missile') {
+        for (const b of s.blasts) {
+          const c = cruiseAt(s, b, now);
+          if (c) missile(c.x, Math.max(0, this.terrain.heightAt(c.x, c.y)) + c.h, c.y, c.pitch, 3.4, c.t < 0.06);
+        }
+        continue;
+      }
+      // Ballistic: one climbs out of the silo, its warheads come down on the target.
       const up = now - s.start;
-      const left = s.impact - now;
-      const rising = up < 50;
-      if (left < 0 || (!rising && left > 26)) continue;
-      const x = rising ? s.fromX : s.x - Math.cos(s.angle) * left * 0.12;
-      const y = rising ? s.fromY : s.y - Math.sin(s.angle) * left * 0.12;
-      const h = rising ? 0.5 + 0.008 * up * up : 0.2 + left * 0.75;
-      if (!this.visible(x, y) || rockets >= 256) continue;
-      q.setFromEuler(e.set(0, -s.angle, rising ? Math.PI / 2 : -Math.PI / 2 + 0.16, 'YXZ'));
-      this.rockets.setMatrixAt(rockets++, m.compose(v.set(x, h, y), q, sc.setScalar(6)));
-      if (dt <= 0) continue;
-      const tail = rising ? h - 1 : h + 1;
-      this.add.emit(x, tail, y, 0, 0, 0, 0.06, 1.5, 0.8, FLASH0, FIRE1);
-      for (let i = 0; i < 3; i++) {
-        const r = () => (Math.random() - 0.5) * 0.6;
-        this.fire.emit(x + r() * 0.3, tail, y + r() * 0.3, r(), rising ? -2 : 1, r(), 0.35, 0.8, 0.3, FIRE0, FIRE1);
-        this.smoke.emit(x + r() * 0.4, tail - (rising ? 0.3 : -0.3), y + r() * 0.4, r() * (rising && up < 20 ? 6 : 1), 0.1, r() * (rising && up < 20 ? 6 : 1), 2.5 + Math.random(), 0.7, 1.9, [0.85, 0.83, 0.8, 0.7], [0.7, 0.7, 0.7, 0], 0.4);
+      if (up < 50) missile(s.fromX, 0.5 + 0.008 * up * up, s.fromY, Math.PI / 2, s.power === 'icbm' ? 8 : 6, up < 20);
+      for (const b of s.blasts) {
+        const left = b.tick - now;
+        if (left > 0 && left < 26) missile(b.x - Math.cos(s.angle) * left * 0.12, 0.2 + left * FALL, b.y - Math.sin(s.angle) * left * 0.12, -Math.PI / 2 + 0.16, s.power === 'icbm' ? 4 : 6, false);
       }
     }
     this.rockets.count = rockets;

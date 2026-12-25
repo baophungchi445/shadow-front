@@ -126,6 +126,9 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
             <div className="mt-0.5 text-xs tabular-nums text-gray-400">
               HP {sel.hp}/{sel.maxHp}
             </div>
+            {sel.interceptors && (
+              <div className="mt-0.5 text-xs text-warn-400">{t('Interceptors: {a}/{b}', { a: sel.interceptors.ready, b: sel.interceptors.of })}</div>
+            )}
             {sel.cargo && sel.complete && (
               <CargoRow cargo={sel.cargo} onUnload={() => controller.unloadSelected()} />
             )}

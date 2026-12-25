@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { UnitTypeId } from '@shadow-front/shared-types';
 import {
   AMBER, BLACK, BRASS, CONCRETE, DARK, FURNACE, GLASS, IRON, Kit, PAINT, PAINT_DARK, PAINT_LIGHT, RUBBER, SAND, STEEL, TEAM, TEAM_DARK, WHITE, YELLOW,
@@ -233,6 +234,19 @@ const AIRCRAFT: Partial<Record<UnitTypeId, [number, (k: Kit) => void]>> = {
       k.fin(TEAM, [[-0.36, 0.2], [-0.29, 0.2], [-0.2, 0.09], [-0.32, 0.08]], s * 0.045, 0.014);
     }
   }],
+  // Delta wing with a pusher propeller, like the one-way attack drones of today.
+  'kamikaze-drone': [0.34, (k) => {
+    k.body(PAINT_LIGHT, [{ x: -0.3, y0: 0.03, y1: 0.13, z0: -0.05, z1: 0.05, c: 0.02 }, { x: 0.16, y0: 0.02, y1: 0.13, z0: -0.055, z1: 0.055, c: 0.025 }, { x: 0.4, y0: 0.05, y1: 0.09, z0: -0.015, z1: 0.015 }]);
+    k.body(TEAM, [{ x: 0.26, y0: 0.03, y1: 0.118, z0: -0.042, z1: 0.042, c: 0.02 }, { x: 0.41, y0: 0.058, y1: 0.082, z0: -0.01, z1: 0.01 }]);
+    k.plate(PAINT, [[0.26, 0], [-0.2, -0.4], [-0.32, -0.4], [-0.32, 0.4], [-0.2, 0.4]], 0.055, 0.026);
+    for (const s of [-1, 1]) {
+      k.fin(TEAM, [[-0.36, 0.17], [-0.28, 0.17], [-0.18, -0.02], [-0.34, -0.02]], s * 0.4, 0.016);
+      k.plate(TEAM, mirror([[-0.24, 0.26], [-0.06, 0.26], [-0.17, 0.37], [-0.24, 0.37]], s), 0.052, 0.034);
+    }
+    k.rod(IRON, 'x', 0.045, 0.045, 0.09, -0.34, 0.08, 0, 10).rod(DARK, 'x', 0.02, 0.02, 0.04, -0.4, 0.08, 0, 8);
+    for (const a of [0, 60, 120]) k.at(-0.405, 0.08, 0, 0, () => k.bar(DARK, 0.007, [0, Math.cos((a * Math.PI) / 180) * 0.11, Math.sin((a * Math.PI) / 180) * 0.11], [0, -Math.cos((a * Math.PI) / 180) * 0.11, -Math.sin((a * Math.PI) / 180) * 0.11]));
+    k.ball(RED, 0.014, 0.05, 0.14, 0);
+  }],
   'fighter-jet': [0.52, (k) => {
     k.body(PAINT, [
       { x: -0.52, y0: 0.02, y1: 0.16, z0: -0.13, z1: 0.13, c: 0.03 },
@@ -368,6 +382,41 @@ const SHIPS: Partial<Record<UnitTypeId, [number, (k: Kit) => void]>> = {
     k.rod(BRASS, 'x', 0.09, 0.09, 0.02, -0.83, y, 0, 6);
   }],
 };
+
+/** Things that are not units: the transport plane of a paradrop, and a parachute (the soldier hangs at its origin). */
+export function extra(name: 'cargo-plane' | 'parachute'): Model {
+  const k = new Kit();
+  if (name === 'parachute') {
+    k.add(TEAM, new THREE.SphereGeometry(0.42, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2.3).scale(1, 0.75, 1).translate(0, 0.72, 0));
+    k.hoop(WHITE, 0.41, 0.014, 0, 0.79, 0).ball(WHITE, 0.05, 0, 1.03, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      k.bar(WHITE, 0.006, [Math.cos(a) * 0.4, 0.79, Math.sin(a) * 0.4], [Math.cos(a) * 0.04, 0.34, Math.sin(a) * 0.04], 3);
+    }
+    return k.build(0.4);
+  }
+  k.body(PAINT, [
+    { x: -1.5, y0: 0.24, y1: 0.36, z0: -0.05, z1: 0.05, c: 0.02 },
+    { x: -0.75, y0: 0.0, y1: 0.4, z0: -0.2, z1: 0.2, c: 0.08 },
+    { x: 0.75, y0: -0.04, y1: 0.4, z0: -0.22, z1: 0.22, c: 0.09 },
+    { x: 1.12, y0: 0.0, y1: 0.28, z0: -0.15, z1: 0.15, c: 0.07 },
+    { x: 1.28, y0: 0.06, y1: 0.18, z0: -0.06, z1: 0.06, c: 0.03 },
+  ]);
+  k.body(GLASS, [{ x: 0.8, y0: 0.26, y1: 0.42, z0: -0.16, z1: 0.16, c: 0.05 }, { x: 1.1, y0: 0.2, y1: 0.3, z0: -0.12, z1: 0.12, c: 0.04 }]);
+  k.plate(PAINT, [[0.4, 0], [0.12, 1.75], [-0.08, 1.75], [-0.15, 0], [-0.08, -1.75], [0.12, -1.75]], 0.4, 0.05);
+  k.fin(TEAM, [[-1.55, 0.95], [-1.3, 0.95], [-0.95, 0.38], [-1.5, 0.32]], 0, 0.05).plate(PAINT, [[-1.2, 0], [-1.4, 0.6], [-1.55, 0.6], [-1.5, 0], [-1.55, -0.6], [-1.4, -0.6]], 0.34, 0.03).box(TEAM, 0.2, 0.03, 0.3, 0.1, 0.45, 0, 0.01);
+  let n = 0;
+  for (const s of [-1, 1]) {
+    k.plate(TEAM, mirror([[-0.09, 1.3], [0.2, 1.3], [0.13, 1.72], [-0.08, 1.72]], s), 0.395, 0.06);
+    k.box(PAINT_DARK, 0.7, 0.12, 0.1, -0.05, -0.05, s * 0.24, 0.03);
+    for (const z of [0.55, 1.05]) {
+      k.rod(PAINT_DARK, 'x', 0.09, 0.1, 0.5, 0.28, 0.38, s * z, 12).cyl(TEAM, 0.02, 0.02, 0.01, 0.2, 0.48, s * z);
+      const a = n++ * 25;
+      for (const b of [a, a + 90]) k.bar(DARK, 0.014, [0.56, 0.38 + Math.cos((b * Math.PI) / 180) * 0.24, s * z + Math.sin((b * Math.PI) / 180) * 0.24], [0.56, 0.38 - Math.cos((b * Math.PI) / 180) * 0.24, s * z - Math.sin((b * Math.PI) / 180) * 0.24]);
+    }
+  }
+  return k.build(1.2);
+}
 
 /** Model made in code, or null when `type` is a ground vehicle. */
 export function force(type: UnitTypeId): Model | null {

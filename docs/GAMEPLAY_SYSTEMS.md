@@ -276,6 +276,16 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - `rooted` effects end when the unit moves. `solo` abilities are used by one of the selected units per order.
 - `ai` tells the AI commander when an ability pays off (`manageAbilities`). Easy commanders do not use abilities.
 
+## 5u. v0.26 command tree and strategic weapons
+
+- `game-data/powers.ts`: every power has three `levels` (cost, cooldown, radius, count, damage, troops) and may need another
+  power first (`after`). Powers whose first level costs 0 are known from the start. `learn` command; `COMMAND` sets how fast
+  points come (price of destroyed enemies, buildings half, plus a trickle).
+- `Strike.blasts` lists every bomb, missile, warhead or paratrooper with the tick it comes down.
+- Interception: `INTERCEPT_TICKS` before impact a blast is removed if an enemy battery (`BuildingDef.interceptor`) in range has
+  `INTERCEPT_COST` interceptors, power, and is not stunned. Bombs, drones and paratroopers cannot be intercepted this way.
+- `UnitDef.kamikaze`: the unit blows up with its target. Drones of a swarm are real units with `expiresTick` (fuel) and use no supply.
+
 ## 6. Fog of War
 
 - Per team: `explored` (ever seen) and `visible` (seen now) bitsets, recomputed at 4 Hz from vision radius of units and buildings.

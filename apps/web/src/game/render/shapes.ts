@@ -16,6 +16,7 @@ export function teamTint(color: number, t = 0.55): number {
 export const AIR_ALTITUDE: Partial<Record<UnitTypeId, number>> = {
   'attack-helicopter': 30,
   'recon-drone': 38,
+  'kamikaze-drone': 34,
   'fighter-jet': 46,
   bomber: 42,
 };
@@ -289,6 +290,18 @@ export function drawBuilding(
       g.fillRect(c.x - 8, c.y - 38, 16, 5);
       g.fillStyle(0xb8432c);
       g.fillTriangle(c.x - 8, c.y - 46, c.x + 8, c.y - 46, c.x, c.y - 64);
+      break;
+    }
+    case 'missile-defense': {
+      const top = drawPrism(g, w - 0.2, h - 0.2, 8, mix(CONCRETE, STEEL, 0.4), 3);
+      stripe(g, top, team);
+      // Two launch boxes raised to the sky.
+      for (const dx of [-24, 10]) {
+        g.fillStyle(shade(team, 0.8));
+        g.fillPoints([{ x: dx, y: -12 }, { x: dx + 16, y: -12 }, { x: dx + 26, y: -40 }, { x: dx + 10, y: -44 }] as Phaser.Geom.Point[], true);
+        g.fillStyle(0xe8e8e8);
+        for (const i of [0, 1, 2]) g.fillCircle(dx + 13 + i * 5, -41 + i, 2);
+      }
       break;
     }
     case 'defense-turret':
@@ -692,6 +705,13 @@ export function drawUnitBody(
       drawBox(g, -0.46, 0, 0.18, 0.4, f, 7, 5, shade(mix(STEEL, hull, 0.3), 0.95));
       break;
     }
+    case 'kamikaze-drone': {
+      const z = AIR_ALTITUDE['kamikaze-drone']!;
+      plate(g, [[0.32, 0], [-0.28, 0.32], [-0.2, 0], [-0.28, -0.32]], f, -2, 0x000000, 0.18);
+      plate(g, [[0.32, 0], [-0.28, 0.34], [-0.2, 0], [-0.28, -0.34]], f, z, hull);
+      drawBox(g, 0, 0, 0.56, 0.09, f, 3, z - 1, dark);
+      break;
+    }
     case 'recon-drone': {
       const z = AIR_ALTITUDE['recon-drone']!;
       g.fillStyle(0x000000, 0.18);
@@ -719,6 +739,7 @@ const NO_TOP: UnitTypeId[] = [
   'medic',
   'engineer',
   'recon-drone',
+  'kamikaze-drone',
   'fighter-jet',
   'bomber',
   'mcv',

@@ -52,6 +52,7 @@ export interface AbilityBuff {
 /** What the AI looks for before using an ability. */
 export type AbilityUse =
   | 'fight'
+  | 'close'
   | 'hurt'
   | 'escape'
   | 'heal'
@@ -89,6 +90,8 @@ export interface AbilityDef {
 }
 
 export interface UnitDef {
+  /** v0.26: flies into its target and blows up with it. Attacks only on orders (or attack-move). */
+  kamikaze?: boolean;
   /** Can take over enemy buildings (v0.24). */
   captures?: boolean;
   id: UnitTypeId;
@@ -136,6 +139,8 @@ export interface SupportDef {
 }
 
 export interface BuildingDef {
+  /** v0.26: shoots down missiles aimed within `range`; `reload` ticks per interceptor. */
+  interceptor?: { range: number; magazine: number; reload: number };
   /** At most one per commander. */
   unique?: boolean;
   id: BuildingTypeId;

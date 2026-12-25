@@ -299,6 +299,24 @@ const B: Record<BuildingTypeId, (k: Kit) => void> = {
     });
     k.box(PAINT_DARK, 0.18, 0.2, 0.18, -0.34, 0.09, -0.32).antenna(-0.34, 0.28, -0.32, 0.3);
   },
+  'missile-defense'(k) {
+    plinth(k, 2);
+    // Turning launcher with two raised boxes of interceptors.
+    k.cyl(PAINT, 0.5, 0.42, 0.18, 0.2, 0.08, 0.1, 20).hoop(TEAM, 0.49, 0.03, 0.2, 0.12, 0.1);
+    k.on('turret', 0.2, 0.26, 0.1, () => {
+      k.box(IRON, 0.5, 0.1, 0.62, 0.2, 0.26, 0.1).box(PAINT_DARK, 0.2, 0.26, 0.2, 0.1, 0.34, 0.1);
+      k.tilt(0.1, 0.52, 0.1, 58, () => {
+        for (const z of [-0.24, 0.24]) {
+          k.box(PAINT, 0.8, 0.34, 0.36, 0.16, -0.1, z).box(TEAM, 0.12, 0.35, 0.37, 0.4, -0.105, z, 0.01).box(STEEL, 0.05, 0.36, 0.38, -0.2, -0.11, z, 0.01);
+          for (const y of [-0.02, 0.15]) for (const dz of [-0.085, 0.085]) k.rod(BLACK, 'x', 0.065, 0.065, 0.014, 0.565, y, z + dz, 10).rod(WHITE, 'x', 0.05, 0.006, 0.09, 0.6, y, z + dz, 10);
+        }
+      });
+    });
+    // Radar panel and control cabin.
+    k.wedge(PAINT, 0.5, 0.4, 0.42, 0.34, 0.34, -0.6, 0.08, -0.62).windows(WINDOW, 'z', 3, [-0.34, 0.27, -0.72], 0.09).bar(IRON, 0.035, [-0.62, 0.08, 0.5], [-0.62, 0.62, 0.5]);
+    k.tilt(-0.6, 0.68, 0.5, -18, () => k.box(PAINT_DARK, 0.06, 0.44, 0.62, 0, -0.12, 0, 0.01).box(ICE, 0.012, 0.34, 0.5, 0.036, -0.07, 0, 0));
+    k.antenna(-0.72, 0.42, -0.72, 0.4).lamp(0.82, 0.08, -0.8).lamp(-0.82, 0.08, 0.84).crate(0.78, -0.42, 0.18, 12);
+  },
   'missile-silo'(k) {
     plinth(k, 3);
     // Launch tube with the missile standing in it, under open blast doors.

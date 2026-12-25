@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Building, Entity, Unit, World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
-import { buildingModel, unitModel, type Model, type ModelPart } from './models';
+import { UNITS } from '@shadow-front/game-data';
+import { buildingModel, extraModel, unitModel, type Model, type ModelPart } from './models';
 import type { FogOfWarLayer } from './fow';
 import { armour } from './surface';
 import { WATER_Y, type Terrain } from './terrain';
@@ -12,6 +13,7 @@ const ALTITUDE: Partial<Record<UnitTypeId, number>> = {
   gunship: 2.5,
   'transport-helicopter': 2.3,
   'recon-drone': 3.0,
+  'kamikaze-drone': 2.4,
   'fighter-jet': 3.8,
   bomber: 3.5,
 };
@@ -249,6 +251,8 @@ interface Wreck {
 /** Draws units, buildings, wrecks, team rings and health bars. */
 /** Flight height of an airstrike (tiles). */
 export const STRIKE_HEIGHT = 4.2;
+/** Height at which paratroopers jump. */
+const DROP_HEIGHT = 5;
 
 export class EntityRenderer {
   readonly group = new THREE.Group();
@@ -402,7 +406,16 @@ export class EntityRenderer {
   }
 
   altitude(u: Unit): number {
-    return u.air ? (ALTITUDE[u.type] ?? 2.5) : 0;
+    const h = u.air ? (ALTITUDE[u.type] ?? 2.5) : 0;
+    return u.def.kamikaze ? h * this.dive(u) : h;
+  }
+
+  /** Kamikaze drones come down on their target over the last tiles: 1 = cruising, 0.2 = about to hit. */
+  private dive(u: Unit): number {
+    const o = u.order;
+    const t = this.world.get(u.targetId);
+    const at = o.type === 'attackGround' ? o : t;
+    return at ? Math.min(1, Math.max(0.2, (Math.hypot(at.x - u.x, at.y - u.y) - 0.6) / 3)) : 1;
   }
 
   update(alpha: number, time: number, camera: THREE.Camera): void {
@@ -431,7 +444,8 @@ export class EntityRenderer {
         const moving = u.x !== u.prevX || u.y !== u.prevY;
         if (u.air) {
           h = Math.max(0, this.terrain.heightAt(x, y)) + this.altitude(u) + Math.sin(time * 1.7 + u.id) * 0.06;
-          if (u.def.category === 'air' && moving && u.type !== 'fighter-jet' && u.type !== 'bomber') pitch = -0.18;
+          if (u.def.kamikaze) pitch = this.dive(u) < 1 ? -0.7 : 0;
+          else if (u.def.category === 'air' && moving && u.type !== 'fighter-jet' && u.type !== 'bomber') pitch = -0.18;
           if (u.type === 'fighter-jet' || u.type === 'bomber') roll = Math.sin(time * 0.8 + u.id) * 0.12;
         } else if (u.naval) {
           h = WATER_Y + (u.def.submarine ? -0.08 : 0.02) + Math.sin(time * 1.4 + u.id * 1.3) * 0.02;
@@ -503,6 +517,7 @@ export class EntityRenderer {
     }
     // Bombers of an airstrike fly over their target and away.
     for (const s of w.strikes) {
+      if (s.power === 'paradrop') this.drawDrop(s, w.tick - 1 + alpha, time);
       if (s.power !== 'airstrike') continue;
       const t = w.tick - 1 + alpha - (s.impact + 6);
       if (t < -70) continue;
@@ -552,6 +567,37 @@ export class EntityRenderer {
   }
 
   private readonly cleared = new Set<EntityId>();
+
+  /** Paradrop: the plane passes over the target, the soldiers float down behind it. */
+  private drawDrop(s: World['strikes'][number], now: number, time: number): void {
+    const seen = (x: number, y: number) => !this.fow.enabled || this.world.fog.isVisible(this.viewTeam, x, y);
+    const along = (now - (s.impact - 48)) * 0.26;
+    const x = s.x + Math.cos(s.angle) * along;
+    const y = s.y + Math.sin(s.angle) * along;
+    if (along > -26 && along < 30 && seen(x, y)) {
+      _q.setFromEuler(new THREE.Euler(Math.sin(time) * 0.03, -s.angle, 0, 'YXZ'));
+      _m.compose(_v.set(x, DROP_HEIGHT + 0.4, y), _q, _s);
+      this.batch('x:cargo-plane', () => extraModel('cargo-plane')).push(_m.clone(), 0, 0, this.paints[s.owner], this.teamColors[s.owner], WHITE, this.glow);
+    }
+    for (const b of s.blasts) {
+      const left = b.tick - now;
+      if (left <= 0 || left > 48 || !seen(b.x, b.y)) continue;
+      const t = left / 48;
+      // They leave the plane in line and drift to their landing spots.
+      const jump = (b.tick - s.impact) * 0.26;
+      const px = b.x + (s.x + Math.cos(s.angle) * jump - b.x) * t * t;
+      const py = b.y + (s.y + Math.sin(s.angle) * jump - b.y) * t * t;
+      const h = this.terrain.heightAt(b.x, b.y) + t * DROP_HEIGHT;
+      _q.setFromEuler(new THREE.Euler(Math.sin(time * 1.6 + b.x) * 0.12, b.x * 3, Math.cos(time * 1.4 + b.y) * 0.12, 'YXZ'));
+      const soldier = UNITS[b.unit!].category === 'infantry';
+      _m.compose(_v.set(px, h, py), _q, _s);
+      this.batch(`u:${b.unit}`, () => unitModel(b.unit!)).push(_m.clone(), 0, 0, soldier ? this.uniforms[s.owner] : this.paints[s.owner], this.teamColors[s.owner], WHITE, this.glow);
+      const size = soldier ? 1 : 1.9;
+      _m.compose(_v.set(px, h + (soldier ? 0.1 : -0.15), py), _q, _s.set(size, size, size).multiplyScalar(Math.min(1, (1 - t) * 6)));
+      this.batch('x:parachute', () => extraModel('parachute')).push(_m.clone(), 0, 0, WHITE, this.teamColors[s.owner], WHITE, this.glow);
+      _s.set(1, 1, 1);
+    }
+  }
 
   private drawBuilding(s: LastSeen, time: number): void {
     const b = s.b;

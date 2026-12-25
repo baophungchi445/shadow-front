@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { BuildingTypeId, UnitTypeId } from '@shadow-front/shared-types';
 import { structure } from './structures';
-import { force } from './forces';
+import { extra, force } from './forces';
 import { vehicle } from './vehicles';
 import modelsUrl from './assets/models.glb?url';
 
@@ -103,6 +103,8 @@ function armed(m: Model | null): Model | null {
 }
 
 export const unitModel = (type: UnitTypeId): Model => made(`u:${type}`, () => armed(vehicle(type) ?? force(type)));
+/** Models of things that are not units: parachute, transport plane. */
+export const extraModel = (name: Parameters<typeof extra>[0]): Model => made(`x:${name}`, () => extra(name));
 export const buildingModel = (type: BuildingTypeId): Model => made(`b:${type}`, () => structure(type));
 /** Scenery with a single part, 1 tile high: pine, rock, crystal, city0…city4. */
 export const propGeometry = (name: string): THREE.BufferGeometry => model(`p:${name}`).parts[0].geometry;

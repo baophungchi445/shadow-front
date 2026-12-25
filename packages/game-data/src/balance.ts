@@ -152,6 +152,7 @@ export const UNIT_SUPPLY: Record<UnitTypeId, number> = {
   destroyer: 4,
   'landing-craft': 2,
   submarine: 3,
+  'kamikaze-drone': 1,
 };
 
 /** Population cap options offered in match setup (0 = unlimited) and the default. */

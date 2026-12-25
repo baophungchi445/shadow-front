@@ -53,7 +53,9 @@ export type Command =
   /** v0.25: units of one type use their special ability (at (x, y) / on `target` when it is aimed). */
   | { type: 'ability'; player: PlayerId; units: EntityId[]; x?: number; y?: number; target?: EntityId }
   /** Commander power aimed at (x, y). */
-  | { type: 'power'; player: PlayerId; power: PowerId; x: number; y: number };
+  | { type: 'power'; player: PlayerId; power: PowerId; x: number; y: number }
+  /** v0.26: spend command points on the next level of a power. */
+  | { type: 'learn'; player: PlayerId; power: PowerId };
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };
 
@@ -102,4 +104,10 @@ export type GameEvent =
   /** A unit at (x, y) used its special ability on (tx, ty). */
   | { type: 'ability'; id: EntityId; unit: UnitTypeId; player: PlayerId; x: number; y: number; tx: number; ty: number }
   /** A commander power was ordered; it hits (x, y) in `inTicks` ticks. */
-  | { type: 'power'; power: PowerId; player: PlayerId; x: number; y: number; inTicks: number };
+  | { type: 'power'; power: PowerId; player: PlayerId; x: number; y: number; inTicks: number }
+  /** v0.26: a commander earned a point for the command tree. */
+  | { type: 'commandPoint'; player: PlayerId }
+  /** Missile Defense Battery `id` of `player` shot down a missile of `by` above (x, y). */
+  | { type: 'intercepted'; id: EntityId; player: PlayerId; by: PlayerId; power: PowerId; x: number; y: number }
+  /** A paratrooper touched down. */
+  | { type: 'landed'; id: EntityId; player: PlayerId; x: number; y: number };

@@ -225,6 +225,34 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     description: 'Unarmed drone with very large vision radius.',
   },
 
+  'kamikaze-drone': {
+    id: 'kamikaze-drone',
+    name: 'Kamikaze Drone',
+    category: 'air',
+    armor: 'air',
+    cost: 280,
+    buildTime: 90,
+    hp: 90,
+    speed: 0.2,
+    vision: 8,
+    radius: 0.3,
+    weapon: {
+      type: 'missile',
+      damage: 240,
+      range: 0.5,
+      cooldown: 20,
+      projectileSpeed: 1,
+      splash: 1.2,
+      canTargetGround: true,
+      canTargetAir: false,
+    },
+    kamikaze: true,
+    producedBy: 'airfield',
+    requires: [],
+    hotkey: 'G',
+    description: 'Cheap one-way attack drone: flies into a ground target and blows up. Attacks only when ordered. Air defenses stop it.',
+  },
+
   // ---------------------------------------------------------------- v0.6 specialists
   sniper: {
     id: 'sniper',

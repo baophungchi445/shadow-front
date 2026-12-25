@@ -238,6 +238,24 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     hotkey: 'I',
     description: 'Superweapon. Launches a ballistic missile every 6 minutes; everyone sees the countdown.',
   },
+  'missile-defense': {
+    id: 'missile-defense',
+    name: 'Missile Defense Battery',
+    cost: 1300,
+    buildTime: 300,
+    hp: 1400,
+    w: 2,
+    h: 2,
+    power: -50,
+    vision: 9,
+    height: 20,
+    requires: ['radar-station'],
+    weapon: null,
+    interceptor: { range: 9, magazine: 4, reload: 20 * 30 },
+    hotkey: 'V',
+    description:
+      'Shoots down cruise missiles, ballistic missiles and ICBM warheads aimed within 9 tiles. Holds 4 interceptors, one more every 30 s.',
+  },
   'missile-launcher': {
     id: 'missile-launcher',
     name: 'Missile Launcher',
@@ -424,6 +442,7 @@ export const BUILDABLE: BuildingTypeId[] = [
   'oil-derrick',
   'bastion',
   'missile-silo',
+  'missile-defense',
 ];
 
 /** True when a commander of `faction` may build `building`. */

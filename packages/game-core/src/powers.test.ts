@@ -38,7 +38,7 @@ function charge(w: World, power: keyof typeof POWERS) {
   w.createBuilding(0, 'power-plant', hq.tx, hq.ty + 5, true);
   w.createBuilding(0, 'power-plant', hq.tx + 3, hq.ty + 5, true);
   w.createBuilding(0, 'power-plant', hq.tx + 6, hq.ty + 5, true);
-  w.players[0].powers[power] = POWERS[power].cooldown;
+  w.players[0].powers[power] = POWERS[power].levels[0].cooldown;
 }
 
 describe('crushing', () => {

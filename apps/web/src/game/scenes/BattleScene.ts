@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
-import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { ABILITIES, BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { Hotkeys } from '../hotkeys';
 import type { HotkeyAction } from '../keybinds';
-import { frontOf, mapScreenBounds, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
+import { frontOf, mapScreenBounds, powerStats, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
 import { buildTerrain, type TerrainLayer } from '../render/terrain';
 import { FogLayer } from '../render/fog';
@@ -549,6 +549,13 @@ export class BattleScene extends Phaser.Scene {
           this.fx.marker(s.x, s.y, ABILITIES[e.unit].heal ? 0x7fe07a : 0xffd24a);
           break;
         }
+        case 'intercepted':
+        case 'landed': {
+          if (!world.fog.isVisible(team, e.x, e.y)) break;
+          const s = worldToScreen(e.x, e.y);
+          this.fx.marker(s.x, s.y - (e.type === 'landed' ? 0 : 120), e.type === 'landed' ? 0x7fe07a : 0xffd24a);
+          break;
+        }
         case 'smoke': {
           if (!world.fog.isVisible(team, e.x, e.y)) break;
           sfx.play('explosion', this.audibility(e.x, e.y) * 0.3);
@@ -668,7 +675,7 @@ export class BattleScene extends Phaser.Scene {
     };
     if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
-      target(at.x, at.y, POWERS[c.aiming].radius, 0xffc23a, 0.9);
+      target(at.x, at.y, powerStats(c.human, c.aiming).radius, 0xffc23a, 0.9);
     }
     if (c.commandMode === 'ability' && c.aimingUnit && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
@@ -691,9 +698,44 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(2, state, 0.85);
       g.strokeEllipse(v.sx, v.sy, r * 1.7, r * 0.85);
     }
+    // Parachutes, missiles and warheads in the air.
+    for (const s of world.strikes)
+      for (const b of s.blasts) {
+        const left = b.tick - world.tick;
+        if (left <= 0) continue;
+        if (s.power === 'paradrop') {
+          if (left > 50 || !world.fog.isVisible(c.team, b.x, b.y)) continue;
+          const p = worldToScreen(b.x, b.y);
+          const y = p.y - left * 2.4;
+          g.fillStyle(world.players[s.owner].color, 0.95);
+          g.fillEllipse(p.x, y - 20, 22, 12);
+          g.lineStyle(1, 0xdddddd, 0.7);
+          g.lineBetween(p.x - 10, y - 18, p.x, y - 6);
+          g.lineBetween(p.x + 10, y - 18, p.x, y - 6);
+          g.fillStyle(0x3b4030, 1);
+          g.fillRect(p.x - 2, y - 8, 4, 8);
+        } else if (s.power === 'cruise-missile') {
+          const t = 1 - left / (b.tick - s.start);
+          const x = s.fromX + (b.x - s.fromX) * t;
+          const wy = s.fromY + (b.y - s.fromY) * t;
+          if (!world.fog.isVisible(c.team, x, wy)) continue;
+          const p = worldToScreen(x, wy);
+          const q = worldToScreen(x - Math.cos(s.angle) * 0.9, wy - Math.sin(s.angle) * 0.9);
+          g.lineStyle(4, 0xe8e8e2, 1);
+          g.lineBetween(p.x, p.y - 26, q.x, q.y - 26);
+          g.fillStyle(0xffb040, 0.9);
+          g.fillCircle(q.x, q.y - 26, 4);
+        } else if (s.power !== 'airstrike' && left < 26 && world.fog.isVisible(c.team, b.x, b.y)) {
+          const p = worldToScreen(b.x, b.y);
+          g.lineStyle(5, 0xffb040, 0.5);
+          g.lineBetween(p.x, p.y - left * 16 - 46, p.x, p.y - left * 16 - 20);
+          g.lineStyle(4, 0xe8e8e2, 1);
+          g.lineBetween(p.x, p.y - left * 16 - 20, p.x, p.y - left * 16);
+        }
+      }
     for (const s of world.strikes) {
-      if (world.tick >= s.impact || (s.team !== c.team && s.power === 'airstrike' && !world.fog.isVisible(c.team, s.x, s.y))) continue;
-      target(s.x, s.y, POWERS[s.power].radius, 0xe04848, 0.5 + 0.4 * Math.sin(world.tick * 0.5));
+      if (world.tick >= s.impact || !c.knowsStrike(s)) continue;
+      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius, s.power === 'paradrop' && s.team === c.team ? 0x7fe07a : 0xe04848, 0.5 + 0.4 * Math.sin(world.tick * 0.5));
     }
 
     for (const id of c.selection) {

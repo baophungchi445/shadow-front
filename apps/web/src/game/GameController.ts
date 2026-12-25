@@ -19,6 +19,8 @@ import {
   abilityWait,
   wounded,
   powerCharge,
+  powerLevel,
+  type Strike,
   getMission,
   missionTracker,
   type Building,
@@ -134,6 +136,8 @@ export class GameController {
   commandMode: CommandMode = 'none';
   /** Commander power being aimed (with `commandMode` 'power'). */
   aiming: PowerId | null = null;
+  /** The command tree panel is open. */
+  treeOpen = false;
   /** Unit type whose special ability is being aimed (command mode 'ability'). */
   aimingUnit: UnitTypeId | null = null;
   /** Formation for group move orders (mirrors Settings.formation). */
@@ -309,15 +313,26 @@ export class GameController {
           }
           // The launch is announced to everyone; planes only when they come for something of ours.
           const ours = [...this.world.playerBuildings(this.humanId), ...this.world.playerUnits(this.humanId)];
-          if (e.power !== 'missile-strike' && !ours.some((o) => Math.hypot(o.x - e.x, o.y - e.y) < 8)) break;
+          const def = POWERS[e.power];
+          if (!def.superweapon && !ours.some((o) => Math.hypot(o.x - e.x, o.y - e.y) < 8)) break;
           this.message(
-            e.power === 'missile-strike' ? 'Enemy missile launched — press Space to see the target' : 'Enemy airstrike incoming',
+            def.superweapon ? 'Enemy missile launched — press Space to see the target' : `Enemy ${def.name} incoming`,
             'alert',
           );
           this.sfx.play('alert');
           this.ping(e.x, e.y);
           break;
         }
+        case 'commandPoint':
+          if (e.player === this.humanId) {
+            this.message('Command point earned — open the command tree', 'info');
+            this.sfx.play('built');
+          }
+          break;
+        case 'intercepted':
+          if (this.world.players[e.player].team === this.team) this.message(`${POWERS[e.power].name} intercepted`, 'info');
+          else if (this.world.players[e.by].team === this.team) this.message(`Our ${POWERS[e.power].name} was intercepted`, 'warn');
+          break;
         case 'playerDefeated': {
           const p = this.world.players[e.player];
           if (p.raider) this.message('All waves repelled!', 'info');
@@ -638,13 +653,28 @@ export class GameController {
   /** Starts aiming a commander power. */
   aimPower(id: PowerId): void {
     const def = POWERS[id];
-    if (!this.world.hasCompleted(this.humanId, def.requires)) this.message(`Requires ${BUILDINGS[def.requires].name}`, 'warn');
+    if (powerLevel(this.human, id) < 1) {
+      this.message(`${def.name} has not been learned`, 'warn');
+      this.treeOpen = true;
+    } else if (!this.world.hasCompleted(this.humanId, def.requires)) this.message(`Requires ${BUILDINGS[def.requires].name}`, 'warn');
     else if (powerCharge(this.world, this.humanId, id) < 1) this.message(`${def.name} is not ready`, 'warn');
     else {
       this.placing = null;
       this.aiming = id;
       this.commandMode = 'power';
     }
+  }
+
+  /** Spends command points on the next level of a power. */
+  learn(id: PowerId): boolean {
+    const ok = this.issue({ type: 'learn', player: this.humanId, power: id });
+    if (ok) this.sfx.play('built');
+    return ok;
+  }
+
+  /** Whether the player knows about a strike under way: their own team's, superweapons, or one coming down in sight. */
+  knowsStrike(s: Strike): boolean {
+    return s.team === this.team || !!POWERS[s.power].superweapon || this.world.fog.isVisible(this.team, s.x, s.y);
   }
 
   /** Releases the power being aimed at (x, y). */

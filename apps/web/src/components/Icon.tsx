@@ -38,6 +38,8 @@ const PATHS: Partial<Record<UnitTypeId | BuildingTypeId, string>> = {
   'defense-turret': 'M5 21v-6h14v6Zm3-6 1-4h6l1 4Zm6-3 8-3 .5 1.3-8 3Z',
   'radar-station': 'M4 21v-5h16v5Zm7-5V9h2v7Zm-6-9a7 4 0 0 1 14 0 7 4 0 0 1-14 0Zm3 0a4 2 0 0 0 8 0Z',
   wall: 'M2 10h20v11H2Zm2 2v3h7v-3Zm9 0v3h7v-3Zm-9 5v2h4v-2Zm6 0v2h6v-2Zm8 0v2h2v-2Z',
+  'kamikaze-drone': 'M12 2l1.500 5L21 17v2l-7.500-2v3l1.500 1.500h-6l1.500-1.500v-3L3 19v-2l7.500-10Z',
+  'missile-defense': 'M3 21v-3h18v3Zm3-4v-3h12v3Zm0-4L15 3l2 1.600L8.500 14Zm5 0 7-8 2 1.600L14 14Z',
   'missile-silo': 'M12 1c2 2 3 4 3 7v7h2v4h4v3H3v-3h4v-4h2V8c0-3 1-5 3-7Z',
   'missile-launcher': 'M5 21v-5h14v5Zm2-5 1-4h8l1 4Zm1-5 7-7 1.4 1.4-7 7Zm4 0 7-7 1.4 1.4-7 7Z',
   bunker: 'M2 21v-8l4-3h12l4 3v8Zm4-6v2h4v-2Zm8 0v2h4v-2ZM8 7h8v3H8Z',

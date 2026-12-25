@@ -59,6 +59,9 @@ export class Hotkeys {
       case 'ability':
         c.nextAbility();
         return;
+      case 'commandTree':
+        if (!e.ctrlKey && !e.metaKey) c.treeOpen = !c.treeOpen;
+        return;
       case 'stop':
         c.stopSelected();
         return;
@@ -96,6 +99,7 @@ export class Hotkeys {
       case 'Escape':
         if (c.placing) c.cancelPlacement();
         else if (c.commandMode !== 'none') c.commandMode = 'none';
+        else if (c.treeOpen) c.treeOpen = false;
         else c.setSelection([]);
         break;
     }

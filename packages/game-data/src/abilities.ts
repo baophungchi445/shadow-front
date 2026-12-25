@@ -218,6 +218,15 @@ export const ABILITIES: Record<UnitTypeId, AbilityDef> = {
     scan: { ticks: 15 * S },
     ai: 'scout',
   },
+  'kamikaze-drone': {
+    name: 'Terminal Dive',
+    description: 'Flies 80% faster for 5 s and takes half damage.',
+    target: 'self',
+    cooldown: 25 * S,
+    duration: 5 * S,
+    buff: { speed: 1.8, taken: 0.5 },
+    ai: 'close',
+  },
   'transport-helicopter': {
     name: 'Flares',
     description: 'Decoys for 6 s: 75% less damage taken.',

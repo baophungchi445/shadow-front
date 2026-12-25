@@ -63,7 +63,7 @@ import { updateSupport } from './systems/support';
 import { updateBoarding } from './systems/transport';
 import { updateFlags } from './systems/flags';
 import { updateCapture } from './systems/capture';
-import { updatePowers } from './systems/powers';
+import { addCommandXp, updatePowers } from './systems/powers';
 import { stunnable, updateAbilities } from './systems/abilities';
 
 export class World {
@@ -192,6 +192,10 @@ export class World {
         researched: [],
         unitUpgrades: [],
         powers: {},
+        tree: {},
+        commandXp: 0,
+        commandPoints: 0,
+        commandEarned: 0,
         raider: false,
       });
     });
@@ -298,6 +302,10 @@ export class World {
       researched: [],
       unitUpgrades: [],
       powers: {},
+        tree: {},
+        commandXp: 0,
+        commandPoints: 0,
+        commandEarned: 0,
       raider: true,
     });
     const entries = this.map.spawns.slice(id).map((s) => ({ x: s.tx + 1.5, y: s.ty + 1.5 }));
@@ -386,6 +394,7 @@ export class World {
       abilityReadyTick: 0,
       abilityUntil: 0,
       salvo: null,
+      expiresTick: 0,
     };
     this.entities.set(u.id, u);
     return u;
@@ -440,6 +449,8 @@ export class World {
       level: 1,
       upgrading: null,
       unitUpgrade: null,
+      interceptors: Math.floor((def.interceptor?.magazine ?? 0) * (complete ? 1 : 0.5)),
+      interceptorTicks: 0,
       burn: null,
       stunnedUntil: 0,
       markedUntil: 0,
@@ -492,11 +503,15 @@ export class World {
     let used = 0;
     for (const e of this.entities.values()) {
       if (e.dead || e.owner !== pid) continue;
-      if (e.kind === 'unit') used += UNIT_SUPPLY[e.type];
+      if (e.kind === 'unit') used += e.expiresTick ? 0 : UNIT_SUPPLY[e.type];
       else for (const q of e.queue) used += UNIT_SUPPLY[q];
       for (const p of e.passengers) used += UNIT_SUPPLY[p.type];
     }
     return used;
+  }
+
+  supplyOf(type: UnitTypeId): number {
+    return UNIT_SUPPLY[type];
   }
 
   /** True when queuing `type` would exceed the population cap. */
@@ -760,7 +775,7 @@ export class World {
 
   /** Grants veterancy XP to a unit for destroying `victim`. */
   private grantXp(u: Unit, victim: Entity): void {
-    if (u.dead || u.rank >= 3) return;
+    if (u.dead || u.rank >= 3 || u.def.kamikaze) return;
     u.xp += victim.kind === 'unit' ? victim.def.cost : victim.def.cost * 0.5;
     const thresholds = BALANCE.veterancyThresholds;
     while (u.rank < 3 && u.xp >= thresholds[u.rank] * u.def.cost) {
@@ -829,6 +844,7 @@ export class World {
     }
     if (target.hp <= 0) {
       this.players[attacker].stats.kills++;
+      addCommandXp(this, attacker, target.def.cost * (target.kind === 'unit' ? 1 : 0.5));
       this.destroy(target);
       const src = this.get(sourceId);
       if (src && src.kind === 'unit') {

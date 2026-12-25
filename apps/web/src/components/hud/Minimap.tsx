@@ -101,7 +101,7 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
       }
       // Commander powers about to hit.
       for (const s of world.strikes) {
-        if (world.tick >= s.impact || (s.team !== team && s.power === 'airstrike')) continue;
+        if (world.tick >= s.impact || !controller.knowsStrike(s)) continue;
         ctx.strokeStyle = `rgba(255,120,60,${0.6 + 0.4 * Math.sin(now / 90)})`;
         ctx.lineWidth = 1.6 / k;
         ctx.beginPath();

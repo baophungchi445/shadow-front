@@ -7,6 +7,7 @@ import type {
   Personality,
   PlayerId,
   PowerId,
+  StrikePowerId,
   ResearchId,
   TeamId,
   UnitDef,
@@ -108,6 +109,8 @@ export interface Unit extends EntityBase {
   /** v0.25 special ability: tick it is ready again, tick its effect ends, and the salvo being fired. */
   abilityReadyTick: number;
   abilityUntil: number;
+  /** v0.26: drones of a swarm fall down at this tick (0 = never); they need no supply. */
+  expiresTick: number;
   salvo: { x: number; y: number; angle: number; shot: number; next: number; target: EntityId | null } | null;
 }
 
@@ -123,7 +126,7 @@ export interface SmokeCloud {
 /** A commander power on its way (v0.24). */
 export interface Strike {
   id: number;
-  power: Exclude<PowerId, 'recon-scan'>;
+  power: StrikePowerId;
   owner: PlayerId;
   team: TeamId;
   x: number;
@@ -135,7 +138,12 @@ export interface Strike {
   start: number;
   /** Tick of the first blast. */
   impact: number;
-  blasts: { x: number; y: number; tick: number }[];
+  /** Tick of the last blast. */
+  end: number;
+  /** Damage multiplier. */
+  damage: number;
+  /** Where and when each bomb, missile or paratrooper (`unit`) comes down. */
+  blasts: { x: number; y: number; tick: number; unit?: UnitTypeId }[];
 }
 
 export interface Building extends EntityBase {
@@ -169,6 +177,9 @@ export interface Building extends EntityBase {
   upgrading: number | null;
   /** Front side (v0.12): 0 = +y (screen bottom-left), 1 = +x (bottom-right), 2 = −y, 3 = −x. Units leave here. */
   facing: number;
+  /** v0.26 Missile Defense Battery: interceptors ready, and ticks spent loading the next one. */
+  interceptors: number;
+  interceptorTicks: number;
   /** Unit-type upgrade in progress at this producer. */
   unitUpgrade: { unit: UnitTypeId; progress: number } | null;
 }
@@ -236,6 +247,11 @@ export interface Player {
   unitUpgrades: UnitTypeId[];
   /** Ticks each commander power has been charging. */
   powers: Partial<Record<PowerId, number>>;
+  /** v0.26 command tree: learned levels, experience toward the next point, points to spend and earned so far. */
+  tree: Partial<Record<PowerId, number>>;
+  commandXp: number;
+  commandPoints: number;
+  commandEarned: number;
   /** Survival wave attacker: has no base, is driven by the wave system (not an AI Commander). */
   raider: boolean;
 }
