@@ -15,6 +15,8 @@ export type Command =
       formation?: Formation;
     }
   | { type: 'attack'; player: PlayerId; units: EntityId[]; target: EntityId }
+  /** Force fire: keep shooting at the spot (x, y) until another order is given. */
+  | { type: 'attackGround'; player: PlayerId; units: EntityId[]; x: number; y: number }
   | { type: 'stop'; player: PlayerId; units: EntityId[] }
   | { type: 'hold'; player: PlayerId; units: EntityId[] }
   | { type: 'retreat'; player: PlayerId; units: EntityId[] }

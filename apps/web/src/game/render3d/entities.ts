@@ -44,6 +44,8 @@ const WHITE = new THREE.Color(1, 1, 1);
 const WRECK = new THREE.Color(0.13, 0.12, 0.11);
 const _m = new THREE.Matrix4();
 const _p = new THREE.Matrix4();
+/** Placement of the entity being drawn. */
+const _base = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _s = new THREE.Vector3(1, 1, 1);
@@ -114,10 +116,40 @@ class PartBatch {
   }
 }
 
+/**
+ * Copy of a model for the outline pass. Flat-shaded parts have one normal per face, which would tear the grown hull
+ * apart at the edges: `aSmooth` is the average of all normals meeting at a corner.
+ */
+function outlineModel(model: Model): Model {
+  const parts = model.parts.map((p) => {
+    const src = p.geometry;
+    const pos = src.getAttribute('position');
+    const nor = src.getAttribute('normal');
+    const sums = new Map<string, THREE.Vector3>();
+    const key = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 2000)).join();
+    for (let i = 0; i < pos.count; i++) {
+      const k = key(i);
+      const n = new THREE.Vector3().fromBufferAttribute(nor, i);
+      const sum = sums.get(k);
+      if (sum) sum.add(n);
+      else sums.set(k, n);
+    }
+    for (const n of sums.values()) n.normalize();
+    const smooth = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) sums.get(key(i))!.toArray(smooth, i * 3);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(src.getIndex());
+    geometry.setAttribute('position', pos);
+    geometry.setAttribute('aSmooth', new THREE.BufferAttribute(smooth, 3));
+    return { ...p, geometry };
+  });
+  return { ...model, parts };
+}
+
 class ModelBatch {
   readonly parts: PartBatch[];
-  constructor(model: Model, mats: Record<ModelPart['tint'], THREE.Material>, parent: THREE.Object3D) {
-    this.parts = model.parts.map((p) => new PartBatch(p, mats[p.tint], parent));
+  constructor(model: Model, mats: Record<ModelPart['tint'], THREE.Material>, parent: THREE.Object3D, shadows = true) {
+    this.parts = model.parts.map((p) => new PartBatch(p, mats[p.tint], parent, 16, shadows));
   }
 
   /**
@@ -162,6 +194,22 @@ class ModelBatch {
   }
 }
 
+/** Soft round light falling off from the middle. */
+function poolTexture(): THREE.Texture {
+  const S = 64;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  for (let i = 0; i <= 8; i++) {
+    const v = Math.round(255 * Math.cos((i / 8) * (Math.PI / 2)) ** 2);
+    g.addColorStop(i / 8, `rgb(${v},${v},${v})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return new THREE.CanvasTexture(cv);
+}
+
 /** Building yaw from its front side (rectangular footprints only turn half way round). */
 export function buildingYaw(w: number, h: number, facing: number): number {
   if (w === h) return [Math.PI / 2, 0, -Math.PI / 2, Math.PI][facing] ?? 0;
@@ -195,6 +243,17 @@ export class EntityRenderer {
   private rings: PartBatch;
   private barBg: PartBatch;
   private barFg: PartBatch;
+  /** Bright rim around selected units and buildings: the model again, slightly larger, inside out. */
+  private outlines = new Map<string, ModelBatch>();
+  private readonly outlineMat: THREE.MeshBasicMaterial;
+  private readonly outlineWidth = { value: 0.03 };
+  /** Outline colour of an entity, or null for none. */
+  highlight: (e: Entity) => THREE.Color | null = () => null;
+  /** Pools of light on the ground around finished buildings. */
+  private readonly pools: PartBatch;
+  private readonly poolColors: THREE.Color[] = [];
+  /** Strength of the light pools (stronger at night). */
+  poolLight = 0.2;
   private wrecks: Wreck[] = [];
   private teamColors: THREE.Color[] = [];
   private paints: THREE.Color[] = [];
@@ -232,9 +291,30 @@ export class EntityRenderer {
     };
     for (const p of world.players) {
       this.teamColors[p.id] = new THREE.Color(p.color);
+      // Lamps are warm; a good share of the team colour tells whose base it is.
+      this.poolColors[p.id] = new THREE.Color(0xffb060).lerp(this.teamColors[p.id], 0.55);
       this.paints[p.id] = new THREE.Color(CAMO[p.faction] ?? CAMO.western);
       this.bPaints[p.id] = new THREE.Color(BUILDING_PAINT[p.faction] ?? BUILDING_PAINT.western);
     }
+    this.outlineMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, fog: false });
+    this.outlineMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWidth = this.outlineWidth;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth;');
+    };
+    this.outlineMat.customProgramCacheKey = () => 'outline';
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: poolTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    fow.patch(poolMat);
+    const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.pools = new PartBatch({ pivot: 'hull', tint: 'glow', origin: new THREE.Vector3(), rest: 0, geometry: poolGeo }, poolMat, this.group, 64, false);
+    this.pools.mesh.renderOrder = 1.5;
     // Team ring under units: flat ring, unlit, drawn over the ground.
     const ringGeo = new THREE.RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
@@ -258,6 +338,19 @@ export class EntityRenderer {
       this.batches.set(key, b);
     }
     return b;
+  }
+
+  /** Draws the rim of one entity; same placement as its model. */
+  private outline(key: string, model: () => Model, e: Entity, turret: number, rotor: number, gait?: Gait): void {
+    const color = this.highlight(e);
+    if (!color) return;
+    let b = this.outlines.get(key);
+    if (!b) {
+      const m = this.outlineMat;
+      b = new ModelBatch(outlineModel(model()), { paint: m, team: m, fixed: m, glow: m }, this.group, false);
+      this.outlines.set(key, b);
+    }
+    b.push(_base, turret, rotor, color, color, color, color, gait);
   }
 
   /** Units drawn recently (destroyed units are already gone from the world when the event arrives). */
@@ -299,6 +392,8 @@ export class EntityRenderer {
     if (this.gaits.size > 1000) this.gaits.clear();
     if (this.lastUnits.size > 4000) this.lastUnits.clear();
     const barQ = camera.quaternion;
+    // About two pixels wide at every zoom level.
+    this.outlineWidth.value = Math.min(0.05, 0.0008 * camera.position.distanceTo(_v.set(camera.position.x, 0, camera.position.z)));
     for (const e of w.entities.values()) {
       if (e.dead) continue;
       const visible = !fogOn || e.team === this.viewTeam || this.isVisible(e);
@@ -338,8 +433,10 @@ export class EntityRenderer {
         _m.compose(_v.set(x, h, y), _q, _s);
         const rotor = time * (u.def.category === 'air' ? 28 : 1);
         const glow = this.glow;
+        _base.copy(_m);
+        this.outline(`u:${u.type}`, () => unitModel(u.type), u, -(u.turretFacing - u.facing), rotor, gait);
         this.batch(`u:${u.type}`, () => unitModel(u.type)).push(
-          _m.clone(),
+          _base,
           -(u.turretFacing - u.facing),
           rotor,
           u.naval ? NAVY : this.paints[u.owner],
@@ -386,6 +483,8 @@ export class EntityRenderer {
       this.batch(`u:${wk.type}`, () => unitModel(wk.type)).push(_m.clone(), wk.turret, 0, WRECK, WRECK, WRECK, WRECK);
     }
     for (const b of this.batches.values()) b.end();
+    for (const b of this.outlines.values()) b.end();
+    this.pools.end();
     this.rings.end();
     this.barBg.end();
     this.barFg.end();
@@ -415,8 +514,17 @@ export class EntityRenderer {
     _q.setFromAxisAngle(Y, -yaw);
     _m.compose(_v.set(b.x, this.terrain.heightAt(b.x, b.y), b.y), _q, _s.set(1, grow, 1));
     _s.set(1, 1, 1);
+    _base.copy(_m);
+    if (s.complete) {
+      const size = Math.max(b.w, b.h) + 3.2;
+      const h = this.terrain.heightAt(b.x, b.y) + 0.05;
+      _c.copy(this.poolColors[b.owner]).multiplyScalar(this.poolLight);
+      this.pools.push(_m.compose(_v.set(b.x, h, b.y), _q.identity(), _s.set(size, 1, size)), _c);
+      _s.set(1, 1, 1);
+    }
+    this.outline(`b:${b.type}`, () => buildingModel(b.type), b, -(s.turret - yaw), s.complete ? time * 3 : 0);
     this.batch(`b:${b.type}`, () => buildingModel(b.type)).push(
-      _m.clone(),
+      _base,
       -(s.turret - yaw),
       s.complete ? time * 3 : 0,
       this.bPaints[b.owner],

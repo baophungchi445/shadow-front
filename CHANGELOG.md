@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.0 — in progress (force fire, livelier picture)
+
+- **Force fire: Ctrl + right-click** (or the "Force fire" button, then click): selected units keep shooting at that spot
+  until they get another order. They drive into range, artillery backs off when the spot is too close. On an enemy it is a
+  normal attack. Works into the fog of war; tank shells, rockets and artillery clear woods and city blocks. Your own units
+  and buildings are never hurt. Same in 3D and 2D.
+- **3D picture**, with Red Alert 3 as the reference: richer colours and contrast, bright outline around selected units and
+  buildings, coloured light around buildings (stronger at night), pressure waves, buildings that go up in a chain of
+  blasts, fires left burning on the ground, larger and longer-lasting scorch marks.
+- **Placing a building** shows a dashed border around the area you can build in and slabs on the free ground nearby.
+
 ## 0.22.0 — in progress (walking soldiers, sharp edges)
 
 - **Soldiers walk**: thighs and knees move, in step with the distance covered (no sliding feet), blending in and out when

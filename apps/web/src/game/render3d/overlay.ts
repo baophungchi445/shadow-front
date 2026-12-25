@@ -101,6 +101,8 @@ export class Overlay {
     this.drawPoints(time, k);
     this.drawFlags(time);
     this.drawShells(k);
+    this.drawForceFire(k, time);
+    if (this.ctrl.placing) this.drawBuildArea(k, time);
     this.drawPlacement(placeAt, k);
     const now = performance.now();
     this.markers = this.markers.filter((m) => now - m.at < 500);
@@ -292,6 +294,51 @@ export class Overlay {
     }
   }
 
+  /** Reticle where the selected units are ordered to shoot. */
+  private drawForceFire(k: number, time: number): void {
+    const done = new Set<string>();
+    for (const u of this.ctrl.selectedOwnUnits()) {
+      const o = u.order;
+      if (o.type !== 'attackGround') continue;
+      const key = `${o.x},${o.y}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      const r = (0.5 + 0.05 * Math.sin(time * 6)) * k;
+      this.ground.ring(o.x, o.y, r, 0.06 * k, BAD, 0.9);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        this.ground.line(o.x + dx * r * 0.55, o.y + dy * r * 0.55, o.x + dx * r * 1.35, o.y + dy * r * 1.35, 0.06 * k, BAD, 0.9);
+    }
+  }
+
+  /** Dashed border of the area new buildings may be centred in: the circles around own buildings, merged. */
+  private drawBuildArea(k: number, time: number): void {
+    const c = this.ctrl;
+    const { width, height } = c.world.map;
+    const areas = c.world
+      .playerBuildings(c.humanId)
+      .map((b) => ({ x: b.x, y: b.y, r: BALANCE.buildRadius + Math.max(b.w, b.h) / 2 }));
+    areas.forEach((a, i) => {
+      const n = Math.round((a.r * Math.PI * 2) / 0.8);
+      for (let s = 0; s < n; s++) {
+        const at = (t: number) => {
+          const w = ((s + t) / n) * Math.PI * 2 + time * 0.02;
+          return { x: a.x + Math.cos(w) * a.r, y: a.y + Math.sin(w) * a.r };
+        };
+        const mid = at(0.3);
+        if (mid.x < 0 || mid.y < 0 || mid.x > width || mid.y > height) continue;
+        if (areas.some((o, j) => j !== i && Math.hypot(mid.x - o.x, mid.y - o.y) < o.r)) continue;
+        const p = at(0);
+        const q = at(0.6);
+        this.ground.line(p.x, p.y, q.x, q.y, 0.09 * k, 0xff6a5a, 0.85);
+      }
+    });
+  }
+
   private drawPlacement(at: { tx: number; ty: number } | null, k: number): void {
     const c = this.ctrl;
     const type = c.placing;
@@ -303,7 +350,16 @@ export class Overlay {
     const def = BUILDINGS[type];
     const { tx, ty } = at;
     const ok = !c.world.placementError(c.humanId, type, tx, ty) && c.human.credits >= def.cost;
-    const { width, tiles } = c.world.map;
+    const { width, height, tiles } = c.world.map;
+    // Slabs around the footprint show where there is room, fading out with the distance.
+    const reach = 4;
+    for (let j = Math.max(0, ty - reach); j < Math.min(height, ty + def.h + reach); j++)
+      for (let i = Math.max(0, tx - reach); i < Math.min(width, tx + def.w + reach); i++) {
+        if (i >= tx && i < tx + def.w && j >= ty && j < ty + def.h) continue;
+        if (!c.world.grid.walkable(i, j) || tiles[j * width + i] === 'ore') continue;
+        const d = Math.max(tx - i, i - (tx + def.w - 1), ty - j, j - (ty + def.h - 1));
+        this.ground.rect(i + 0.04, j + 0.04, 0.92, 0.92, 0x9fc4d8, 0.26 * (1 - (d - 1) / reach));
+      }
     for (let j = ty; j < ty + def.h; j++)
       for (let i = tx; i < tx + def.w; i++) {
         const free = ok && c.world.grid.walkable(i, j) && tiles[j * width + i] !== 'ore';

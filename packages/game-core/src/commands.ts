@@ -16,6 +16,7 @@ import type { Building, Unit } from './types';
 import {
   orderMove,
   orderAttack,
+  orderAttackGround,
   orderStop,
   orderHold,
   orderPatrol,
@@ -67,6 +68,20 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       orderAttack(world, able, target);
       const rest = units.filter((u) => !able.includes(u));
       if (rest.length) orderMove(world, rest, target.x, target.y, true);
+      return ok;
+    }
+    case 'attackGround': {
+      if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');
+      const tile = world.grid.tile(Math.floor(cmd.x), Math.floor(cmd.y));
+      if (!tile) return fail('Bad target');
+      const units = ownedUnits(world, cmd.player, cmd.units).filter((u) => u.def.weapon);
+      if (!units.length) return fail('No armed units');
+      // Anti-air guns cannot aim at the ground; torpedoes only run in water.
+      const able = units.filter(
+        (u) => u.def.weapon!.canTargetGround && (!u.def.weapon!.navalOnly || tile === 'water'),
+      );
+      if (!able.length) return fail('Selected units cannot fire at the ground');
+      orderAttackGround(able, cmd.x, cmd.y);
       return ok;
     }
     case 'stop': {

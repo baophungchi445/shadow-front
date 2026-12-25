@@ -72,6 +72,11 @@ export class Battle3D {
     this.entities = new EntityRenderer(world, this.terrain, this.fow);
     this.entities.viewTeam = ctrl.team;
     this.entities.bars = false;
+    const own = new THREE.Color(0xc6ff5a);
+    const ally = new THREE.Color(0xf2d04a);
+    const enemy = new THREE.Color(0xff4a40);
+    this.entities.highlight = (e) =>
+      !ctrl.selection.has(e.id) ? null : e.owner === ctrl.humanId ? own : e.team === ctrl.team ? ally : enemy;
     const { lights, keepEvery } = QUALITY_SETTINGS[this.quality];
     this.effects = new Effects(world, this.terrain, this.entities, this.fow, {
       particles: QUALITY_SETTINGS.high.particles,
@@ -135,6 +140,7 @@ export class Battle3D {
     // Beyond the map there is only the dark of the unexplored.
     this.stage.scene.background = new THREE.Color(0x030405);
     this.entities.glow.setScalar(this.stage.lighting.glow);
+    this.entities.poolLight = 0.1 + 0.16 * (1 - d);
   }
 
   private readonly loop = (now: number): void => {

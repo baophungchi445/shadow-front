@@ -386,6 +386,12 @@ export const VI: Record<string, string> = {
   'Unfold into a {name} here (needs a free 3×3 spot)': 'Triển khai thành {name} tại chỗ (cần ô trống 3×3)',
   Commands: 'Lệnh',
   'Attack-move': 'Tấn công khi đi',
+  'Force fire': 'Bắn vị trí',
+  'Firing at the ground': 'Đang bắn vào vị trí',
+  'Selected units cannot fire at the ground': 'Unit đang chọn không bắn xuống đất được',
+  'Ctrl + right click': 'Ctrl + chuột phải',
+  'Force fire: keep shooting at that spot (forest, city blocks, fog)':
+    'Bắn cưỡng bức: bắn liên tục vào vị trí đó (rừng, khu nhà, vùng sương mù)',
   Patrol: 'Tuần tra',
   Hold: 'Giữ',
   'Select army': 'Chọn toàn quân',
@@ -401,8 +407,8 @@ export const VI: Record<string, string> = {
   'Two abreast, one pair behind the other (good for roads and bridges)':
     'Hai hàng dọc, từng cặp nối nhau (hợp đi đường và cầu)',
   'Arrowhead with the toughest units at the tip': 'Mũi tên, unit trâu nhất đi đầu',
-  'Right-click: move / attack / get in · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed':
-    'Chuột phải: đi / đánh / lên xe · {patrol}: tuần tra · {unload}: thả quân / triển khai · Kéo: chọn khung · Nhấp đúp: chọn cùng loại · Ctrl+1-9 / 1-9: nhóm · WASD / mũi tên / mép màn hình / kéo chuột giữa: cuộn · Con lăn: zoom · {alert}: cảnh báo mới nhất / căn cứ · - / =: tốc độ',
+  'Right-click: move / attack / get in · Ctrl + right-click: force fire · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed':
+    'Chuột phải: đi / đánh / lên xe · Ctrl + chuột phải: bắn vào vị trí · {patrol}: tuần tra · {unload}: thả quân / triển khai · Kéo: chọn khung · Nhấp đúp: chọn cùng loại · Ctrl+1-9 / 1-9: nhóm · WASD / mũi tên / mép màn hình / kéo chuột giữa: cuộn · Con lăn: zoom · {alert}: cảnh báo mới nhất / căn cứ · - / =: tốc độ',
   'Research — {name}': 'Nghiên cứu — {name}',
   '{name} — {cost} credits': '{name} — {cost} tiền',
   'Click to cancel (refund)': 'Bấm để hủy (hoàn tiền)',

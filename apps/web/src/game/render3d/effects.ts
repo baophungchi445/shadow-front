@@ -204,6 +204,23 @@ function scorchTexture(): THREE.Texture {
   return new THREE.CanvasTexture(cv);
 }
 
+/** Thin bright ring with a soft inner side. */
+function waveTexture(): THREE.Texture {
+  const S = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, '#000');
+  g.addColorStop(0.55, '#0a0a0a');
+  g.addColorStop(0.86, '#999');
+  g.addColorStop(0.92, '#fff');
+  g.addColorStop(1, '#000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return new THREE.CanvasTexture(cv);
+}
+
 // ------------------------------------------------------------------------------------------- effects
 export interface EffectQuality {
   particles: number;
@@ -228,6 +245,13 @@ export class Effects {
   private projPrev = new Map<number, { x: number; y: number }>();
   private decals: THREE.InstancedMesh;
   private decalList: { x: number; y: number; h: number; s: number; r: number; until: number }[] = [];
+  /** Pressure waves of large explosions, running out over the ground. */
+  private waves: THREE.InstancedMesh;
+  private waveList: { x: number; y: number; h: number; size: number; age: number }[] = [];
+  /** Follow-up blasts of collapsing buildings. */
+  private pending: { x: number; y: number; size: number; wait: number }[] = [];
+  /** Burning patches left on the ground. */
+  private fires: { x: number; y: number; h: number; r: number; left: number }[] = [];
   private optional = 0;
   /** Recent large events the camera may follow. */
   hotspot: { x: number; y: number; t: number } | null = null;
@@ -275,6 +299,19 @@ export class Effects {
     this.decals.count = 0;
     this.decals.renderOrder = 1;
     this.group.add(this.decals);
+    const wm = new THREE.MeshBasicMaterial({
+      map: waveTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    this.waves = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), wm, 24);
+    this.waves.setColorAt(0, new THREE.Color());
+    this.waves.frustumCulled = false;
+    this.waves.count = 0;
+    this.waves.renderOrder = 4;
+    this.group.add(this.waves);
   }
 
   setQuality(q: EffectQuality): void {
@@ -334,7 +371,17 @@ export class Effects {
           break;
         case 'destroyed': {
           if (e.kind === 'unit') this.entities.addWreck(e.id, time);
-          if (this.visible(e.x, e.y)) this.explosion(e.x, e.y, e.big ? (e.kind === 'building' ? 2.2 : 1.4) : 0.6, time);
+          if (!this.visible(e.x, e.y)) break;
+          this.explosion(e.x, e.y, e.big ? (e.kind === 'building' ? 2.2 : 1.4) : 0.6, time);
+          // A building goes up in a chain of blasts.
+          if (e.kind === 'building')
+            for (let i = 1; i <= (e.big ? 5 : 2); i++)
+              this.pending.push({
+                x: e.x + (Math.random() - 0.5) * (e.big ? 2.4 : 0.8),
+                y: e.y + (Math.random() - 0.5) * (e.big ? 2.4 : 0.8),
+                size: 0.7 + Math.random() * 0.6,
+                wait: i * 0.16 + Math.random() * 0.12,
+              });
           break;
         }
         case 'terrainDestroyed': {
@@ -428,9 +475,15 @@ export class Effects {
           const a = Math.random() * Math.PI * 2;
           this.smoke.emit(x, g + 0.2, y, Math.cos(a) * 2.5 * size, (2.5 + Math.random() * 2) * size, Math.sin(a) * 2.5 * size, 1.1, 0.09, 0.07, [0.08, 0.07, 0.06, 1], [0.08, 0.07, 0.06, 0.8], 0.8, 9);
         }
-      this.decal(x, y, g, 0.9 * size + 0.3);
+      this.decal(x, y, g, 1.15 * size + 0.3);
+      if (size >= 0.7 && this.fires.length < 40)
+        this.fires.push({ x, y, h: g, r: 0.35 * size, left: 2 + size * 2 + Math.random() * 2 });
     }
     this.flashLight(x, g + 0.8 * size, y, 4 * size, 0.35 + 0.2 * size);
+    if (size >= 0.7) {
+      if (this.waveList.length >= 24) this.waveList.shift();
+      this.waveList.push({ x, y, h: g + 0.09, size, age: 0 });
+    }
     if (size >= 1.3) {
       this.hotspot = { x, y, t: time };
       this.shake = Math.min(1, this.shake + 0.25 * size);
@@ -439,7 +492,7 @@ export class Effects {
 
   private decal(x: number, y: number, h: number, s: number): void {
     if (this.decalList.length >= 150) this.decalList.shift();
-    this.decalList.push({ x, y, h: h + 0.015, s, r: Math.random() * 6.28, until: performance.now() / 1000 + 45 });
+    this.decalList.push({ x, y, h: h + 0.015, s, r: Math.random() * 6.28, until: performance.now() / 1000 + 90 });
   }
 
   // ------------------------------------------------------------------ per frame
@@ -521,8 +574,39 @@ export class Effects {
       }
     }
 
+    for (const p of this.pending) p.wait -= dt;
+    const due = this.pending.filter((p) => p.wait <= 0);
+    if (due.length) {
+      this.pending = this.pending.filter((p) => p.wait > 0);
+      for (const p of due) this.explosion(p.x, p.y, p.size, time);
+    }
+    for (const f of this.fires) {
+      f.left -= dt;
+      const k = Math.min(1, f.left / 2);
+      if (Math.random() > dt * 12 * k || !this.visible(f.x, f.y)) continue;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * f.r;
+      this.flame(f.x + Math.cos(a) * r, f.h + 0.08, f.y + Math.sin(a) * r);
+      if (Math.random() < 0.25 && this.keep())
+        this.smoke.emit(f.x, f.h + 0.35, f.y, 0.12, 0.4, 0.04, 2.2, 0.25, 1.1, [0.14, 0.13, 0.12, 0.45], [0.3, 0.3, 0.3, 0], 0.85);
+    }
+    this.fires = this.fires.filter((f) => f.left > 0);
+
     this.add.update(dt);
     this.smoke.update(dt);
+
+    for (const w of this.waveList) w.age += dt;
+    this.waveList = this.waveList.filter((w) => w.age < 0.45);
+    this.waveList.forEach((w, i) => {
+      const t = w.age / 0.45;
+      const d = (0.6 + 3.6 * Math.sqrt(t)) * w.size;
+      this.waves.setMatrixAt(i, m.compose(v.set(w.x, w.h, w.y), q.identity(), sc.set(d, 1, d)));
+      const b = (1 - t) * (1 - t);
+      this.waves.setColorAt(i, c.setRGB(0.9 * b, 0.6 * b, 0.35 * b));
+    });
+    this.waves.count = this.waveList.length;
+    this.waves.instanceMatrix.needsUpdate = true;
+    this.waves.instanceColor!.needsUpdate = true;
 
     for (const l of this.lights) {
       if (l.life > 0) l.life -= dt;

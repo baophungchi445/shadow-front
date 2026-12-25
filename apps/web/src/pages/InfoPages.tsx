@@ -201,6 +201,7 @@ const FIXED_CONTROLS: [string, string][] = [
   ['Left click / drag', 'Select unit or building / box select (Shift adds)'],
   ['Double click', 'Select all units of that type on screen'],
   ['Right click', 'Move · attack · get in · set rally point'],
+  ['Ctrl + right click', 'Force fire: keep shooting at that spot (forest, city blocks, fog)'],
   ['Ctrl+1–9 / 1–9', 'Assign / recall group (double tap centres camera)'],
   ['WASD / arrows / screen edge / middle drag', 'Pan camera'],
   ['Mouse wheel', 'Zoom'],

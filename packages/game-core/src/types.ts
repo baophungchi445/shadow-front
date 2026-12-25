@@ -27,6 +27,8 @@ export type Order =
       speed?: number;
     }
   | { type: 'attack'; target: EntityId }
+  /** Force fire at a spot on the ground until told otherwise. */
+  | { type: 'attackGround'; x: number; y: number }
   | { type: 'hold' }
   | { type: 'retreat'; x: number; y: number }
   /** Walking to a transport / bunker to get in. */

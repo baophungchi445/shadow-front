@@ -209,6 +209,14 @@ export function orderAttack(world: World, units: Unit[], target: Entity): void {
   }
 }
 
+export function orderAttackGround(units: Unit[], x: number, y: number): void {
+  for (const u of units) {
+    u.order = { type: 'attackGround', x, y };
+    u.targetId = null;
+    clearPath(u);
+  }
+}
+
 export function orderStop(units: Unit[]): void {
   for (const u of units) {
     u.order = { type: 'idle' };

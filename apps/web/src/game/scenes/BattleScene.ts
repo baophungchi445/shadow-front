@@ -184,7 +184,8 @@ export class BattleScene extends Phaser.Scene {
         c.commandMode = 'none';
         return;
       }
-      this.issueContextCommand(p, false);
+      if ((p.event as MouseEvent).ctrlKey && c.selectedOwnUnits().length) this.forceFire(p);
+      else this.issueContextCommand(p, false);
       return;
     }
     if (!p.leftButtonDown()) return;
@@ -199,6 +200,11 @@ export class BattleScene extends Phaser.Scene {
     }
     if (c.commandMode === 'attackMove') {
       this.issueContextCommand(p, true);
+      c.commandMode = 'none';
+      return;
+    }
+    if (c.commandMode === 'forceFire') {
+      this.forceFire(p);
       c.commandMode = 'none';
       return;
     }
@@ -281,6 +287,16 @@ export class BattleScene extends Phaser.Scene {
     const w = this.worldAt(p);
     if (w.x < 0 || w.y < 0 || w.x >= c.world.map.width || w.y >= c.world.map.height) return;
     if (c.moveSelected(w.x, w.y, attackMove)) this.fx.marker(wp.x, wp.y, attackMove ? 0xe98a2b : 0x7fb24a);
+  }
+
+  /** Ctrl + right-click: attack the enemy under the pointer, otherwise shell that spot. */
+  private forceFire(p: Phaser.Input.Pointer): void {
+    const c = this.ctrl;
+    const target = this.pick(p);
+    const w = this.worldAt(p);
+    const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+    const enemy = target && target.team !== c.team && c.world.isVisibleTo(c.team, target);
+    if (enemy ? c.attackTarget(target.id) : c.attackGround(w.x, w.y)) this.fx.marker(wp.x, wp.y, 0xe04848);
   }
 
   /** Entity under the pointer (units first, then buildings). Only returns entities the player can see. */
@@ -716,8 +732,7 @@ export class BattleScene extends Phaser.Scene {
     // Cursor feedback.
     let cursor = 'default';
     if (c.placing) cursor = 'copy';
-    else if (c.commandMode === 'attackMove' || c.commandMode === 'patrol' || c.commandMode === 'smoke')
-      cursor = 'crosshair';
+    else if (c.commandMode !== 'none') cursor = 'crosshair';
     else if (c.selectedOwnUnits().length) {
       if (this.frame % 4 === 0) {
         const t = this.pick(this.input.activePointer);

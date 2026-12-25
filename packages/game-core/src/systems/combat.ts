@@ -1,7 +1,7 @@
 import type { WeaponDef } from '@shadow-front/shared-types';
 import { BALANCE, DAMAGE_TABLE } from '@shadow-front/game-data';
-import { canTarget, computeDamage, inWeaponRange, targetScore } from '../combat';
-import type { Building, Entity, Unit } from '../types';
+import { canTarget, computeDamage, edgeDistance, inWeaponRange, targetScore } from '../combat';
+import type { Building, Entity, Projectile, Unit } from '../types';
 import type { World } from '../world';
 import { clearPath, pathTo, turnToward } from './movement';
 
@@ -80,7 +80,37 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
     // Aircraft drop bombs (no arc); guns lob shells.
     apex = s.kind === 'unit' && s.air ? 0 : dist * BALANCE.ballisticApexRatio;
   }
+  launch(world, s, weapon, { tx, ty, targetId: t.id, homing, apex, air: t.kind === 'unit' && t.air });
+  world.emit({ type: 'shot', from: s.id, x: s.x, y: s.y, tx: t.x, ty: t.y, weapon: weapon.type });
+}
+
+/** Force fire: one round at a spot. Nothing is tracked, so it lands there whoever is around. */
+function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
+  const dist = Math.hypot(x - u.x, y - u.y);
+  const lobbed = weapon.type === 'artillery';
+  const spread = lobbed
+    ? BALANCE.artilleryScatterBase + dist * BALANCE.artilleryScatterPerTile
+    : BALANCE.forceFireScatter;
+  launch(world, u, weapon, {
+    tx: x + (world.rng() - 0.5) * 2 * spread,
+    ty: y + (world.rng() - 0.5) * 2 * spread,
+    targetId: null,
+    homing: false,
+    apex: lobbed && !u.air ? dist * BALANCE.ballisticApexRatio : 0,
+    air: false,
+  });
+  world.emit({ type: 'shot', from: u.id, x: u.x, y: u.y, tx: x, ty: y, weapon: weapon.type });
+}
+
+/** Puts a round in the air and starts the reload. */
+function launch(
+  world: World,
+  s: Shooter,
+  weapon: WeaponDef,
+  aim: Pick<Projectile, 'tx' | 'ty' | 'targetId' | 'homing' | 'apex' | 'air'>,
+): void {
   world.projectiles.push({
+    ...aim,
     id: world.allocId(),
     owner: s.owner,
     team: s.team,
@@ -89,23 +119,16 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
     y: s.y,
     startX: s.x,
     startY: s.y,
-    tx,
-    ty,
-    targetId: t.id,
-    homing,
-    apex,
     weapon,
     damageMul:
       s.damageMul *
       world.damageBonus(s.owner) *
       world.rankBonus(s) *
       (s.kind === 'building' && s.def.garrison ? s.passengers.length : 1),
-    air: t.kind === 'unit' && t.air,
     crit: world.rng() < BALANCE.critChance + (s.kind === 'unit' ? s.rank * BALANCE.critPerRank : 0),
   });
   s.cooldown = weapon.cooldown;
   s.lastFiredTick = world.tick;
-  world.emit({ type: 'shot', from: s.id, x: s.x, y: s.y, tx: t.x, ty: t.y, weapon: weapon.type });
 }
 
 /** Aims and fires if possible. Returns true if the target is in range. */
@@ -124,6 +147,30 @@ function chase(world: World, u: Unit, t: Entity): void {
   const goal = u.pathGoal;
   const moved = !goal || Math.hypot(goal.x - t.x, goal.y - t.y) > 1.5;
   if ((!u.moving || moved) && world.tick - u.pathTick >= 15) pathTo(world, u, t.x, t.y);
+}
+
+/** Force fire: get the spot into range (backing off when it is too close), then keep shooting at it. */
+function shootGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
+  const dx = x - u.x;
+  const dy = y - u.y;
+  const dist = Math.hypot(dx, dy);
+  const desired = Math.atan2(dy, dx);
+  u.turretFacing = turnToward(u.turretFacing, desired, 0.25);
+  const min = weapon.minRange ?? 0;
+  if (dist > weapon.range + world.rangeBonus(u) || dist < min) {
+    if (u.moving || world.tick - u.pathTick < 15) return;
+    if (dist >= min) pathTo(world, u, x, y);
+    else {
+      const away = dist > 1e-3 ? desired + Math.PI : u.facing + Math.PI;
+      pathTo(world, u, x + Math.cos(away) * (min + 0.7), y + Math.sin(away) * (min + 0.7));
+    }
+    return;
+  }
+  // Backing off: finish the short walk so the unit does not stop right on the limit.
+  if (u.moving && (min === 0 || dist >= min + 0.5)) clearPath(u);
+  if (u.def.category === 'infantry' || u.air) u.facing = u.turretFacing;
+  if (u.cooldown <= 0 && Math.abs(turnToward(u.turretFacing, desired, 10) - u.turretFacing) < 0.35)
+    fireAtGround(world, u, weapon, x, y);
 }
 
 function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
@@ -150,6 +197,11 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     u.targetId = t.id;
     if (tryShoot(world, u, weapon, t)) clearPath(u);
     else chase(world, u, t);
+    return;
+  }
+
+  if (order.type === 'attackGround') {
+    shootGround(world, u, weapon, order.x, order.y);
     return;
   }
 
@@ -255,6 +307,21 @@ export function updateProjectiles(world: World): void {
   world.projectiles = keep;
 }
 
+/** The enemy standing where an unaimed (force-fired) round lands, if any. */
+function enemyAt(world: World, team: number, weapon: WeaponDef, x: number, y: number): Entity | null {
+  let best: Entity | null = null;
+  let bestD = Infinity;
+  world.spatial.query(x, y, 3, (e) => {
+    if (e.dead || !world.areEnemies(team, e.team) || !canTarget(weapon, e)) return;
+    const d = edgeDistance(x, y, e);
+    if (d <= 0.4 && d < bestD) {
+      bestD = d;
+      best = e;
+    }
+  });
+  return best;
+}
+
 function impact(
   world: World,
   owner: number,
@@ -285,7 +352,10 @@ function impact(
     }
     return;
   }
-  const t = world.get(targetId);
+  // Tank shells and rockets sent into woods or city blocks on purpose chew through them.
+  if (targetId === null && weapon.type !== 'bullet')
+    world.damageTerrain(x, y, 0.2, weapon.damage * damageMul * DAMAGE_TABLE[weapon.type].building);
+  const t = targetId === null ? enemyAt(world, team, weapon, x, y) : world.get(targetId);
   if (!t) return;
   const r = t.kind === 'building' ? Math.max(t.w, t.h) / 2 + 0.5 : t.radius + 0.5;
   if (Math.hypot(t.x - x, t.y - y) <= r) {

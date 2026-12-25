@@ -40,19 +40,19 @@ interface Lighting {
 
 const LIGHTING: Record<TimeOfDay, Record<Mood, Lighting>> = {
   day: {
-    temperate: { sun: 0xfff1dc, sunI: 3.0, sky: 0xbcd4ec, ground: 0x5a4c36, hemiI: 0.9, fog: 0xb9c6cf, env: 0.45, exposure: 1.0, glow: 0.9, sat: 1.08, contrast: 1.06, sunElev: 48 },
-    desert: { sun: 0xffeed6, sunI: 3.2, sky: 0xd6dde4, ground: 0x7a5d3a, hemiI: 0.85, fog: 0xd9c9ac, env: 0.4, exposure: 1.0, glow: 0.9, sat: 1.05, contrast: 1.08, sunElev: 50 },
-    snow: { sun: 0xf1f4ff, sunI: 2.6, sky: 0xc4d6ea, ground: 0x8892a0, hemiI: 1.0, fog: 0xc8d3dd, env: 0.5, exposure: 0.95, glow: 0.9, sat: 0.95, contrast: 1.05, sunElev: 32 },
+    temperate: { sun: 0xfff1dc, sunI: 3.5, sky: 0xa4c6f2, ground: 0x5a4c36, hemiI: 0.8, fog: 0xb9c6cf, env: 0.45, exposure: 1.0, glow: 0.9, sat: 1.12, contrast: 1.1, sunElev: 48 },
+    desert: { sun: 0xffeed6, sunI: 3.5, sky: 0xb4cdf0, ground: 0x7a5d3a, hemiI: 0.75, fog: 0xd9c9ac, env: 0.4, exposure: 1.0, glow: 0.9, sat: 1.18, contrast: 1.14, sunElev: 50 },
+    snow: { sun: 0xf1f4ff, sunI: 2.8, sky: 0xaecbf2, ground: 0x8892a0, hemiI: 1.0, fog: 0xc8d3dd, env: 0.5, exposure: 0.95, glow: 0.9, sat: 1.15, contrast: 1.1, sunElev: 32 },
   },
   dusk: {
-    temperate: { sun: 0xffa45c, sunI: 2.4, sky: 0x8f8fb8, ground: 0x4a3626, hemiI: 0.8, fog: 0x8a7a80, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.08, sunElev: 14 },
-    desert: { sun: 0xff9a50, sunI: 2.6, sky: 0x9c8fa8, ground: 0x5a3e28, hemiI: 0.8, fog: 0xa68a78, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.12, contrast: 1.1, sunElev: 14 },
-    snow: { sun: 0xffb27a, sunI: 2.0, sky: 0x8a96c0, ground: 0x6a6a80, hemiI: 0.85, fog: 0x9a9ab0, env: 0.4, exposure: 1.0, glow: 1.5, sat: 1.05, contrast: 1.06, sunElev: 12 },
+    temperate: { sun: 0xffa45c, sunI: 2.4, sky: 0x8f8fb8, ground: 0x4a3626, hemiI: 0.8, fog: 0x8a7a80, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.28, contrast: 1.12, sunElev: 14 },
+    desert: { sun: 0xff9a50, sunI: 2.6, sky: 0x9c8fa8, ground: 0x5a3e28, hemiI: 0.8, fog: 0xa68a78, env: 0.38, exposure: 1.05, glow: 1.5, sat: 1.26, contrast: 1.13, sunElev: 14 },
+    snow: { sun: 0xffb27a, sunI: 2.0, sky: 0x8a96c0, ground: 0x6a6a80, hemiI: 0.85, fog: 0x9a9ab0, env: 0.4, exposure: 1.0, glow: 1.5, sat: 1.18, contrast: 1.1, sunElev: 12 },
   },
   night: {
-    temperate: { sun: 0xb4c4f4, sunI: 2.2, sky: 0x4a5c80, ground: 0x23252c, hemiI: 1.7, fog: 0x121a2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 0.85, contrast: 1.1, sunElev: 40 },
-    desert: { sun: 0xbccaf4, sunI: 2.2, sky: 0x3c4466, ground: 0x2a2822, hemiI: 1.7, fog: 0x161c2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 0.85, contrast: 1.1, sunElev: 40 },
-    snow: { sun: 0xb0c4ff, sunI: 2.2, sky: 0x40507a, ground: 0x283040, hemiI: 1.7, fog: 0x1a2232, env: 0.32, exposure: 1.4, glow: 2.4, sat: 0.85, contrast: 1.08, sunElev: 40 },
+    temperate: { sun: 0xb4c4f4, sunI: 2.2, sky: 0x4a62a0, ground: 0x23252c, hemiI: 1.7, fog: 0x121a2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 1.08, contrast: 1.14, sunElev: 40 },
+    desert: { sun: 0xbccaf4, sunI: 2.2, sky: 0x40508c, ground: 0x2a2822, hemiI: 1.7, fog: 0x161c2a, env: 0.3, exposure: 1.55, glow: 2.4, sat: 1.08, contrast: 1.14, sunElev: 40 },
+    snow: { sun: 0xb0c4ff, sunI: 2.2, sky: 0x405698, ground: 0x283040, hemiI: 1.7, fog: 0x1a2232, env: 0.32, exposure: 1.4, glow: 2.4, sat: 1.05, contrast: 1.12, sunElev: 40 },
   },
 };
 

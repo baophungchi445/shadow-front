@@ -391,6 +391,12 @@ export function CommandPanel({
       active: mode === 'attackMove',
     },
     {
+      label: 'Force fire',
+      key: 'Ctrl',
+      run: () => (controller.commandMode = 'forceFire'),
+      active: mode === 'forceFire',
+    },
+    {
       label: 'Patrol',
       key: k('patrol'),
       run: () => (controller.commandMode = 'patrol'),
@@ -444,7 +450,7 @@ export function CommandPanel({
       </div>
       <div className="mt-auto text-[11px] leading-snug text-gray-500">
         {t(
-          'Right-click: move / attack / get in · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed',
+          'Right-click: move / attack / get in · Ctrl + right-click: force fire · {patrol}: patrol · {unload}: unload / deploy · Drag: box select · Double-click: select type · Ctrl+1-9 / 1-9: groups · WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom · {alert}: last alert / base · - / =: game speed',
           { patrol: k('patrol'), unload: k('unload'), alert: k('alert') },
         )}
         {is3d && ` · ${t('[ / ]: turn camera')}`}

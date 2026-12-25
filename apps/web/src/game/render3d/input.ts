@@ -105,6 +105,7 @@ export class BattleInput {
     if (e.button === 2) {
       if (c.placing) c.cancelPlacement();
       else if (c.commandMode !== 'none') c.commandMode = 'none';
+      else if (e.ctrlKey && c.selectedOwnUnits().length) this.forceFire(p);
       else this.order(p, false);
       return;
     }
@@ -118,6 +119,11 @@ export class BattleInput {
     }
     if (c.commandMode === 'attackMove') {
       this.order(p, true);
+      c.commandMode = 'none';
+      return;
+    }
+    if (c.commandMode === 'forceFire') {
+      this.forceFire(p);
       c.commandMode = 'none';
       return;
     }
@@ -206,6 +212,18 @@ export class BattleInput {
     if (c.moveSelected(w.x, w.y, attackMove)) this.view.marker(w.x, w.y, attackMove ? 0xe98a2b : 0x7fb24a);
   }
 
+  /** Ctrl + right-click: attack the enemy under the pointer, otherwise shell that spot. */
+  private forceFire(p: { x: number; y: number }): void {
+    const c = this.ctrl;
+    const target = this.view.pick(p.x, p.y);
+    if (target && target.team !== c.team && c.world.isVisibleTo(c.team, target)) {
+      if (c.attackTarget(target.id)) this.view.marker(target.x, target.y, 0xe04848);
+      return;
+    }
+    const w = this.view.groundAt(p.x, p.y);
+    if (w && c.attackGround(w.x, w.y)) this.view.marker(w.x, w.y, 0xe04848);
+  }
+
   private click(p: { x: number; y: number }, shift: boolean): void {
     const c = this.ctrl;
     const e = this.view.pick(p.x, p.y);
@@ -263,7 +281,7 @@ export class BattleInput {
         const t = this.view.pick(p.x, p.y);
         this.hoverEnemy = !!t && t.team !== c.team;
       }
-      if (this.hoverEnemy) cursor = 'crosshair';
+      if (this.hoverEnemy || k.has('ControlLeft') || k.has('ControlRight')) cursor = 'crosshair';
     }
     if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
   }

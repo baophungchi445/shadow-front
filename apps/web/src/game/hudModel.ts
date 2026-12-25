@@ -168,6 +168,8 @@ function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown })
       return o.patrol ? 'Patrolling' : o.attackMove ? 'Attack-moving' : 'Moving';
     case 'attack':
       return 'Attacking';
+    case 'attackGround':
+      return 'Firing at the ground';
     case 'hold':
       return 'Holding position';
     case 'retreat':

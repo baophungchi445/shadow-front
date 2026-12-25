@@ -83,6 +83,8 @@ export const BALANCE = {
   ballisticApexRatio: 0.35,
   artilleryScatterBase: 0.35,
   artilleryScatterPerTile: 0.025,
+  /** Force fire at the ground: scatter (tiles) of direct-fire weapons. */
+  forceFireScatter: 0.3,
   /** High ground (v0.12): ground units / buildings standing on a hill tile see further and shoot further; direct
    *  fire from below at a target on a hill misses this often (artillery and aircraft are unaffected). */
   hillVision: 2,

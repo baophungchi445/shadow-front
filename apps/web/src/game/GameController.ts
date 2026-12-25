@@ -27,7 +27,7 @@ import { AICommander } from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { Sfx } from './audio';
 
-export type CommandMode = 'none' | 'attackMove' | 'patrol' | 'smoke';
+export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke';
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -573,6 +573,13 @@ export class GameController {
     const units = this.selectedOwnUnits();
     if (!units.length) return false;
     return this.issue({ type: 'attack', player: this.humanId, units: units.map((u) => u.id), target });
+  }
+
+  /** Force fire (Ctrl + right click): keep shooting at a spot until another order is given. */
+  attackGround(x: number, y: number): boolean {
+    const units = this.selectedOwnUnits();
+    if (!units.length) return false;
+    return this.issue({ type: 'attackGround', player: this.humanId, units: units.map((u) => u.id), x, y });
   }
 
   stopSelected(): void {
