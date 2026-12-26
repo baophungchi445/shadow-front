@@ -119,7 +119,7 @@ export class BattleScene extends Phaser.Scene {
         this.cameras.main.pan(p.x, p.y, 600, 'Sine.easeOut', true);
       }),
     );
-    this.ctrl.centerOnBase();
+    this.ctrl.centerOnStart();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
   }
@@ -452,7 +452,9 @@ export class BattleScene extends Phaser.Scene {
       if (e.kind === 'unit') {
         if (!this.unitViews.has(e.id)) this.unitViews.set(e.id, new UnitView(this, e, this.colorOf(e.owner), world.map));
       } else if (!this.buildingViews.has(e.id)) {
-        this.buildingViews.set(e.id, new BuildingView(this, e, this.colorOf(e.owner), world.map));
+        const v = new BuildingView(this, e, this.colorOf(e.owner), world.map);
+        v.seen = this.ctrl.scouted.has(e.id);
+        this.buildingViews.set(e.id, v);
       }
     }
     for (const [id, v] of this.unitViews) {
@@ -475,13 +477,18 @@ export class BattleScene extends Phaser.Scene {
         this.buildingViews.set(id, next);
         continue;
       }
-      if (visible) v.seen = true;
+      if (visible) {
+        v.seen = true;
+        if (b.team !== team)
+          this.ctrl.scouted.set(id, { b, progress: b.progress, complete: b.complete, turret: b.turretFacing });
+      }
       // Dead buildings: own/visible ones vanish now, enemy ghosts persist until the area is re-scouted.
       if (b.dead || !world.entities.has(id)) {
         const areaVisible = world.fog.isVisible(team, b.x, b.y) || b.team === team;
         if (!v.seen || areaVisible) {
           v.destroy();
           this.buildingViews.delete(id);
+          this.ctrl.scouted.delete(id);
         }
         continue;
       }
@@ -1017,6 +1024,7 @@ export class BattleScene extends Phaser.Scene {
 
   private publishCameraView(): void {
     const v = this.cameras.main.worldView;
+    this.ctrl.cameraAt = screenToWorld(v.centerX, v.centerY);
     this.ctrl.cameraView = [
       screenToWorld(v.x, v.y),
       screenToWorld(v.right, v.y),

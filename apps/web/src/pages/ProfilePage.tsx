@@ -19,15 +19,7 @@ import { useApp } from '../stores/appStore';
 import { Icon, hex } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { useT } from '../i18n';
-
-const MISSION_LABEL: Record<string, string> = {
-  annihilation: 'Annihilation',
-  decapitation: 'Decapitation',
-  survival: 'Survival',
-  tutorial: 'Tutorial',
-  domination: 'Domination',
-  ctf: 'Capture the Flag',
-};
+import { MISSION_LABEL } from './labels';
 
 function fmtDuration(sec: number): string {
   const h = Math.floor(sec / 3600);

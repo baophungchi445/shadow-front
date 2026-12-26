@@ -1,7 +1,10 @@
-import { levelInfo, titleName } from '@shadow-front/game-core';
+import { useEffect, useState } from 'react';
+import { getMission, levelInfo, titleName } from '@shadow-front/game-core';
 import { useApp } from '../stores/appStore';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
+import { listSaves, loadable, type SaveInfo } from '../game/saves';
+import { MISSION_LABEL, matchTime } from './labels';
 
 function Backdrop() {
   return (
@@ -37,8 +40,18 @@ export function MainMenu() {
   const profile = useApp((s) => s.profile);
   const lvl = levelInfo(profile.xp);
   const t = useT();
+  const resumeMatch = useApp((s) => s.resumeMatch);
+  const [saves, setSaves] = useState<SaveInfo[]>([]);
+  useEffect(() => {
+    void listSaves().then(setSaves);
+  }, []);
+  const last = saves.find(loadable);
+  const resume = async (id: string) => {
+    // The list says what went wrong and offers the other saves.
+    if (!(await resumeMatch(id))) go('saves');
+  };
   const items: { label: string; sub: string; action: () => void; primary?: boolean }[] = [
-    { label: 'Play', sub: 'Skirmish or Survival vs AI', action: () => go('skirmish'), primary: true },
+    { label: 'Play', sub: 'Skirmish or Survival vs AI', action: () => go('skirmish'), primary: !last },
     { label: 'Campaign', sub: 'Tutorial and story missions', action: () => go('campaign') },
     // Multiplayer is hidden while development focuses on local play vs AI (see docs/DEVELOPMENT_ROADMAP.md).
     { label: 'Profile', sub: 'Level, statistics, achievements', action: () => go('profile') },
@@ -56,15 +69,40 @@ export function MainMenu() {
         <h1 className="font-display text-7xl font-bold tracking-[0.12em] text-gray-100 drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
           SHADOW <span className="text-mil-500">FRONT</span>
         </h1>
-        <div className="mb-10 mt-2 text-sm tracking-widest text-gray-400">
+        <div className="mb-8 mt-2 text-sm tracking-widest text-gray-400">
           {t('BUILD YOUR ARMY · COMMAND YOUR TEAM · CONQUER THE BATTLEFIELD')}
         </div>
         <div className="flex w-80 flex-col gap-2">
+          {saves.length > 0 && (
+            <div className="flex gap-2">
+              {last && (
+                <button
+                  data-testid="continue"
+                  className="min-w-0 flex-1 rounded border border-mil-500 bg-mil-700/40 px-4 py-2.5 text-left transition-all hover:bg-mil-600/50"
+                  onClick={() => void resume(last.id)}
+                >
+                  <div className="font-display text-xl font-bold uppercase tracking-[0.2em] text-gray-100">
+                    {t('Continue')}
+                  </div>
+                  <div className="truncate text-xs text-gray-300">
+                    {matchTime(last.sec)} · {t(getMission(last.campaignMission ?? undefined)?.title ?? MISSION_LABEL[last.mission])} ·{' '}
+                    {t(last.mapName)}
+                  </div>
+                </button>
+              )}
+              <button
+                className="rounded border border-graphite-600 bg-graphite-900/80 px-3 text-xs text-gray-300 transition-all hover:border-mil-500"
+                onClick={() => go('saves')}
+              >
+                {t('Saved games')}
+              </button>
+            </div>
+          )}
           {items.map((it) => (
             <button
               key={it.label}
               onClick={it.action}
-              className={`group flex items-center justify-between rounded border px-4 py-3 text-left transition-all hover:translate-x-1 ${
+              className={`group flex items-center justify-between rounded border px-4 py-2.5 text-left transition-all hover:translate-x-1 ${
                 it.primary
                   ? 'border-mil-500 bg-mil-700/40 hover:bg-mil-600/50'
                   : 'border-graphite-600 bg-graphite-900/80 hover:border-mil-500'

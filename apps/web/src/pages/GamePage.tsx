@@ -1,6 +1,8 @@
-import { Suspense, lazy, useEffect, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MatchConfig } from '@shadow-front/shared-types';
-import { GameController } from '../game/GameController';
+import { TICK_RATE } from '@shadow-front/game-data';
+import { GameController, type MatchState } from '../game/GameController';
+import { dropAutosave, writeSave } from '../game/saves';
 import { snapshotHud } from '../game/hudModel';
 import { useApp } from '../stores/appStore';
 import { keyLabel } from '../game/keybinds';
@@ -22,13 +24,63 @@ import { useT } from '../i18n';
 const PhaserGame = lazy(() => import('../game/PhaserGame').then((m) => ({ default: m.PhaserGame })));
 const ThreeGame = lazy(() => import('../game/ThreeGame').then((m) => ({ default: m.ThreeGame })));
 
-export function GamePage({ match }: { match: MatchConfig }) {
-  const controller = useMemo(() => new GameController(match), [match]);
+/** Match time between automatic saves. */
+const AUTOSAVE_TICKS = 2 * 60 * TICK_RATE;
+
+export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchState | null }) {
+  const controller = useMemo(() => new GameController(match, saved), [match, saved]);
+  /** Tick of the last save, by hand or automatic. */
+  const savedTick = useRef(0);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const settings = useApp((s) => s.settings);
   const tr = useT();
   const finishMatch = useApp((s) => s.finishMatch);
   const go = useApp((s) => s.go);
   const { hud, toasts, menuOpen, setHud, pushToast, setMenuOpen, reset } = useHud();
+
+  const save = useCallback(
+    async (auto: boolean): Promise<boolean> => {
+      const before = savedTick.current;
+      savedTick.current = controller.world.tick;
+      try {
+        await writeSave(auto, () => ({
+          info: {
+            mapName: controller.world.map.name,
+            mission: controller.config.mission,
+            campaignMission: controller.config.campaignMission ?? null,
+            sec: Math.floor(controller.world.tick / TICK_RATE),
+            seed: controller.config.seed,
+          },
+          match: { config: controller.config, state: controller.save() },
+        }));
+        return true;
+      } catch (e) {
+        console.warn('Saving failed', e);
+        // Automatic saves try again after the usual time, not every second.
+        if (!auto) savedTick.current = before;
+        return false;
+      }
+    },
+    [controller],
+  );
+
+  // Automatic saves: every two minutes of play, and when the player looks away or closes the tab.
+  useEffect(() => {
+    savedTick.current = controller.world.tick;
+    const due = (ticks: number) => {
+      if (controller.saveable && controller.world.tick - savedTick.current >= ticks) void save(true);
+    };
+    const timer = setInterval(() => due(AUTOSAVE_TICKS), 1000);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') due(5 * TICK_RATE);
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [controller, save]);
 
   useEffect(() => {
     reset();
@@ -36,6 +88,7 @@ export function GamePage({ match }: { match: MatchConfig }) {
     useThumbs.getState().clear();
     const offMsg = controller.events.on('message', (m) => pushToast(m));
     const offOver = controller.events.on('gameOver', (r) => {
+      dropAutosave(controller.config.seed).catch(() => {});
       // Let the final explosions play before switching screens.
       setTimeout(() => finishMatch(r), 2500);
       pushToast({ text: r.victory ? 'VICTORY' : 'DEFEAT', tone: r.victory ? 'info' : 'alert' });
@@ -45,8 +98,9 @@ export function GamePage({ match }: { match: MatchConfig }) {
     if (import.meta.env.DEV) (window as unknown as { __sf?: GameController }).__sf = controller;
     setHud(snapshotHud(controller));
     pushToast({
-      text:
-        controller.config.campaignMission && controller.config.mission !== 'tutorial'
+      text: saved
+        ? 'Welcome back, Commander.'
+        : controller.config.campaignMission && controller.config.mission !== 'tutorial'
           ? `Mission: ${controller.objectivesTitle}. Objectives are on the left.`
           : controller.config.mission === 'survival'
             ? `Hold out against ${controller.config.survival?.waves ?? 10} enemy waves. The first wave arrives in 3 minutes.`
@@ -61,7 +115,7 @@ export function GamePage({ match }: { match: MatchConfig }) {
       offOver();
       controller.destroy();
     };
-  }, [controller, finishMatch, pushToast, reset, setHud]);
+  }, [controller, saved, finishMatch, pushToast, reset, setHud]);
 
   useEffect(() => {
     controller.sfx.setVolume(settings.volume);
@@ -91,6 +145,25 @@ export function GamePage({ match }: { match: MatchConfig }) {
   const openMenu = (open: boolean) => {
     controller.paused = open;
     setMenuOpen(open);
+  };
+
+  const saveByHand = async () => {
+    setSaving(true);
+    const ok = await save(false);
+    setSaving(false);
+    setSaveFailed(!ok);
+    if (ok) pushToast({ text: 'Game saved', tone: 'info' });
+  };
+
+  /** Leaves the match with an autosave; if that fails, the player decides whether to leave anyway. */
+  const quit = async () => {
+    if (!saveFailed && controller.saveable) {
+      setSaving(true);
+      const ok = await save(true);
+      setSaving(false);
+      if (!ok) return setSaveFailed(true);
+    }
+    go('menu');
   };
 
   return (
@@ -164,6 +237,12 @@ export function GamePage({ match }: { match: MatchConfig }) {
               <button className="btn btn-primary" onClick={() => openMenu(false)}>
                 {tr('Resume')}
               </button>
+              <button className="btn" disabled={saving || !controller.saveable} onClick={() => void saveByHand()}>
+                {tr('Save game')}
+              </button>
+              {saveFailed && (
+                <div className="text-xs text-red-300">{tr('The game could not be saved in this browser.')}</div>
+              )}
               <FullscreenButton />
               <button
                 className="btn"
@@ -174,8 +253,8 @@ export function GamePage({ match }: { match: MatchConfig }) {
               >
                 {tr('Surrender')}
               </button>
-              <button className="btn" onClick={() => go('menu')}>
-                {tr('Quit to main menu')}
+              <button className="btn" disabled={saving} onClick={() => void quit()}>
+                {tr(saveFailed ? 'Quit without saving' : 'Save and quit to main menu')}
               </button>
             </div>
           </div>

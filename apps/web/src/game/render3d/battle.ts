@@ -73,6 +73,7 @@ export class Battle3D {
     this.terrainVersion = world.terrainVersion;
     this.entities = new EntityRenderer(world, this.terrain, this.fow);
     this.entities.viewTeam = ctrl.team;
+    this.entities.seen = ctrl.scouted;
     this.entities.bars = false;
     const own = new THREE.Color(0xc6ff5a);
     const ally = new THREE.Color(0xf2d04a);
@@ -105,7 +106,7 @@ export class Battle3D {
       }),
     ];
     ctrl.beforeTick = () => this.effects.snapshot();
-    ctrl.centerOnBase();
+    ctrl.centerOnStart();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
@@ -353,6 +354,7 @@ export class Battle3D {
       [w, h],
       [0, h],
     ].map(([x, y]) => this.groundAt(x, y));
+    this.ctrl.cameraAt = { x: this.rig.target.x, y: this.rig.target.z };
     if (corners.every((p) => p !== null)) this.ctrl.cameraView = corners;
   }
 }

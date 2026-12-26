@@ -298,6 +298,11 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - Decapitation: a team loses when its Headquarters is destroyed.
 - Match ends when only one alliance remains.
 
+- **Saved games** (v0.27): `saveWorld` / `restoreWorld` (game-core), `saveAIs` / `restoreAIs` (game-ai) and
+  `GameController.save` copy the whole state, random generators included; `apps/web/src/game/saves.ts` keeps it in IndexedDB.
+  Raise `SAVE_VERSION` whenever that state changes shape. State kept outside these objects (module-level maps, closures) must
+  be added by hand; `save.test.ts` compares a loaded match with the uninterrupted one after 1500 more ticks.
+
 ## 8. Acceptance criteria
 
 - Unit tests cover: iso conversion, A*, placement validation, credit deduction/refund, power, damage multipliers, targeting, fog, control points, research, repair, survival waves and victory, tutorial objectives, Tiled map import, population cap, campaign missions, patrol, sell, veterancy,

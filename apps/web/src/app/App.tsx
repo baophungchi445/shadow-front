@@ -8,11 +8,13 @@ import { ProfilePage } from '../pages/ProfilePage';
 import { GamePage } from '../pages/GamePage';
 import { ResultsPage } from '../pages/ResultsPage';
 import { ArmyPage, MultiplayerPage, SettingsPage } from '../pages/InfoPages';
+import { SavesPage } from '../pages/SavesPage';
 import { MapEditor } from '../pages/MapEditor';
 
 export function App() {
   const screen = useApp((s) => s.screen);
   const match = useApp((s) => s.match);
+  const saved = useApp((s) => s.saved);
   const musicVolume = useApp((s) => s.settings.musicVolume);
 
   // Background music: unlocked by the first user gesture (autoplay policy), mood follows the screen.
@@ -34,6 +36,8 @@ export function App() {
       return <MainMenu />;
     case 'skirmish':
       return <SkirmishSetup />;
+    case 'saves':
+      return <SavesPage />;
     case 'campaign':
       return <CampaignPage />;
     case 'profile':
@@ -47,7 +51,7 @@ export function App() {
     case 'editor':
       return <MapEditor />;
     case 'game':
-      return match ? <GamePage key={match.seed} match={match} /> : <MainMenu />;
+      return match ? <GamePage key={match.seed} match={match} saved={saved} /> : <MainMenu />;
     case 'results':
       return <ResultsPage />;
   }

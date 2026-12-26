@@ -35,6 +35,7 @@ import {
   customMapErrors,
   getMap,
   mulberry32,
+  type Rng,
 } from '@shadow-front/game-data';
 import { NavGrid, type Nav, type WaterNav } from './grid';
 import { FogOfWar } from './fog';
@@ -79,7 +80,7 @@ export class World {
   projectiles: Projectile[] = [];
   /** Remaining credits in each ore tile (0 for non-ore tiles). */
   readonly oreRemaining: Float32Array;
-  readonly rng: () => number;
+  readonly rng: Rng;
   /** Match seed (also seeds AI decision randomness). */
   readonly seed: number;
   tick = 0;

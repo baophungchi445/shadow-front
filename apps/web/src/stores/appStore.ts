@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { FACTIONS, UNITS } from '@shadow-front/game-data';
 import type { MatchConfig } from '@shadow-front/shared-types';
-import type { MatchResult } from '../game/GameController';
+import type { MatchResult, MatchState } from '../game/GameController';
+import { readSave } from '../game/saves';
 import type { Formation } from '@shadow-front/shared-types';
 import { DEFAULT_KEYS, sanitizeKeys, type HotkeyAction } from '../game/keybinds';
 import { FORMATIONS } from '../game/formations';
@@ -26,6 +27,7 @@ import {
 export type Screen =
   | 'menu'
   | 'skirmish'
+  | 'saves'
   | 'campaign'
   | 'profile'
   | 'army'
@@ -187,6 +189,8 @@ function loadCampaign(): string[] {
 interface AppState {
   screen: Screen;
   match: MatchConfig | null;
+  /** State to carry on from when `match` is a saved game. */
+  saved: MatchState | null;
   result: MatchResult | null;
   settings: Settings;
   completedMissions: string[];
@@ -200,6 +204,8 @@ interface AppState {
   forgetHabits: () => void;
   go: (screen: Screen) => void;
   startMatch: (match: MatchConfig) => void;
+  /** Carries on with a saved game; false when it cannot be read. */
+  resumeMatch: (id: string) => Promise<boolean>;
   finishMatch: (result: MatchResult) => void;
   updateSettings: (patch: Partial<Settings>) => void;
 }
@@ -215,6 +221,7 @@ function saveCampaign(ids: string[]): void {
 export const useApp = create<AppState>((set, get) => ({
   screen: 'menu',
   match: null,
+  saved: null,
   result: null,
   settings: loadSettings(),
   completedMissions: loadCampaign(),
@@ -244,7 +251,17 @@ export const useApp = create<AppState>((set, get) => ({
       get().settings.aiMemory && !match.campaignMission && remembered.length
         ? { ...match, aiMemory: remembered }
         : { ...match, aiMemory: undefined };
-    set({ match: withMemory, result: null, screen: 'game' });
+    set({ match: withMemory, saved: null, result: null, screen: 'game' });
+  },
+  resumeMatch: async (id) => {
+    try {
+      const save = await readSave(id);
+      if (!save) return false;
+      set({ match: save.config, saved: save.state, result: null, screen: 'game' });
+      return true;
+    } catch {
+      return false;
+    }
   },
   finishMatch: (result) => {
     let completedMissions = get().completedMissions;

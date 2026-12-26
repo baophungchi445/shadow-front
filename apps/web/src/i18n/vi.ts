@@ -310,7 +310,23 @@ export const VI: Record<string, string> = {
   'Simulation is paused. Press {key} / F10 to resume.': 'Trận đang dừng. Nhấn {key} / F10 để tiếp tục.',
   Resume: 'Tiếp tục',
   Surrender: 'Đầu hàng',
-  'Quit to main menu': 'Thoát ra menu chính',
+  'Save game': 'Lưu trận',
+  'Game saved': 'Đã lưu trận',
+  'The game could not be saved in this browser.': 'Không lưu được trận trong trình duyệt này.',
+  'Save and quit to main menu': 'Lưu và thoát ra menu chính',
+  'Quit without saving': 'Thoát không lưu',
+  'Welcome back, Commander.': 'Chào mừng chỉ huy trở lại.',
+
+  // ------------------------------------------------------------ saved games
+  Continue: 'Tiếp tục',
+  'Saved games': 'Trận đã lưu',
+  'No saved games yet.': 'Chưa có trận nào được lưu.',
+  Autosave: 'Tự động lưu',
+  'Match time {time}': 'Thời gian trận {time}',
+  'Really delete?': 'Xóa thật?',
+  'Made by another version of the game.': 'Được lưu bằng phiên bản khác của game.',
+  'This saved game could not be loaded.': 'Không mở được trận đã lưu này.',
+  'This saved game could not be deleted.': 'Không xóa được trận đã lưu này.',
 
   // ------------------------------------------------------------ in game: top bar
   Credits: 'Tiền',

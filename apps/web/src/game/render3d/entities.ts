@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Building, Entity, Unit, World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { UNITS } from '@shadow-front/game-data';
+import type { LastSeen } from '../GameController';
 import { buildingModel, extraModel, unitModel, type Model, type ModelPart } from './models';
 import type { FogOfWarLayer } from './fow';
 import { armour } from './surface';
@@ -229,14 +230,6 @@ export function buildingYaw(w: number, h: number, facing: number): number {
   return facing >= 2 ? Math.PI : 0;
 }
 
-/** Enemy building as last seen: stays on the map (frozen) until its area is scouted again. */
-interface LastSeen {
-  b: Building;
-  progress: number;
-  complete: boolean;
-  turret: number;
-}
-
 interface Wreck {
   type: UnitTypeId;
   x: number;
@@ -286,7 +279,8 @@ export class EntityRenderer {
   readonly shown = new Set<EntityId>();
   /** Draw health bars here (the game draws its own, with selection and production state). */
   bars = true;
-  private seen = new Map<EntityId, LastSeen>();
+  /** Enemy buildings as last seen (the game shares the controller's, which is part of saved games). */
+  seen = new Map<EntityId, LastSeen>();
   private readonly gaits = new Map<EntityId, Gait>();
   private lastTime = 0;
   /** When a unit last fired. */

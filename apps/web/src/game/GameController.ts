@@ -22,6 +22,9 @@ import {
   powerLevel,
   type Strike,
   getMission,
+  restoreWorld,
+  saveWorld,
+  type WorldState,
   missionTracker,
   type Building,
   type Entity,
@@ -29,7 +32,7 @@ import {
   type ObjectiveTracker,
   type Unit,
 } from '@shadow-front/game-core';
-import { AICommander } from '@shadow-front/game-ai';
+import { AICommander, restoreAIs, saveAIs, type SavedAIs } from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { Sfx } from './audio';
 
@@ -90,6 +93,30 @@ export const AI_TACTIC_TEXT: Record<AiTactic, string> = {
   'anti-naval': 'building submarines against your fleet',
 };
 
+/** Enemy building as last seen: stays on the map (frozen) until its area is scouted again. */
+export interface LastSeen {
+  b: Building;
+  progress: number;
+  complete: boolean;
+  turret: number;
+}
+
+/** A running match as stored in a saved game. */
+export interface MatchState {
+  world: WorldState;
+  ais: SavedAIs;
+  /** The player's side of it: control groups, objectives, what was scouted, where the camera is. */
+  player: {
+    groups: Map<number, EntityId[]>;
+    objectives: boolean[] | null;
+    heroic: boolean;
+    adaptations: MatchResult['adaptations'];
+    scouted: Map<EntityId, LastSeen>;
+    camera: { x: number; y: number } | null;
+    speed: number;
+  };
+}
+
 type Listener<T> = (payload: T) => void;
 
 /** Tiny typed event emitter used between the controller, Phaser scene and React HUD. */
@@ -127,6 +154,10 @@ export interface ControllerEvents {
 export class GameController {
   readonly world: World;
   readonly ais: AICommander[];
+  /** Enemy buildings the player has seen, as they were then (kept by the renderer in use). */
+  readonly scouted: Map<EntityId, LastSeen> = new Map();
+  /** Point the camera looks at, written by the renderer. */
+  cameraAt: { x: number; y: number } | null = null;
   readonly humanId: PlayerId;
   readonly events = new Emitter<ControllerEvents>();
   selection = new Set<EntityId>();
@@ -169,18 +200,25 @@ export class GameController {
   /** Title shown above the objectives. */
   readonly objectivesTitle: string;
 
-  constructor(readonly config: MatchConfig) {
-    this.world = new World(config);
+  /** Starts a match, or carries on with a saved one. */
+  constructor(
+    readonly config: MatchConfig,
+    saved?: MatchState | null,
+  ) {
+    // React may build the controller twice from the same state.
+    const s = saved ? structuredClone(saved) : null;
+    this.world = s ? restoreWorld(config, s.world) : new World(config);
     this.humanId = Math.max(
       0,
       config.slots.findIndex((s) => s.kind === 'human'),
     );
     // v0.17: campaign missions that start differently (e.g. a convoy without a base) set the world up first.
-    getMission(config.campaignMission)?.setup?.(this.world, this.humanId);
+    if (!s) getMission(config.campaignMission)?.setup?.(this.world, this.humanId);
     // The Survival wave attacker is driven by the simulation's wave system, not an AI Commander,
     // and the tutorial outpost is passive (its units only defend themselves).
-    this.ais =
-      config.mission === 'tutorial'
+    this.ais = s
+      ? restoreAIs(this.world, s.ais)
+      : config.mission === 'tutorial'
         ? []
         : this.world.players
             .filter((p) => p.isAI && !p.raider)
@@ -192,6 +230,39 @@ export class GameController {
         ? new TutorialTracker()
         : null;
     this.objectivesTitle = mission?.title ?? 'Tutorial';
+    if (!s) return;
+    const p = s.player;
+    this.groups = p.groups;
+    this.heroic = p.heroic;
+    this.adaptations = p.adaptations;
+    this.scouted = p.scouted;
+    this.cameraAt = p.camera;
+    this.speed = p.speed;
+    p.objectives?.forEach((done, i) => {
+      if (this.objectives) this.objectives.done[i] = done;
+    });
+  }
+
+  /** The match can be saved until it is decided. */
+  get saveable(): boolean {
+    return !this.finished && this.world.winningTeam === null;
+  }
+
+  /** The match right now; shares its objects with it, so it must be copied or stored before the next tick. */
+  save(): MatchState {
+    return {
+      world: saveWorld(this.world),
+      ais: saveAIs(this.world, this.ais),
+      player: {
+        groups: this.groups,
+        objectives: this.objectives?.done ?? null,
+        heroic: this.heroic,
+        adaptations: this.adaptations,
+        scouted: this.scouted,
+        camera: this.cameraAt,
+        speed: this.speed,
+      },
+    };
   }
 
   get human() {
@@ -920,6 +991,12 @@ export class GameController {
       return;
     }
     this.centerOnBase();
+  }
+
+  /** Where the view starts: back where it was (saved game, other renderer), else at the base. */
+  centerOnStart(): void {
+    if (this.cameraAt) this.centerOn(this.cameraAt.x, this.cameraAt.y);
+    else this.centerOnBase();
   }
 
   centerOnBase(): void {

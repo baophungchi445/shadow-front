@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.0
+
+- **Saved games**: *Save game* in the pause menu, and *Continue* / *Saved games* in the main menu. A match carries on exactly
+  where it was, in every mode: units, orders, fog of war, what you scouted, control groups, camera, campaign objectives and
+  what the AI commanders know and plan.
+- **Autosave** every two minutes of play, when the tab is hidden and on *Save and quit*. It is removed when the match ends.
+- Saves stay in this browser (up to 10 by hand, the oldest goes first). Saves made by another save format are listed but
+  cannot be loaded.
+- Switching between 3D and 2D during a match keeps the camera position and the enemy buildings you have seen.
+
 ## 0.26.0
 
 - **Command tree** (key **C** or the ★ button): destroying enemies, and time, earn command points that unlock commander powers

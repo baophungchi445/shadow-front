@@ -22,6 +22,7 @@ import {
   availableTo,
   factionBuilding,
   mulberry32,
+  type Rng,
   unitUpgradeCost,
   type DifficultyProfile,
   type PersonalityProfile,
@@ -34,8 +35,10 @@ import {
   powerCharge,
   powerLevel,
   powerStats,
+  stateOf,
   stunnable,
   wounded,
+  type State,
   type Building,
   type Entity,
   type Unit,
@@ -76,7 +79,7 @@ const LEARN_ORDER: [PowerId, number][] = [
 const STRIKE_VALUE = { 'drone-swarm': 900, 'cruise-missile': 700, airstrike: 1200, 'missile-strike': 2500, icbm: 3500 } as const;
 
 /** A team-wide call posted by one AI commander for its allies (attack target / base under attack). */
-interface TeamCall {
+export interface TeamCall {
   x: number;
   y: number;
   tick: number;
@@ -93,6 +96,11 @@ function board(store: WeakMap<World, Map<TeamId, TeamCall>>, w: World): Map<Team
   return m;
 }
 
+/** The team boards of a match, for saved games. */
+export function teamCalls(w: World): { attack: Map<TeamId, TeamCall>; help: Map<TeamId, TeamCall> } {
+  return { attack: board(attackCalls, w), help: board(helpCalls, w) };
+}
+
 interface Squad {
   ids: Set<number>;
   startHp: number;
@@ -104,6 +112,14 @@ interface Squad {
   settled?: { tick: number; dealt: number; lost: number };
   /** Infantry are boarding the squad's APCs until this tick; the APCs wait for them. */
   mountUntil?: number;
+}
+
+/** A commander in a saved game. */
+export interface CommanderState {
+  playerId: PlayerId;
+  rng: number;
+  fields: State;
+  adapt: State;
 }
 
 interface KnownBuilding {
@@ -124,7 +140,7 @@ export class AICommander {
   readonly diff: DifficultyProfile;
   readonly pers: PersonalityProfile;
   state: AIState = 'opening';
-  private readonly rnd: () => number;
+  private readonly rnd: Rng;
   private readonly known = new Map<number, KnownBuilding>();
   private readonly seenArmor: Record<ArmorClass, number> = {
     infantry: 0,
@@ -226,6 +242,22 @@ export class AICommander {
     if (opts.remembered?.length && facesHuman)
       for (const tactic of this.adapt.prime(opts.remembered))
         world.emit({ type: 'aiAdapted', player: playerId, tactic, remembered: true });
+  }
+
+  /** Everything this commander knows and plans (shares its objects: see `saveWorld`). */
+  save(): CommanderState {
+    return {
+      playerId: this.playerId,
+      rng: this.rnd.save(),
+      fields: stateOf(this, ['world', 'playerId', 'diff', 'pers', 'rnd', 'adapt']),
+      adapt: stateOf(this.adapt),
+    };
+  }
+
+  load(s: CommanderState): void {
+    Object.assign(this, s.fields);
+    Object.assign(this.adapt, s.adapt);
+    this.rnd.load(s.rng);
   }
 
   private get player() {
