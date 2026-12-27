@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameEvent, PowerId, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
-import { ABILITIES, INTERCEPT_TICKS } from '@shadow-front/game-data';
+import { ABILITIES, INTERCEPT_TICKS, POWERS } from '@shadow-front/game-data';
 import type { World } from '@shadow-front/game-core';
 import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
 import type { FogOfWarLayer } from './fow';
@@ -577,7 +577,7 @@ export class Effects {
   private intercept(id: number, power: PowerId, by: number, x: number, y: number): void {
     const from = this.entities.positions.get(id);
     let h = 0.2 + INTERCEPT_TICKS * FALL;
-    if (power === 'cruise-missile') {
+    if (POWERS[power].style === 'cruise') {
       const s = this.world.strikes.find((o) => o.owner === by && o.power === power && o.x === x && o.y === y);
       const c = s && cruiseAt(s, { x, y, tick: this.world.tick + INTERCEPT_TICKS }, this.world.tick);
       if (c) [x, y, h] = [c.x, c.y, Math.max(0, this.terrain.heightAt(c.x, c.y)) + c.h];
@@ -835,7 +835,8 @@ export class Effects {
     }
     for (const s of this.world.strikes) {
       const now = this.world.tick - 1 + alpha;
-      if (s.power === 'airstrike') {
+      const style = POWERS[s.power].style;
+      if (style === 'bombs') {
         // Bombs tumble down from the planes.
         for (const b of s.blasts) {
           const t = 1 - (b.tick - now) / 16;
@@ -846,7 +847,7 @@ export class Effects {
         }
         continue;
       }
-      if (s.power === 'paradrop') continue;
+      if (style === 'troops' || style === 'tunnel') continue;
       // Missiles: `tail` points away from the way they fly.
       const missile = (x: number, h: number, y: number, pitch: number, size: number, launch: boolean) => {
         if (!this.visible(x, y) || rockets >= 256) return;
@@ -865,10 +866,18 @@ export class Effects {
           this.smoke.emit(bx + r() * 0.4, bh, by + r() * 0.4, r() * (launch ? 6 : 1), 0.1, r() * (launch ? 6 : 1), 2.5 + Math.random(), 0.7 * k, 1.9 * k, [0.85, 0.83, 0.8, 0.7], [0.7, 0.7, 0.7, 0], 0.4);
         }
       };
-      if (s.power === 'cruise-missile') {
+      if (style === 'cruise') {
         for (const b of s.blasts) {
           const c = cruiseAt(s, b, now);
           if (c) missile(c.x, Math.max(0, this.terrain.heightAt(c.x, c.y)) + c.h, c.y, c.pitch, 3.4, c.t < 0.06);
+        }
+        continue;
+      }
+      // Fire rockets rain down at a slant from the side of the launchers.
+      if (style === 'rockets') {
+        for (const b of s.blasts) {
+          const left = b.tick - now;
+          if (left > 0 && left < 22) missile(b.x - Math.cos(s.angle) * left * 0.42, 0.2 + left * 0.3, b.y - Math.sin(s.angle) * left * 0.42, -0.62, 1.9, false);
         }
         continue;
       }

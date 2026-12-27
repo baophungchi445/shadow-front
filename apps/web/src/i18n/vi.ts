@@ -11,6 +11,7 @@ export const VI: Record<string, string> = {
   Map: 'Bản đồ',
   'Map size': 'Cỡ bản đồ',
   'Ore trucks': 'Xe chở quặng',
+  'Weapon of your nation': 'Vũ khí của nước bạn',
   'Trucks carry the ore to the Headquarters. Protect yours, hunt theirs: half of the load is yours.':
     'Xe chở quặng từ mỏ về Sở chỉ huy. Bảo vệ xe của bạn, săn xe của địch: được một nửa số quặng trên xe.',
   'Waiting for the truck: {n}': 'Chờ xe chở: {n}',

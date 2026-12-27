@@ -14,6 +14,7 @@ import {
   BALANCE,
   BUILDINGS,
   POWERS,
+  POWER_IDS,
   RESEARCH,
   RESEARCH_IDS,
   DIFFICULTY,
@@ -65,6 +66,7 @@ const LEARN_ORDER: [PowerId, number][] = [
   ['drone-swarm', 1],
   ['cruise-missile', 1],
   ['paradrop', 1],
+  ...signature(2),
   ['airstrike', 2],
   ['cruise-missile', 2],
   ['icbm', 1],
@@ -74,10 +76,16 @@ const LEARN_ORDER: [PowerId, number][] = [
   ['airstrike', 3],
   ['icbm', 2],
   ['drone-swarm', 3],
+  ...signature(3),
 ];
 
+/** That level of every nation's own weapon (a commander only looks at its own). */
+function signature(level: number): [PowerId, number][] {
+  return POWER_IDS.filter((id) => POWERS[id].nation).map((id) => [id, level]);
+}
+
 /** Least value (credits) worth spending each strike on. */
-const STRIKE_VALUE = { 'drone-swarm': 900, 'cruise-missile': 700, airstrike: 1200, 'missile-strike': 2500, icbm: 3500 } as const;
+const STRIKE_VALUE = { 'drone-swarm': 900, 'cruise-missile': 700, airstrike: 1200, 'missile-strike': 2500, icbm: 3500, 'tomahawk-salvo': 1600, 'thermobaric-barrage': 1400, 'hypersonic-missile': 1200, 'guided-bombs': 1500 } as const;
 
 /** A team-wide call posted by one AI commander for its allies (attack target / base under attack). */
 export interface TeamCall {
@@ -1813,7 +1821,7 @@ export class AICommander {
     if (p.difficulty === 'easy') return;
     // Points go to powers whose building stands, cheapest road to the strong ones first.
     const learn = LEARN_ORDER.find(
-      ([id, level]) => powerLevel(p, id) < level && w.hasCompleted(this.playerId, POWERS[id].requires),
+      ([id, level]) => (!POWERS[id].nation || POWERS[id].nation === p.faction) && powerLevel(p, id) < level && w.hasCompleted(this.playerId, POWERS[id].requires),
     );
     if (learn && !learnError(p, learn[0])) w.issue({ type: 'learn', player: this.playerId, power: learn[0] });
     const ready = (id: PowerId) =>
@@ -1827,12 +1835,13 @@ export class AICommander {
       if (t) use('recon-scan', t);
     }
     // Paratroopers land beside the target of the attack while the squads are engaged there.
-    if (ready('paradrop')) {
+    const drop = (['sas-raid', 'tunnel-ambush', 'paradrop'] as const).find(ready);
+    if (drop) {
       const s = this.squads.find((q) => q.target && this.state === 'attack');
       const lead = s && w.get([...s.ids].find((i) => w.get(i)));
       if (s?.target && lead && Math.hypot(lead.x - s.target.x, lead.y - s.target.y) < 16) {
         const d = Math.hypot(lead.x - s.target.x, lead.y - s.target.y) || 1;
-        use('paradrop', { x: s.target.x + ((lead.x - s.target.x) / d) * 6, y: s.target.y + ((lead.y - s.target.y) / d) * 6 });
+        use(drop, { x: s.target.x + ((lead.x - s.target.x) / d) * 6, y: s.target.y + ((lead.y - s.target.y) / d) * 6 });
       }
     }
     const strikes = (Object.keys(STRIKE_VALUE) as (keyof typeof STRIKE_VALUE)[]).filter(ready);

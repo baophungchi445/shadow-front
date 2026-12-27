@@ -191,7 +191,7 @@ export interface Strike {
   /** Damage multiplier. */
   damage: number;
   /** Where and when each bomb, missile or paratrooper (`unit`) comes down. */
-  blasts: { x: number; y: number; tick: number; unit?: UnitTypeId }[];
+  blasts: { x: number; y: number; tick: number; unit?: UnitTypeId; /** Guided bombs: what it follows. */ target?: EntityId }[];
 }
 
 export interface Building extends EntityBase {

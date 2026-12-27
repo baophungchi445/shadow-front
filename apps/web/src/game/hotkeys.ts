@@ -1,4 +1,4 @@
-import { POWER_IDS } from '@shadow-front/game-data';
+import { powersOf } from '@shadow-front/game-data';
 import type { GameController } from './GameController';
 import { actionFor, type HotkeyAction } from './keybinds';
 
@@ -82,9 +82,10 @@ export class Hotkeys {
         break;
     }
     const power = /^F([1-9])$/.exec(e.code);
-    if (power && POWER_IDS[Number(power[1]) - 1]) {
+    const aimed = power && powersOf(c.human.faction)[Number(power[1]) - 1];
+    if (aimed) {
       e.preventDefault();
-      c.aimPower(POWER_IDS[Number(power[1]) - 1]);
+      c.aimPower(aimed);
       return;
     }
     switch (e.code) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { deckHeight } from './fleet';
 import { isPlane, type Building, type Entity, type Unit, type World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
-import { UNITS, isNation } from '@shadow-front/game-data';
+import { POWERS, UNITS, isNation } from '@shadow-front/game-data';
 import type { LastSeen } from '../GameController';
 import { buildingModel, extraModel, unitModel, type Model, type ModelPart } from './models';
 import { NationFlags } from './nationCloth';
@@ -591,20 +591,22 @@ export class EntityRenderer {
     // Bombers of an airstrike fly over their target and away.
     for (const s of w.strikes) {
       const faction = w.players[s.owner].faction;
-      if (s.power === 'paradrop') this.drawDrop(s, w.tick - 1 + alpha, time);
-      if (s.power !== 'airstrike') continue;
+      const style = POWERS[s.power].style;
+      if (style === 'troops') this.drawDrop(s, w.tick - 1 + alpha, time);
+      if (style !== 'bombs') continue;
+      const guided = s.power === 'guided-bombs';
       const t = w.tick - 1 + alpha - (s.impact + 6);
       if (t < -70) continue;
       const dx = Math.cos(s.angle);
       const dy = Math.sin(s.angle);
-      for (const [back, side] of [[0, 0], [1.6, 1.7], [1.6, -1.7]]) {
+      for (const [back, side] of guided ? [[0, 1.2], [1.4, -1.2]] : [[0, 0], [1.6, 1.7], [1.6, -1.7]]) {
         const along = t * 0.3 - back;
         const x = s.x + dx * along - dy * side;
         const y = s.y + dy * along + dx * side;
         if (fogOn && !w.fog.isVisible(this.viewTeam, x, y)) continue;
         _q.setFromEuler(new THREE.Euler(Math.sin(time * 1.3 + side) * 0.05, -s.angle, 0, 'YXZ'));
         _m.compose(_v.set(x, STRIKE_HEIGHT, y), _q, _s);
-        this.batch(unitModel(faction === 'usa' ? 'b2-spirit' : 'bomber', faction)).push(_m.clone(), 0, time * 28, this.paints[s.owner], this.teamColors[s.owner], WHITE, this.glow);
+        this.batch(unitModel(guided ? 'rafale-f4' : faction === 'usa' ? 'b2-spirit' : 'bomber', faction)).push(_m.clone(), 0, time * 28, this.paints[s.owner], this.teamColors[s.owner], WHITE, this.glow);
       }
     }
     // Wrecks: burnt-out hulls that sink into the ground before they disappear.

@@ -439,6 +439,8 @@ export class GameController {
           // The launch is announced to everyone; planes only when they come for something of ours.
           const ours = [...this.world.playerBuildings(this.humanId), ...this.world.playerUnits(this.humanId)];
           const def = POWERS[e.power];
+          // Nobody hears them digging.
+          if (def.style === 'tunnel') break;
           if (!def.superweapon && !ours.some((o) => Math.hypot(o.x - e.x, o.y - e.y) < 8)) break;
           this.message(
             def.superweapon ? 'Enemy missile launched — press Space to see the target' : `Enemy ${def.name} incoming`,
@@ -842,6 +844,7 @@ export class GameController {
 
   /** Whether the player knows about a strike under way: their own team's, superweapons, or one coming down in sight. */
   knowsStrike(s: Strike): boolean {
+    if (POWERS[s.power].style === 'tunnel') return s.team === this.team;
     return s.team === this.team || !!POWERS[s.power].superweapon || this.world.fog.isVisible(this.team, s.x, s.y);
   }
 

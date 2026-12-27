@@ -101,7 +101,14 @@ export type PowerId =
   | 'paradrop'
   | 'drone-swarm'
   | 'cruise-missile'
-  | 'icbm';
+  | 'icbm'
+  // v0.30: one per nation
+  | 'tomahawk-salvo'
+  | 'thermobaric-barrage'
+  | 'hypersonic-missile'
+  | 'sas-raid'
+  | 'guided-bombs'
+  | 'tunnel-ambush';
 
 /** Powers that arrive from the sky some seconds after the order. */
 export type StrikePowerId = Exclude<PowerId, 'recon-scan' | 'drone-swarm'>;

@@ -806,12 +806,17 @@ export class World {
     u.xp += victim.kind === 'unit' ? victim.def.cost : victim.def.cost * 0.5;
     const thresholds = BALANCE.veterancyThresholds;
     while (u.rank < 3 && u.xp >= thresholds[u.rank] * u.def.cost) {
-      u.rank++;
-      const gain = Math.round((u.maxHp / (1 + (u.rank - 1) * BALANCE.veterancyHp)) * BALANCE.veterancyHp);
-      u.maxHp += gain;
-      u.hp += gain;
+      this.promote(u);
       this.emit({ type: 'promoted', id: u.id, player: u.owner, rank: u.rank });
     }
+  }
+
+  /** One rank up. */
+  promote(u: Unit): void {
+    u.rank++;
+    const gain = Math.round((u.maxHp / (1 + (u.rank - 1) * BALANCE.veterancyHp)) * BALANCE.veterancyHp);
+    u.maxHp += gain;
+    u.hp += gain;
   }
 
   /** Damage multiplier from a shooter's veterancy rank. */

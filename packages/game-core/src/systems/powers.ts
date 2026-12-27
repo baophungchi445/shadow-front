@@ -19,7 +19,10 @@ import { impact } from './combat';
 import { pathTo } from './movement';
 
 /** Level 0..3 a commander has learned a power to. */
-export const powerLevel = (p: Player, id: PowerId): number => p.tree[id] ?? startLevel(id);
+export const powerLevel = (p: Player, id: PowerId): number => (hasPower(p, id) ? (p.tree[id] ?? startLevel(id)) : 0);
+
+/** Signature weapons belong to one nation (v0.30). */
+const hasPower = (p: Player, id: PowerId): boolean => !POWERS[id]?.nation || POWERS[id].nation === p.faction;
 
 /** What the power does at the commander's level (level 1 when it is not learned yet). */
 export const powerStats = (p: Player, id: PowerId): PowerLevel => POWERS[id].levels[Math.max(1, powerLevel(p, id)) - 1];
@@ -51,7 +54,7 @@ export function addCommandXp(world: World, pid: PlayerId, xp: number): void {
 /** Why the next level of a power cannot be learned now, or null. */
 export function learnError(p: Player, id: PowerId): string | null {
   const def = POWERS[id];
-  if (!def) return 'Unknown power';
+  if (!def || !hasPower(p, id)) return 'Unknown power';
   const level = powerLevel(p, id);
   if (level >= POWER_MAX) return 'Already at the highest level';
   if (def.after && powerLevel(p, def.after.power) < def.after.level)
@@ -79,7 +82,7 @@ export function learnPower(world: World, pid: PlayerId, id: PowerId): string | n
 export function usePower(world: World, pid: PlayerId, id: PowerId, x: number, y: number): string | null {
   const def = POWERS[id];
   const p = world.players[pid];
-  if (!def) return 'Unknown power';
+  if (!def || !hasPower(p, id)) return 'Unknown power';
   if (!world.grid.inBounds(Math.floor(x), Math.floor(y))) return 'Bad target';
   if (powerLevel(p, id) < 1) return `${def.name} has not been learned`;
   if (!world.hasCompleted(pid, def.requires)) return `Requires ${BUILDINGS[def.requires].name}`;
@@ -167,6 +170,27 @@ function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, 
     case 'cruise-missile':
       for (let i = 0; i < n; i++) off(0, 0, at + i * 14);
       break;
+    case 'hypersonic-missile':
+      for (let i = 0; i < n; i++) off(0, 0, at + i * 12);
+      break;
+    case 'tomahawk-salvo':
+      // One in the middle, the others in a ring.
+      off(0, 0, at);
+      for (let i = 1; i < n; i++) {
+        const a = (i / (n - 1)) * Math.PI * 2;
+        off(Math.cos(a) * stats.radius * 0.6, Math.sin(a) * stats.radius * 0.6, at + i * 6);
+      }
+      break;
+    case 'thermobaric-barrage':
+      for (let i = 0; i < n; i++) {
+        const a = world.rng() * Math.PI * 2;
+        const r = Math.sqrt(world.rng()) * stats.radius;
+        off(Math.cos(a) * r, Math.sin(a) * r, at + i * 3);
+      }
+      break;
+    case 'guided-bombs':
+      for (let i = 0; i < n; i++) off((i - (n - 1) / 2) * 0.9, i % 2 ? 1.2 : -1.2, at + i * 4);
+      break;
     case 'icbm':
       // One warhead in the middle, the others around it.
       off(0, 0, at);
@@ -183,6 +207,8 @@ function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, 
           at + i * AIRSTRIKE.interval,
         );
       break;
+    case 'sas-raid':
+    case 'tunnel-ambush':
     case 'paradrop': {
       let room = world.unitCap > 0 ? world.unitCap - world.supplyUsed(p.id) : Infinity;
       const troops = stats.troops!.filter((t) => (room -= world.supplyOf(t)) >= 0);
@@ -239,16 +265,39 @@ export function updatePowers(world: World): void {
   }
   if (!world.strikes.length) return;
   for (const s of world.strikes) {
+    if (s.power === 'guided-bombs') guide(world, s);
     const cost = INTERCEPT_COST[s.power];
     if (cost) s.blasts = s.blasts.filter((b) => b.tick - world.tick !== INTERCEPT_TICKS || !intercept(world, s, b, cost));
     for (const b of s.blasts) {
       if (b.tick !== world.tick) continue;
-      if (s.power === 'paradrop') land(world, s, b);
-      else impact(world, s.owner, s.team, STRIKE_WEAPONS[s.power], s.damage, b.x, b.y, null, -1);
+      if (b.unit) land(world, s, b);
+      else impact(world, s.owner, s.team, STRIKE_WEAPONS[s.power as keyof typeof STRIKE_WEAPONS], s.damage, b.x, b.y, null, -1);
     }
   }
   // Kept a moment longer so the planes can be seen leaving.
   world.strikes = world.strikes.filter((s) => s.end + 60 > world.tick);
+}
+
+/** Ticks before the first bomb falls at which every guided bomb gets its enemy. */
+const LOCK_TICKS = 20;
+
+/** Guided bombs: the most valuable enemies in sight get one each, then again from the top; the bombs follow them. */
+function guide(world: World, s: Strike): void {
+  if (world.tick === s.impact - LOCK_TICKS) {
+    const r = powerStats(world.players[s.owner], s.power).radius;
+    const found: Entity[] = [];
+    world.spatial.query(s.x, s.y, r, (e) => {
+      if (e.dead || !world.areEnemies(s.team, e.team) || Math.hypot(e.x - s.x, e.y - s.y) > r || !world.isVisibleTo(s.team, e)) return;
+      if (e.kind === 'unit' ? e.air || e.def.submarine : e.type === 'wall') return;
+      found.push(e);
+    });
+    found.sort((a, b) => b.def.cost - a.def.cost || a.id - b.id);
+    if (found.length) s.blasts.forEach((b, i) => (b.target = found[i % found.length].id));
+  }
+  for (const b of s.blasts) {
+    const e = b.target === undefined || b.tick < world.tick ? null : world.get(b.target);
+    if (e) [b.x, b.y] = [e.x, e.y];
+  }
 }
 
 const armed = (world: World, b: Building): boolean => !world.isLowPower(b.owner) && !world.isStunned(b);
@@ -276,5 +325,10 @@ function land(world: World, s: Strike, b: Strike['blasts'][number]): void {
   if (!at) return;
   const u = world.createUnit(s.owner, b.unit!, at.x, at.y);
   u.facing = u.turretFacing = s.angle;
+  // Special forces come under cover of smoke, and are no recruits.
+  if (s.power !== 'paradrop') {
+    if (b.tick === s.impact) world.addSmoke(s.x, s.y, s.owner);
+    if (s.power === 'sas-raid') world.promote(u);
+  }
   world.emit({ type: 'landed', id: u.id, player: s.owner, x: at.x, y: at.y });
 }

@@ -9,6 +9,7 @@ import {
   BUILDINGS,
   POWERS,
   POWER_IDS,
+  powersOf,
   FACTIONS,
   RESEARCH,
   RESEARCH_IDS,
@@ -209,7 +210,7 @@ export interface HudSnapshot {
       id: PowerId;
       name: string;
       description: string;
-      branch: 'recon' | 'air' | 'strategic';
+      branch: 'recon' | 'air' | 'strategic' | 'nation';
       requires: string;
       level: number;
       levels: { cost: number; note: string }[];
@@ -552,7 +553,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
       open: c.treeOpen,
       points: me.commandPoints,
       progress: me.commandEarned >= COMMAND.max ? 1 : Math.min(1, me.commandXp / pointCost(me)),
-      powers: POWER_IDS.map((id) => ({
+      powers: powersOf(me.faction).map((id) => ({
         id,
         name: POWERS[id].name,
         description: POWERS[id].description,
@@ -563,12 +564,12 @@ export function snapshotHud(c: GameController): HudSnapshot {
         error: learnError(me, id),
       })),
     },
-    powers: POWER_IDS.filter((id) => powerLevel(me, id) > 0).map((id) => {
+    powers: powersOf(me.faction).filter((id) => powerLevel(me, id) > 0).map((id) => {
       const def = POWERS[id];
       const have = w.hasCompleted(pid, def.requires);
       return {
         id,
-        slot: POWER_IDS.indexOf(id) + 1,
+        slot: powersOf(me.faction).indexOf(id) + 1,
         level: powerLevel(me, id),
         name: def.name,
         description: def.description,

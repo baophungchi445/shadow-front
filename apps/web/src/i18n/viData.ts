@@ -183,6 +183,41 @@ export const VI_DATA: Record<string, string> = {
   'Silent Running': 'Lặn im lặng',
   'Invisible even to sonar for 12 s, 30% faster, but cannot fire.': 'Sonar cũng không thấy trong 12 giây, nhanh hơn 30% nhưng không bắn được.',
   // ------------------------------------------------------------ commander powers
+  'Tomahawk Salvo': 'Loạt tên lửa Tomahawk',
+  'USA. A salvo of cruise missiles, each at its own spot in an explored area. Missile defenses can stop them one by one.':
+    'Mỹ. Một loạt tên lửa hành trình, mỗi quả đánh một điểm trong vùng đã khám phá. Phòng thủ tên lửa có thể chặn từng quả.',
+  '5 missiles': '5 quả',
+  '7 missiles': '7 quả',
+  '9 missiles': '9 quả',
+  'Thermobaric Barrage': 'Mưa tên lửa nhiệt áp',
+  'Russia. Dozens of fire rockets burn down an explored area; whatever they hit keeps burning.':
+    'Nga. Hàng chục tên lửa lửa thiêu rụi một vùng đã khám phá; thứ gì trúng sẽ tiếp tục cháy.',
+  '18 rockets': '18 quả',
+  '24 rockets': '24 quả',
+  '32 rockets': '32 quả',
+  'Hypersonic Missile': 'Tên lửa siêu vượt âm',
+  'China. Strikes an explored area within seconds, too fast for any missile defense.':
+    'Trung Quốc. Đánh tới vùng đã khám phá chỉ trong vài giây, quá nhanh để phòng thủ tên lửa chặn được.',
+  '1 missile, +35% damage': '1 quả, +35% sát thương',
+  '2 missiles, +35% damage': '2 quả, +35% sát thương',
+  'SAS Raid': 'Đặc nhiệm SAS đột kích',
+  'United Kingdom. SAS troopers parachute into an explored area under cover of smoke, already veterans. Counts toward the unit limit.':
+    'Anh. Lính SAS nhảy dù xuống vùng đã khám phá dưới màn khói, có sẵn cấp lão luyện. Tính vào giới hạn quân.',
+  '6 SAS troopers': '6 lính SAS',
+  '8 SAS troopers, 1 medic': '8 lính SAS, 1 quân y',
+  '11 SAS troopers, 1 medic': '11 lính SAS, 1 quân y',
+  'Rafale Precision Strike': 'Rafale đánh chính xác',
+  'France. Two Rafales release guided bombs: each one picks an enemy in the area, the most valuable first, and follows it.':
+    'Pháp. Hai chiếc Rafale thả bom dẫn đường: mỗi quả tự chọn một mục tiêu trong vùng, đắt tiền nhất trước, và bám theo.',
+  '6 guided bombs': '6 bom dẫn đường',
+  '8 guided bombs': '8 bom dẫn đường',
+  '11 guided bombs': '11 bom dẫn đường',
+  'Tunnel Ambush': 'Địa đạo phục kích',
+  'Vietnam. Dac Cong commandos climb out of hidden tunnels anywhere in an explored area, under cover of smoke. The enemy gets no warning. Counts toward the unit limit.':
+    'Việt Nam. Đặc công chui lên từ địa đạo ở bất cứ đâu trong vùng đã khám phá, có màn khói che. Địch không được báo trước. Tính vào giới hạn quân.',
+  '6 commandos, 2 AT soldiers': '6 đặc công, 2 lính chống tăng',
+  '8 commandos, 3 AT soldiers': '8 đặc công, 3 lính chống tăng',
+  '10 commandos, 5 AT soldiers': '10 đặc công, 5 lính chống tăng',
   'Recon Scan': 'Quét trinh sát',
   'Reveals an area anywhere on the map for a while.': 'Soi sáng một vùng bất kỳ trên bản đồ trong một lúc.',
   '12 seconds, radius 8': '12 giây, bán kính 8',

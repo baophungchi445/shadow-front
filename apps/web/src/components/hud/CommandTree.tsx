@@ -7,15 +7,17 @@ const BRANCHES = [
   ['recon', 'Reconnaissance and drones'],
   ['air', 'Air force'],
   ['strategic', 'Strategic weapons'],
+  ['nation', 'Weapon of your nation'],
 ] as const;
 
 /** Command tree: points earned in battle unlock and improve the commander powers. The battle goes on behind it. */
 export function CommandTree({ hud, controller }: { hud: HudSnapshot; controller: GameController }) {
   const t = useT();
   if (!hud.tree.open) return null;
+  const branches = BRANCHES.filter(([b]) => hud.tree.powers.some((p) => p.branch === b));
   return (
     <div
-      className="panel pointer-events-auto absolute left-[calc(50%-140px)] top-16 z-20 w-[760px] max-w-[calc(100%-300px)] -translate-x-1/2 p-3"
+      className="panel pointer-events-auto absolute left-[calc(50%-140px)] top-16 z-20 w-[900px] max-w-[calc(100%-300px)] -translate-x-1/2 p-3"
       data-testid="command-tree"
     >
       <div className="mb-2 flex items-center gap-3">
@@ -28,8 +30,8 @@ export function CommandTree({ hud, controller }: { hud: HudSnapshot; controller:
           {t('Close')}
         </button>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {BRANCHES.map(([branch, label]) => (
+      <div className={`grid gap-2 ${branches.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        {branches.map(([branch, label]) => (
           <div key={branch} className="flex flex-col gap-2">
             <div className="text-center text-xs font-semibold text-mil-300">{t(label)}</div>
             {hud.tree.powers

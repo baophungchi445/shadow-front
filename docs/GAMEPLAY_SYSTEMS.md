@@ -289,6 +289,9 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - `Strike.blasts` lists every bomb, missile, warhead or paratrooper with the tick it comes down.
 - Interception: `INTERCEPT_TICKS` before impact a blast is removed if an enemy battery (`BuildingDef.interceptor`) in range has
   `INTERCEPT_COST` interceptors, power, and is not stunned. Bombs, drones and paratroopers cannot be intercepted this way.
+- **Signature weapons** (v0.30): powers with `nation` belong to that nation only (`powersOf(faction)` lists what a commander has, in the order
+  of the F keys). `style` tells the renderers how a strike arrives (bombs, cruise, ballistic, rockets, troops, tunnel). Guided bombs pick their
+  targets one second before the first impact (`guide`); hypersonic missiles have no `INTERCEPT_COST`; a tunnel ambush is only announced to its own team.
 - `UnitDef.kamikaze`: the unit blows up with its target. Drones of a swarm are real units with `expiresTick` (fuel) and use no supply.
 
 ## 6. Fog of War

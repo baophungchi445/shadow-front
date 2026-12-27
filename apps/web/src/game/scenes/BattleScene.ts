@@ -1,7 +1,7 @@
 import type { Hearing } from '../audio';
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
-import { ABILITIES, BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { EdgeScroll } from '../edgeScroll';
 import { Hotkeys } from '../hotkeys';
 import { showScroll } from '../mouseLock';
@@ -769,7 +769,9 @@ export class BattleScene extends Phaser.Scene {
       for (const b of s.blasts) {
         const left = b.tick - world.tick;
         if (left <= 0) continue;
-        if (s.power === 'paradrop') {
+        const style = POWERS[s.power].style;
+        if (style === 'tunnel') continue;
+        if (style === 'troops') {
           if (left > 50 || !world.fog.isVisible(c.team, b.x, b.y)) continue;
           const p = worldToScreen(b.x, b.y);
           const y = p.y - left * 2.4;
@@ -780,7 +782,7 @@ export class BattleScene extends Phaser.Scene {
           g.lineBetween(p.x + 10, y - 18, p.x, y - 6);
           g.fillStyle(0x3b4030, 1);
           g.fillRect(p.x - 2, y - 8, 4, 8);
-        } else if (s.power === 'cruise-missile') {
+        } else if (style === 'cruise') {
           const t = 1 - left / (b.tick - s.start);
           const x = s.fromX + (b.x - s.fromX) * t;
           const wy = s.fromY + (b.y - s.fromY) * t;
@@ -791,7 +793,7 @@ export class BattleScene extends Phaser.Scene {
           g.lineBetween(p.x, p.y - 26, q.x, q.y - 26);
           g.fillStyle(0xffb040, 0.9);
           g.fillCircle(q.x, q.y - 26, 4);
-        } else if (s.power !== 'airstrike' && left < 26 && world.fog.isVisible(c.team, b.x, b.y)) {
+        } else if (style !== 'bombs' && left < 26 && world.fog.isVisible(c.team, b.x, b.y)) {
           const p = worldToScreen(b.x, b.y);
           g.lineStyle(5, 0xffb040, 0.5);
           g.lineBetween(p.x, p.y - left * 16 - 46, p.x, p.y - left * 16 - 20);
@@ -801,7 +803,7 @@ export class BattleScene extends Phaser.Scene {
       }
     for (const s of world.strikes) {
       if (world.tick >= s.impact || !c.knowsStrike(s)) continue;
-      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius, s.power === 'paradrop' && s.team === c.team ? 0x7fe07a : 0xe04848, 0.5 + 0.4 * Math.sin(world.tick * 0.5));
+      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius, s.blasts.some((b) => b.unit) && s.team === c.team ? 0x7fe07a : 0xe04848, 0.5 + 0.4 * Math.sin(world.tick * 0.5));
     }
 
     for (const id of c.selection) {

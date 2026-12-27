@@ -339,7 +339,7 @@ export class Overlay {
     for (const s of world.strikes) {
       if (world.tick >= s.impact || !this.ctrl.knowsStrike(s)) continue;
       const t = (world.tick - s.start) / (s.impact - s.start);
-      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius * (1.25 - 0.25 * t), s.power === 'paradrop' && s.team === team ? 0x7fe07a : BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
+      target(s.x, s.y, powerStats(world.players[s.owner], s.power).radius * (1.25 - 0.25 * t), s.blasts.some((b) => b.unit) && s.team === team ? 0x7fe07a : BAD, 0.5 + 0.4 * Math.sin(time * (6 + 10 * t)) ** 2);
     }
   }
 

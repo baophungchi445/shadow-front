@@ -1,5 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import {
+  POWERS,
+  powersOf,
   ABILITIES, BUILDABLE, BUILDINGS, DAMAGE_TABLE, FACTIONS, FACTION_IDS, TICK_RATE, UNITS, UNIT_IDS, availableTo, buildingAvailableTo,
 } from '@shadow-front/game-data';
 import type { ArmorClass, BuildingTypeId, FactionId, UnitTypeId, WeaponDef, WeaponType } from '@shadow-front/shared-types';
@@ -210,6 +212,13 @@ function Factions() {
                     <span className="font-semibold text-gray-100">{t(d.name)}</span>{' '}
                     <span className="text-gray-500">— {t(d.style)}</span>
                     <div className="text-gray-400">{mods.join(' · ')}</div>
+                    {powersOf(f)
+                      .filter((id) => POWERS[id].nation)
+                      .map((id) => (
+                        <div key={id} className="text-warn-400" title={t(POWERS[id].description)}>
+                          ★ {t(POWERS[id].name)}
+                        </div>
+                      ))}
                   </div>
                 </div>
               );
