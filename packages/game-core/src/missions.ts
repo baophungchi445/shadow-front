@@ -1,6 +1,7 @@
 import type { MatchConfig, PlayerId } from '@shadow-front/shared-types';
 import { DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
 import type { World } from './world';
+import { VIETNAM } from './missionsVietnam';
 import { ObjectiveTracker, TUTORIAL_STEPS, tutorialConfig, type TutorialStep } from './tutorial';
 
 /** A campaign mission: briefing, fixed match setup and objectives. Winning the match completes the mission. */
@@ -19,6 +20,16 @@ export interface MissionDef {
    * replaces the standard start (HQ + 5 units) for missions that begin differently.
    */
   setup?: (world: World, pid: PlayerId) => void;
+  /** v0.30: read after the mission has been won. */
+  debriefing?: string;
+  /** Runs after every tick (reinforcements, raids, radio messages). */
+  script?: (world: World, pid: PlayerId) => void;
+  /** Why the mission is lost, or null. Missions with `config.scripted` are won once every objective is complete. */
+  failed?: (world: World, pid: PlayerId) => string | null;
+  /** Place marked on the ground and the minimap. */
+  zone?: (world: World, pid: PlayerId) => { x: number; y: number; radius: number } | null;
+  /** The enemy has no AI commander: only the script moves its troops. */
+  passive?: boolean;
 }
 
 const enemies = (w: World, pid: PlayerId) =>
@@ -428,16 +439,26 @@ export const CAMPAIGN: MissionDef[] = [
   },
 ];
 
+/** The campaigns, each with missions that unlock one after another. */
+export const CAMPAIGNS: { id: string; title: string; missions: MissionDef[] }[] = [
+  { id: 'shadow-front', title: 'Shadow Front', missions: CAMPAIGN },
+  { id: 'vietnam', title: 'Vietnam', missions: VIETNAM },
+];
+
+/** The campaign a mission belongs to. */
+export const chapterOf = (id: string | undefined) => CAMPAIGNS.find((c) => c.missions.some((m) => m.id === id));
+
 export function getMission(id: string | undefined): MissionDef | undefined {
-  return CAMPAIGN.find((m) => m.id === id);
+  return chapterOf(id)?.missions.find((m) => m.id === id);
 }
 
 export function missionTracker(m: MissionDef): ObjectiveTracker {
   return new ObjectiveTracker(m.objectives, m.ordered);
 }
 
-/** A mission is playable when it is the first one or the previous mission is completed. */
+/** A mission is playable when it is the first one of its campaign or the previous mission is completed. */
 export function missionUnlocked(id: string, completed: readonly string[]): boolean {
-  const i = CAMPAIGN.findIndex((m) => m.id === id);
-  return i === 0 || (i > 0 && completed.includes(CAMPAIGN[i - 1].id));
+  const missions = chapterOf(id)?.missions ?? [];
+  const i = missions.findIndex((m) => m.id === id);
+  return i === 0 || (i > 0 && completed.includes(missions[i - 1].id));
 }

@@ -1,6 +1,6 @@
 import { FACTIONS } from '@shadow-front/game-data';
 import { Flag } from '../components/Flag';
-import { CAMPAIGN, getMission } from '@shadow-front/game-core';
+import { chapterOf, getMission } from '@shadow-front/game-core';
 import type { FactionId } from '@shadow-front/shared-types';
 import { useApp } from '../stores/appStore';
 import { hex } from '../components/Icon';
@@ -12,7 +12,8 @@ export function ResultsPage() {
   const t = useT();
   if (!result) return null;
   const mission = getMission(result.campaignMission ?? undefined);
-  const next = mission ? CAMPAIGN[CAMPAIGN.indexOf(mission) + 1] : undefined;
+  const chapter = chapterOf(mission?.id)?.missions ?? [];
+  const next = mission ? chapter[chapter.indexOf(mission) + 1] : undefined;
   const mins = Math.floor(result.durationSec / 60);
   const secs = String(result.durationSec % 60).padStart(2, '0');
   return (
@@ -41,6 +42,11 @@ export function ResultsPage() {
             </span>
           )}
         </div>
+        {mission && (result.victory ? mission.debriefing : result.failure) && (
+          <p className="mb-4 text-sm leading-relaxed text-gray-200" data-testid="debriefing">
+            {t((result.victory ? mission.debriefing : result.failure)!)}
+          </p>
+        )}
         {lastProgress && (
           <div
             className="mb-4 rounded border border-graphite-600 bg-graphite-900/60 p-3"

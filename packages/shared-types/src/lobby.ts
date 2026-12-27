@@ -102,6 +102,8 @@ export interface MatchConfig {
   oreTrucks?: boolean;
   /** Campaign mission id when this match is a campaign mission (offline). */
   campaignMission?: string;
+  /** v0.30: the campaign mission decides who wins; only losing every unit and building ends it otherwise. */
+  scripted?: boolean;
   /** Required when `mapId: 'custom'`: a player-made map (validated by the World). */
   customMap?: MapDef;
   /** Weather (missing = clear). */

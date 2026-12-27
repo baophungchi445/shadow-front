@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { CAMPAIGN, missionUnlocked } from '@shadow-front/game-core';
+import { CAMPAIGNS, chapterOf, missionUnlocked } from '@shadow-front/game-core';
 import { getMap } from '@shadow-front/game-data';
 import { useApp } from '../stores/appStore';
 import { useT } from '../i18n';
 
 export function CampaignPage() {
-  const { go, startMatch, completedMissions, profile } = useApp();
+  const { go, startMatch, completedMissions, profile, result } = useApp();
   const t = useT();
-  const firstOpen = CAMPAIGN.find((m) => !completedMissions.includes(m.id)) ?? CAMPAIGN[0];
-  const [selected, setSelected] = useState(firstOpen.id);
-  const mission = CAMPAIGN.find((m) => m.id === selected) ?? CAMPAIGN[0];
+  const firstOpen = (c: (typeof CAMPAIGNS)[number]) => (c.missions.find((m) => !completedMissions.includes(m.id)) ?? c.missions[0]).id;
+  // Back from a mission: the same campaign again.
+  const [selected, setSelected] = useState(() => firstOpen(chapterOf(result?.campaignMission ?? undefined) ?? CAMPAIGNS[0]));
+  const chapter = chapterOf(selected) ?? CAMPAIGNS[0];
+  const mission = chapter.missions.find((m) => m.id === selected) ?? chapter.missions[0];
   const unlocked = missionUnlocked(mission.id, completedMissions);
   const cfg = mission.config('Commander', 1);
 
@@ -19,7 +21,21 @@ export function CampaignPage() {
         <div className="mb-5 flex items-baseline justify-between">
           <div>
             <div className="panel-title">{t('Campaign')}</div>
-            <h2 className="font-display text-3xl font-bold tracking-widest text-gray-100">{t('Operations')}</h2>
+            <div className="mt-1 flex gap-2">
+              {CAMPAIGNS.map((c) => (
+                <button
+                  key={c.id}
+                  className={`btn px-5 py-1.5 font-display text-lg font-bold tracking-widest ${c === chapter ? 'btn-primary' : ''}`}
+                  onClick={() => setSelected(firstOpen(c))}
+                  data-testid={`campaign-${c.id}`}
+                >
+                  {t(c.title)}{' '}
+                  <span className="text-xs text-gray-400">
+                    {c.missions.filter((m) => completedMissions.includes(m.id)).length}/{c.missions.length}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
           <button className="btn" onClick={() => go('menu')}>
             {t('◀ Back')}
@@ -28,7 +44,7 @@ export function CampaignPage() {
 
         <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-6">
           <ol className="flex flex-col gap-2">
-            {CAMPAIGN.map((m, i) => {
+            {chapter.missions.map((m, i) => {
               const done = completedMissions.includes(m.id);
               const open = missionUnlocked(m.id, completedMissions);
               return (

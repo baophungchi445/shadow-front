@@ -81,11 +81,13 @@ export function TopBar({ hud }: { hud: HudSnapshot }) {
         ) : (
           <div className="text-[11px] uppercase tracking-widest text-gray-400">
             {t(
-              hud.mission === 'tutorial'
-                ? 'Tutorial: follow the objectives'
-                : hud.mission === 'decapitation'
-                  ? 'Objective: destroy enemy HQ'
-                  : 'Objective: destroy all enemy forces',
+              hud.scripted
+                ? 'Complete the objectives on the left'
+                : hud.mission === 'tutorial'
+                  ? 'Tutorial: follow the objectives'
+                  : hud.mission === 'decapitation'
+                    ? 'Objective: destroy enemy HQ'
+                    : 'Objective: destroy all enemy forces',
             )}
           </div>
         )}

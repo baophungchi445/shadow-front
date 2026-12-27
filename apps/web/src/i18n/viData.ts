@@ -488,6 +488,127 @@ export const VI_DATA: Record<string, string> = {
     'Nhà máy, bãi đường sắt và kênh đào. Đường hẹp có lợi cho bộ binh và xe tầm gần.',
 
   // ------------------------------------------------------------ campaign
+  // v0.30: Vietnam
+  'Night Raid':
+    'Đột kích đêm',
+  'Forest Warfare · commandos, no base':
+    'Forest Warfare · đặc công, không căn cứ',
+  'The Shadow Legion has landed on our coast. Its radar in the forest guides three heavy howitzers that shell our villages every night. Twelve sappers slip through the trees after dark. Silence the radar, blow up the guns, and bring your people home. There are no reinforcements to waste: every soldier counts.':
+    'Shadow Legion đã đổ bộ lên bờ biển nước ta. Radar của chúng trong rừng dẫn đường cho ba khẩu lựu pháo nã vào làng mạc mỗi đêm. Mười hai chiến sĩ luồn qua rừng khi trời tối. Diệt radar, phá pháo, rồi đưa anh em về. Không có quân để phí: mỗi người lính đều quý.',
+  'The guns are silent. For the first time in weeks the villages sleep through the night, and the Legion knows that the forest is not theirs.':
+    'Pháo đã câm. Lần đầu tiên sau nhiều tuần, làng xóm được ngủ trọn đêm, và quân địch hiểu rằng khu rừng này không phải của chúng.',
+  'Destroy the enemy radar':
+    'Phá radar địch',
+  'It stands in the clearing in the middle of the forest. While it works, the guns see you everywhere. Without its Power Plants it is blind too.':
+    'Nó nằm ở bãi trống giữa rừng. Khi nó còn chạy, pháo thấy bạn ở mọi nơi. Phá Nhà máy điện thì nó cũng mù.',
+  'Blow up the 3 howitzers':
+    'Phá 3 khẩu lựu pháo',
+  'They stand far apart in the south; the circle marks the nearest one. Without the radar they cannot aim, only their guards can stop you.':
+    'Chúng nằm cách xa nhau ở phía nam; vòng tròn chỉ khẩu gần nhất. Mất radar thì pháo không ngắm được, chỉ còn lính gác cản bạn.',
+  'Bring at least 4 soldiers to the meeting point':
+    'Đưa ít nhất 4 chiến sĩ về điểm hẹn',
+  'The marked circle in the south-west of the forest. The hunters are behind you: do not stop to fight.':
+    'Vòng tròn đánh dấu ở tây nam khu rừng. Địch đang đuổi phía sau: đừng dừng lại đánh.',
+  'Too few soldiers are left to go on':
+    'Còn quá ít chiến sĩ để đi tiếp',
+  'Commandos in position. The radar is in the clearing ahead: stay together and stay quiet.':
+    'Đặc công đã vào vị trí. Radar ở bãi trống phía trước: đi sát nhau và giữ im lặng.',
+  'Radar destroyed! Local guerrillas come out of their tunnels and join you. Now the guns.':
+    'Đã phá radar! Du kích địa phương lên khỏi địa đạo và nhập đội. Giờ tới mấy khẩu pháo.',
+  'They are sending hunters after you. Keep moving!':
+    'Địch cho quân truy đuổi. Đi tiếp, đừng dừng!',
+  'All guns destroyed. Go to the meeting point in the south-west, the boats are waiting.':
+    'Đã phá hết pháo. Về điểm hẹn ở tây nam, thuyền đang chờ.',
+  'The Supply Road':
+    'Đường tiếp vận',
+  'Highland Pass · convoy':
+    'Highland Pass · đoàn xe',
+  'Our front in the south has fuel for one more day. Five trucks must cross the highlands tonight, and there is only one road: through the hill town the Legion has blocked. Clear the town, keep the trucks behind your tanks and watch the sky. At least three trucks must reach the depot in the south-east.':
+    'Mặt trận phía nam chỉ còn đủ nhiên liệu cho một ngày. Đêm nay năm xe tải phải vượt cao nguyên, và chỉ có một con đường: xuyên qua thị trấn trên đồi mà địch đang chặn. Dọn sạch thị trấn, giữ xe tải phía sau xe tăng và canh chừng bầu trời. Ít nhất ba xe phải tới kho ở đông nam.',
+  'The trucks roll into the depot with their lights off. The front holds, and the road that nobody could close has done its work again.':
+    'Đoàn xe tắt đèn lăn bánh vào kho. Mặt trận đứng vững, và con đường không ai cắt nổi lại làm tròn việc của nó.',
+  'Break the roadblock at the Town Square':
+    'Phá chốt chặn ở Quảng trường thị trấn',
+  'Send the tanks ahead and take the flag in the middle of the town. Leave the trucks behind until the road is free.':
+    'Cho xe tăng đi trước và chiếm lá cờ giữa thị trấn. Để xe tải lại phía sau tới khi đường thông.',
+  'Bring 3 trucks to the depot':
+    'Đưa 3 xe tải tới kho',
+  'The marked circle in the south-east. The trucks are unarmed: more ambushes wait along the way.':
+    'Vòng tròn đánh dấu ở đông nam. Xe tải không có vũ khí: dọc đường còn nhiều ổ phục kích.',
+  'Too many trucks were lost':
+    'Mất quá nhiều xe tải',
+  'Convoy ready. Tanks first, trucks behind. The Legion holds the town on the hill.':
+    'Đoàn xe sẵn sàng. Xe tăng đi trước, xe tải theo sau. Địch giữ thị trấn trên đồi.',
+  'A truck has reached the depot.':
+    'Một xe tải đã tới kho.',
+  'The town is free. Local militia join the convoy.':
+    'Thị trấn đã được giải phóng. Dân quân địa phương nhập đoàn.',
+  'Helicopters from the east! Keep the Mobile SAMs close to the trucks.':
+    'Trực thăng từ hướng đông! Giữ Xe phòng không sát xe tải.',
+  'Nights Over the City':
+    'Những đêm trên thành phố',
+  'Urban Conflict · air defence':
+    'Urban Conflict · phòng không',
+  'They could not stop us on the ground, so now they come by air. Eight raids are heading for the power stations that keep the city alive. Build your air defences between the raids, light no fires and keep the lights on. If fewer than two Power Plants are left, the city falls silent.':
+    'Không chặn được ta dưới đất, giờ chúng tới từ trên trời. Tám đợt không kích đang nhắm vào các nhà máy điện nuôi sống thành phố. Hãy xây phòng không giữa các đợt và giữ cho đèn còn sáng. Nếu còn ít hơn hai Nhà máy điện, thành phố sẽ chìm trong bóng tối.',
+  'Morning comes. The streets are full of smoke, but the lamps are burning. The bombers will not return.':
+    'Trời sáng. Phố xá mịt mù khói, nhưng đèn vẫn sáng. Máy bay ném bom sẽ không quay lại nữa.',
+  'Shoot down 12 aircraft':
+    'Bắn rơi 12 máy bay',
+  'SAM Sites, Mobile SAMs and jets hit aircraft. Build some on every side of the Power Plants, not all in one place.':
+    'Bệ SAM, Xe phòng không và tiêm kích bắn được máy bay. Rải chúng quanh các Nhà máy điện, đừng dồn một chỗ.',
+  'Survive all 8 raids':
+    'Trụ qua cả 8 đợt không kích',
+  'At least 2 Power Plants must stand. Repair between the raids: they come every 50 seconds from the east.':
+    'Phải còn ít nhất 2 Nhà máy điện. Tranh thủ sửa giữa các đợt: cứ 50 giây chúng lại tới từ hướng đông.',
+  'The city lies in the dark':
+    'Thành phố chìm trong bóng tối',
+  'The Headquarters has fallen':
+    'Sở chỉ huy đã thất thủ',
+  'Radar shows aircraft gathering in the east. First raid in one minute!':
+    'Radar thấy máy bay tập trung ở hướng đông. Đợt đầu tới sau một phút!',
+  'Last raid! Everything they have left is coming.':
+    'Đợt cuối! Chúng tung hết những gì còn lại.',
+  'Sea Wolf':
+    'Sói biển',
+  'Strait Crossing · sink the carrier':
+    'Strait Crossing · đánh chìm tàu sân bay',
+  'The bombers came from a ship: an aircraft carrier with its escorts lies in the strait and supplies the landing force on the south shore. Your yard is ready. Submarines get closest, missiles reach furthest. Sink the carrier, then put troops ashore on the South Shore.':
+    'Máy bay ném bom cất cánh từ một con tàu: tàu sân bay cùng đội hộ tống nằm giữa eo biển, tiếp tế cho quân đổ bộ ở bờ nam. Xưởng tàu của bạn đã sẵn sàng. Tàu ngầm áp sát tốt nhất, tên lửa bắn xa nhất. Đánh chìm tàu sân bay, rồi đưa quân lên Bờ Nam.',
+  'The carrier goes down in the strait it wanted to rule. Without supplies the landing force retreats into the highlands, to its last stronghold.':
+    'Tàu sân bay chìm ngay giữa eo biển mà nó muốn làm chủ. Mất tiếp tế, quân đổ bộ rút lên cao nguyên, về cứ điểm cuối cùng.',
+  'Sink the aircraft carrier':
+    'Đánh chìm tàu sân bay',
+  'It lies in the middle of the strait. Its frigates hunt submarines: attack with several ships at once and build SAM Sites against its jets.':
+    'Nó nằm giữa eo biển. Tàu hộ tống của nó săn tàu ngầm: hãy đánh bằng nhiều tàu cùng lúc và xây Bệ SAM chống máy bay của nó.',
+  'Load infantry and tanks into a Landing Craft (right-click it), sail across and unload (U), or fly in with helicopters.':
+    'Cho bộ binh và xe tăng lên Tàu đổ bộ (chuột phải vào tàu), chạy qua eo rồi thả quân (U), hoặc đưa quân bằng trực thăng.',
+  'The carrier is in the middle of the strait. Two of our submarines are waiting in the bay.':
+    'Tàu sân bay ở giữa eo biển. Hai tàu ngầm của ta đang chờ trong vịnh.',
+  'The carrier is sinking! Now take the South Shore.':
+    'Tàu sân bay đang chìm! Giờ hãy chiếm Bờ Nam.',
+  'The Valley':
+    'Thung lũng',
+  'Highland Pass · final battle':
+    'Highland Pass · trận cuối',
+  'The last of the Legion has dug in inside the walled town and trusts its airlift: every two minutes a transport drops fresh troops, as long as the airfield works. Your allies come from the south-east, you from the north-west. Ring the valley, cut the airlift, then take the Headquarters. This is where it ends.':
+    'Tàn quân địch cố thủ trong thị trấn có tường bao và trông cả vào cầu hàng không: cứ hai phút một máy bay vận tải lại thả thêm quân, chừng nào sân bay còn chạy. Quân bạn đánh từ đông nam, bạn từ tây bắc. Vây chặt thung lũng, cắt cầu hàng không, rồi chiếm Sở chỉ huy. Mọi chuyện sẽ kết thúc ở đây.',
+  'The flag goes up over the bunker. The valley is quiet; the soldiers sit down where they stand and laugh. The country is free, and the road home is open.':
+    'Lá cờ tung bay trên nóc hầm. Thung lũng lặng im; những người lính ngồi bệt xuống ngay chỗ mình đứng và cười. Đất nước tự do, đường về nhà đã mở.',
+  'Destroy the airfield':
+    'Phá sân bay',
+  'It lies in the north-west of the town. Artillery on the edge of the valley reaches it; as long as it stands, paratroopers keep coming.':
+    'Nó nằm ở tây bắc thị trấn. Pháo đặt ở rìa thung lũng bắn tới được; còn sân bay là lính dù còn tới.',
+  'Take the enemy Headquarters':
+    'Chiếm Sở chỉ huy địch',
+  'In the south of the town. Destroy it, or capture it with an Engineer.':
+    'Ở phía nam thị trấn. Phá nó, hoặc chiếm bằng Kỹ sư.',
+  'The town is surrounded. Cut the airlift first: their airfield is in the north-west of the town.':
+    'Thị trấn đã bị vây. Cắt cầu hàng không trước: sân bay của chúng ở tây bắc thị trấn.',
+  'The airfield is burning. No more reinforcements for them. Forward to the Headquarters!':
+    'Sân bay đang cháy. Chúng hết viện binh rồi. Tiến về Sở chỉ huy!',
+  'A transport drops paratroopers over the town. The airfield must go!':
+    'Máy bay vận tải thả lính dù xuống thị trấn. Phải phá sân bay!',
   'Boot Camp': 'Trại huấn luyện',
   Tidewater: 'Thủy triều',
   // v0.17: missions 6 and 7

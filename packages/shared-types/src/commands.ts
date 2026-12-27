@@ -111,6 +111,8 @@ export type GameEvent =
   | { type: 'waveSpawned'; wave: number; x: number; y: number; count: number }
   /** v0.17: an AI commander changed its tactics (learned from the match). */
   | { type: 'aiAdapted'; player: PlayerId; tactic: AiTactic; remembered?: boolean }
+  /** v0.30: a radio message of a campaign mission. */
+  | { type: 'radio'; text: string }
   /** An engineer took over a building. */
   | { type: 'captured'; id: EntityId; player: PlayerId; from: PlayerId; x: number; y: number }
   /** A unit at (x, y) used its special ability on (tx, ty). */

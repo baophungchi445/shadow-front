@@ -11,6 +11,7 @@ export const VI: Record<string, string> = {
   Map: 'Bản đồ',
   'Map size': 'Cỡ bản đồ',
   'Ore trucks': 'Xe chở quặng',
+  'Complete the objectives on the left': 'Hoàn thành các mục tiêu ở bên trái',
   'Weapon of your nation': 'Vũ khí của nước bạn',
   'Trucks carry the ore to the Headquarters. Protect yours, hunt theirs: half of the load is yours.':
     'Xe chở quặng từ mỏ về Sở chỉ huy. Bảo vệ xe của bạn, săn xe của địch: được một nửa số quặng trên xe.',
@@ -546,6 +547,7 @@ export const VI_PATTERNS: [RegExp, string][] = [
   [/^Spawn (\d+) needs a free 3×3 area of open ground \(no ore, not at the edge\)$/, 'Điểm xuất phát $1 cần ô trống 3×3 trên đất trống (không quặng, không sát mép)'],
   [/^Spawns (\d+) and (\d+) are too close$/, 'Điểm xuất phát $1 và $2 quá gần nhau'],
   [/^Strategic point (\d+) must be on open ground$/, 'Điểm chiến lược $1 phải ở trên đất trống'],
+  [/^Raid (\d+) of (\d+): (\d+) aircraft$/, 'Đợt không kích $1/$2: $3 máy bay'],
   [/^Ore truck looted: \+(\d+)$/, 'Cướp được quặng: +$1'],
   [/^Map size must be between (\d+) and (\d+) tiles$/, 'Kích thước bản đồ phải từ $1 đến $2 ô'],
   [/^Strategic point captured: (.+)$/, 'Đã chiếm điểm chiến lược: $1'],

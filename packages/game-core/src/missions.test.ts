@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { World } from './world';
-import { CAMPAIGN, CONVOY_HOLD_TICKS, CONVOY_SITE, getMission, missionTracker, missionUnlocked } from './missions';
+import { CAMPAIGN, CAMPAIGNS, CONVOY_HOLD_TICKS, CONVOY_SITE, chapterOf, getMission, missionTracker, missionUnlocked } from './missions';
+import { VIETNAM } from './missionsVietnam';
+import { restoreWorld, saveWorld } from './save';
 
 describe('campaign', () => {
   it('every mission builds a valid world', () => {
@@ -178,5 +180,117 @@ describe('campaign', () => {
     t.update(w, 0, ui);
     expect(t.done).toEqual([true, true]);
     expect(w.winningTeam).toBe(0);
+  });
+});
+
+describe('Vietnam campaign (v0.30)', () => {
+  const start = (id: string, seed = 1) => {
+    const m = getMission(id)!;
+    const w = new World(m.config('T', seed));
+    m.setup?.(w, 0);
+    const t = missionTracker(m);
+    const run = (n: number) => {
+      for (let i = 0; i < n && w.winningTeam === null; i++) {
+        w.step();
+        m.script?.(w, 0);
+      }
+    };
+    return { m, w, run, done: () => t.update(w, 0, { selectedOwnUnits: 0 }).map((o) => o.id) };
+  };
+  const foes = (w: World, type: string) => w.buildings().filter((b) => b.owner !== 0 && b.type === type);
+
+  it('is a campaign of its own: its first mission is open, the others follow', () => {
+    expect(CAMPAIGNS.map((c) => c.id)).toEqual(['shadow-front', 'vietnam']);
+    expect(missionUnlocked(VIETNAM[0].id, [])).toBe(true);
+    expect(missionUnlocked(VIETNAM[1].id, CAMPAIGN.map((m) => m.id))).toBe(false);
+    expect(missionUnlocked(VIETNAM[1].id, [VIETNAM[0].id])).toBe(true);
+    expect(chapterOf(VIETNAM[2].id)?.id).toBe('vietnam');
+  });
+
+  it.each(VIETNAM.map((m) => m.id))('%s starts, is neither won nor lost, and can be saved', (id) => {
+    const { m, w, run, done } = start(id);
+    for (let i = 0; i < 100; i++) {
+      run(1);
+      expect(m.failed?.(w, 0) ?? null).toBeNull();
+    }
+    expect(done()).toEqual([]);
+    expect(w.winningTeam).toBeNull();
+    expect(m.debriefing).toBeTruthy();
+    // A loaded game goes on exactly like the original.
+    const copy = restoreWorld(m.config('T', 1), structuredClone(saveWorld(w)));
+    for (let i = 0; i < 1500; i++)
+      for (const x of [w, copy]) {
+        x.step();
+        m.script?.(x, 0);
+      }
+    const state = (x: World) => [...x.entities.values()].map((e) => [e.id, e.type, e.x, e.y, e.hp]);
+    expect(state(copy)).toEqual(state(w));
+    expect([...copy.missionMarks]).toEqual([...w.missionMarks]);
+  });
+
+  it('Night Raid: radar, guns, home; reinforcements come, and the guns are blind without the radar', () => {
+    const { m, w, run, done } = start('vn-night-raid');
+    expect(w.playerBuildings(0)).toEqual([]);
+    const before = w.playerUnits(0).length;
+    for (const b of foes(w, 'radar-station')) w.destroy(b);
+    run(20);
+    expect(done()).toEqual(['radar']);
+    expect(w.playerUnits(0).length).toBeGreaterThan(before);
+    expect(foes(w, 'howitzer').every((b) => w.isStunned(b))).toBe(true);
+    for (const b of foes(w, 'howitzer')) w.destroy(b);
+    expect(done()).toEqual(['guns']);
+    const zone = m.zone!(w, 0)!;
+    w.playerUnits(0).slice(0, 4).forEach((u) => Object.assign(u, { x: zone.x, y: zone.y }));
+    expect(done()).toEqual(['home']);
+    for (const u of w.playerUnits(0).slice(3)) w.destroy(u);
+    expect(m.failed!(w, 0)).toMatch(/Too few/);
+  });
+
+  it('The Supply Road: trucks that arrive count, too many lost ones end it', () => {
+    const { m, w, run, done } = start('vn-supply-road');
+    const trucks = () => w.playerUnits(0).filter((u) => u.type === 'ore-truck');
+    expect(trucks()).toHaveLength(5);
+    expect(w.issue({ type: 'move', player: 0, units: [trucks()[0].id], x: 20, y: 10 }).ok).toBe(true);
+    const zone = m.zone!(w, 0)!;
+    for (const u of trucks().slice(0, 3)) Object.assign(u, { x: zone.x, y: zone.y });
+    run(1);
+    expect(trucks()).toHaveLength(2);
+    expect(done()).toEqual(['deliver']);
+    const other = start('vn-supply-road');
+    for (const u of other.w.playerUnits(0).filter((x) => x.type === 'ore-truck').slice(0, 3)) other.w.destroy(u);
+    expect(other.m.failed!(other.w, 0)).toMatch(/trucks/);
+  });
+
+  it('Nights Over the City: raids fly at the power plants; without them the city is lost', () => {
+    const { m, w, run } = start('vn-city-nights');
+    run(20 * 62);
+    expect(w.missionMarks.get('raid')).toBe(1);
+    expect(w.units().some((u) => u.owner !== 0 && u.air)).toBe(true);
+    for (const b of w.playerBuildings(0).filter((x) => x.type === 'power-plant').slice(0, 4)) w.destroy(b);
+    expect(m.failed!(w, 0)).toMatch(/dark/);
+  });
+
+  it('The Valley: paratroopers arrive until the airfield is gone', () => {
+    const { w, run, done } = start('vn-valley');
+    run(20 * 121);
+    expect(w.strikes.some((s) => s.power === 'paradrop' && s.team !== 0)).toBe(true);
+    for (const b of foes(w, 'airfield')) w.destroy(b);
+    run(20);
+    expect(done()).toEqual(['airfield']);
+    const n = w.strikes.length;
+    run(20 * 125);
+    expect(w.strikes.length).toBeLessThanOrEqual(n);
+    for (const b of foes(w, 'headquarters')) w.destroy(b);
+    expect(done()).toEqual(['hq']);
+  });
+
+  it('is only over when the mission says so, or when nothing of the player is left', () => {
+    const { w } = start('vn-supply-road');
+    for (const e of [...w.entities.values()]) if (e.owner !== 0) w.destroy(e);
+    for (let i = 0; i < 60; i++) w.step();
+    expect(w.winningTeam).toBeNull();
+    for (const e of [...w.entities.values()]) w.destroy(e);
+    for (let i = 0; i < 60; i++) w.step();
+    expect(w.winningTeam).toBe(1);
   });
 });

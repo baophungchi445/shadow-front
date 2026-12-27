@@ -99,6 +99,15 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
         ctx.arc(a.x, a.y, 1.5 + phase * 5, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Where the campaign mission wants the player to go.
+      const zone = controller.campaign?.zone?.(world, controller.humanId);
+      if (zone) {
+        ctx.strokeStyle = `rgba(255,208,74,${0.65 + 0.35 * Math.sin(now / 250)})`;
+        ctx.lineWidth = 1.8 / k;
+        ctx.beginPath();
+        ctx.arc(zone.x, zone.y, Math.max(3, zone.radius), 0, Math.PI * 2);
+        ctx.stroke();
+      }
       // Commander powers about to hit.
       for (const s of world.strikes) {
         if (world.tick >= s.impact || !controller.knowsStrike(s)) continue;

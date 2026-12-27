@@ -228,6 +228,8 @@ export interface HudSnapshot {
   /** Weather and light (v0.11): daylight 0 (night) .. 1 (day), vision multiplier. */
   conditions: { weather: string; dayTime: string; phase: string; daylight: number; vision: number };
   mission: string;
+  /** v0.30: a campaign mission with its own rules. */
+  scripted: boolean;
   mapName: string;
   paused: boolean;
   speed: number;
@@ -255,7 +257,7 @@ export interface HudSnapshot {
     title: string;
     ordered: boolean;
     index: number;
-    steps: { title: string; hint: string; done: boolean }[];
+    steps: { title: string; hint: string; done: boolean; progress: string | null }[];
   } | null;
   players: {
     name: string;
@@ -598,6 +600,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     time: Math.floor(w.tick / TICK_RATE),
     conditions: { weather: w.weather, dayTime: w.dayTime, phase: w.dayPhase(), daylight: w.daylight(), vision: w.visionMul() },
     mission: w.mission,
+    scripted: w.scripted,
     mapName: w.map.name,
     paused: c.paused,
     speed: c.speed,
@@ -650,6 +653,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
             title: s.title,
             hint: s.hint,
             done: c.objectives!.done[i],
+            progress: c.objectives!.done[i] ? null : (s.progress?.(w, pid) ?? null),
           })),
         }
       : null,

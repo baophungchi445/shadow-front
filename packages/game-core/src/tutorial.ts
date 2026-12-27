@@ -13,6 +13,8 @@ export interface TutorialStep {
   title: string;
   hint: string;
   done: (world: World, pid: PlayerId, ui: TutorialInput) => boolean;
+  /** v0.30: how far it is, e.g. "2/3". */
+  progress?: (world: World, pid: PlayerId) => string;
 }
 
 export const enemyOf = (world: World, pid: PlayerId) =>

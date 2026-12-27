@@ -22,6 +22,7 @@ import { canEscort, bridgeAt,
   powerLevel,
   type Strike,
   getMission,
+  type MissionDef,
   restoreWorld,
   saveWorld,
   ownWallAt,
@@ -61,6 +62,8 @@ export interface MatchResult {
   durationSec: number;
   mapName: string;
   mission: World['mission'];
+  /** v0.30: why a campaign mission was lost. */
+  failure?: string | null;
   /** Campaign mission id, if this was a campaign mission. */
   campaignMission: string | null;
   /** Survival only: waves that entered the map / total waves. */
@@ -222,6 +225,10 @@ export class GameController {
   private adaptations: { name: string; tactic: AiTactic; sec: number; remembered?: boolean }[] = [];
   /** Objectives shown in the HUD (tutorial and campaign missions only). */
   readonly objectives: ObjectiveTracker | null;
+  /** The campaign mission being played. */
+  readonly campaign: MissionDef | null;
+  /** Why the mission was lost. */
+  private failure: string | null = null;
   /** Title shown above the objectives. */
   readonly objectivesTitle: string;
 
@@ -243,12 +250,13 @@ export class GameController {
     // and the tutorial outpost is passive (its units only defend themselves).
     this.ais = s
       ? restoreAIs(this.world, s.ais)
-      : config.mission === 'tutorial'
+      : config.mission === 'tutorial' || getMission(config.campaignMission)?.passive
         ? []
         : this.world.players
             .filter((p) => p.isAI && !p.raider)
             .map((p) => new AICommander(this.world, p.id, { remembered: config.aiMemory }));
     const mission = getMission(config.campaignMission);
+    this.campaign = mission ?? null;
     this.objectives = mission
       ? missionTracker(mission)
       : config.mission === 'tutorial'
@@ -320,6 +328,7 @@ export class GameController {
       this.beforeTick?.();
       for (const ai of this.ais) ai.update();
       this.world.step();
+      if (this.world.winningTeam === null) this.campaign?.script?.(this.world, this.humanId);
       this.accumulator -= TICK_MS;
       steps++;
       this.handleEvents(this.world.drainEvents());
@@ -330,7 +339,14 @@ export class GameController {
 
   private updateObjectives(): void {
     const o = this.objectives;
-    if (!o || o.finished) return;
+    if (!o || o.finished || this.finished) return;
+    const failure = this.campaign?.failed?.(this.world, this.humanId);
+    if (failure && this.world.winningTeam === null) {
+      this.failure = failure;
+      this.message(failure, 'alert');
+      this.world.finish(this.world.players.find((p) => p.team !== this.team)!.team);
+      return;
+    }
     const done = o.update(this.world, this.humanId, { selectedOwnUnits: this.selectedOwnUnits().length });
     if (!done.length) return;
     const next = o.current;
@@ -344,6 +360,7 @@ export class GameController {
       'info',
     );
     this.sfx.play('built');
+    if (o.finished && this.world.scripted) this.world.finish(this.team);
   }
 
   private handleEvents(events: GameEvent[]): void {
@@ -450,6 +467,9 @@ export class GameController {
           this.ping(e.x, e.y);
           break;
         }
+        case 'radio':
+          this.message(e.text, 'info');
+          break;
         case 'commandPoint':
           if (e.player === this.humanId) {
             this.message('Command point earned — open the command tree', 'info');
@@ -605,6 +625,7 @@ export class GameController {
       : null;
     return {
       victory,
+      failure: this.failure,
       durationSec,
       summary: {
         victory,

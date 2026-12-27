@@ -739,6 +739,8 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(1.5, color, alpha * 0.6);
       g.strokeEllipse(s.x, s.y, r * 45, r * 22);
     };
+    const zone = c.campaign?.zone?.(world, c.humanId);
+    if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.7);
     if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
       target(at.x, at.y, powerStats(c.human, c.aiming).radius, 0xffc23a, 0.9);

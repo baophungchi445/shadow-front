@@ -40,6 +40,7 @@ export function ObjectivesPanel({ objectives }: { objectives: NonNullable<HudSna
             }
           >
             {s.done ? '✓' : i === index ? '▶' : '·'} {t(s.title)}
+            {s.progress && <span className="ml-1 font-bold tabular-nums text-warn-400">{s.progress}</span>}
           </li>
         ))}
       </ol>

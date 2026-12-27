@@ -98,6 +98,8 @@ export class World {
   readonly flags: Flag[] = [];
   /** v0.17: scratch timers for campaign objectives (e.g. when a forward base started being held). */
   readonly missionMarks = new Map<string, number>();
+  /** v0.30: a campaign mission decides who wins. */
+  readonly scripted: boolean;
   readonly captures = new Map<TeamId, number>();
   /** Domination score per team (domination mission only). */
   readonly scores = new Map<TeamId, number>();
@@ -145,6 +147,7 @@ export class World {
     });
     this.bridges = findBridges(this.map);
     this.mission = config.mission;
+    this.scripted = !!config.scripted;
     this.weather = config.weather && config.weather in WEATHER ? config.weather : 'clear';
     this.dayTime = config.dayTime === 'night' || config.dayTime === 'cycle' ? config.dayTime : 'day';
     this.unitCap = Math.max(0, Math.floor(config.unitCap ?? 0));
@@ -1246,7 +1249,23 @@ export class World {
     return units.length <= 6 && !units.some((u) => u.def.deploysTo);
   }
 
+  /** Ends the match (campaign missions with their own rules). */
+  finish(team: TeamId): void {
+    if (this.winningTeam !== null) return;
+    this.winningTeam = team;
+    this.emit({ type: 'gameOver', winningTeam: team });
+  }
+
   private checkVictory(): void {
+    if (this.scripted) {
+      for (const p of this.players) {
+        if (p.isAI || p.defeated || this.playerBuildings(p.id).length || this.playerUnits(p.id).length) continue;
+        p.defeated = true;
+        this.emit({ type: 'playerDefeated', player: p.id });
+        this.finish(this.players.find((o) => o.team !== p.team)?.team ?? -1);
+      }
+      return;
+    }
     const s = this.survival;
     for (const p of this.players) {
       if (p.defeated) continue;

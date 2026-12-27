@@ -236,6 +236,12 @@ function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, 
   };
 }
 
+/** A transport drops `troops` near (x, y) without anybody having paid or aimed for it (campaign). */
+export function airlift(world: World, pid: PlayerId, at: { x: number; y: number }, troops: UnitTypeId[]): void {
+  const strike = plan(world, world.players[pid], 'paradrop', { ...POWERS.paradrop.levels[0], troops }, at.x, at.y);
+  if (strike.blasts.length) world.strikes.push(strike);
+}
+
 // ---------------------------------------------------------------- every tick
 
 /** Charges every power whose building stands, and lets the strikes under way hit. */

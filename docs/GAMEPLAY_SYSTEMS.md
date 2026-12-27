@@ -109,6 +109,12 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - Missions unlock in order: 1 Boot Camp (tutorial, Desert Storm) → 2 Hold the River (Survival 6 waves, River Crossing) →
   3 Iron Fist (2v2 decapitation with an AI ally, Urban Conflict) → 4 Highland Siege (1v1 annihilation, Highland Pass).
   Progress is stored per browser (`shadow-front.campaign`).
+- **Several campaigns** (v0.30): `CAMPAIGNS`; missions unlock in order inside each. The Vietnam campaign is in `missionsVietnam.ts`. With `MatchConfig.scripted`
+  the mission alone decides: won when all objectives are complete, lost when `failed` gives a reason (or nothing of the player is left).
+  `script` runs after every tick and must be deterministic; it keeps its state in `World.missionMarks`, which is saved. `passive`: no AI commander.
+  `zone` is the marked circle, `TutorialStep.progress` the counter in the panel, the `radio` event a message.
+- `packages/game-ai/src/vietnam.sim.ts` plays every mission with simple players:
+  `MISSION=vn-night-raid SEEDS=1,2 npx vitest run -c vitest.sim.config.ts vietnam`.
 
 ## 5i. v0.6 additions
 

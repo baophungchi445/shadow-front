@@ -336,6 +336,8 @@ export class Overlay {
     // Umbrella of the selected missile defense.
     for (const e of this.ctrl.selected())
       if (e.kind === 'building' && e.def.interceptor && e.team === team) this.ground.ring(e.x, e.y, e.def.interceptor.range, 0.06 * k, 0x6fc3ff, 0.6);
+    const zone = this.ctrl.campaign?.zone?.(world, this.ctrl.humanId);
+    if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.55 + 0.2 * Math.sin(time * 3));
     for (const s of world.strikes) {
       if (world.tick >= s.impact || !this.ctrl.knowsStrike(s)) continue;
       const t = (world.tick - s.start) / (s.impact - s.start);
