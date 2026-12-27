@@ -128,7 +128,8 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
             </div>
             {sel.mining && (
               <div className={`mt-0.5 text-xs ${sel.mining.ore ? 'text-warn-400' : 'text-alert-500'}`}>
-                {t('+{n} credits/min', { n: sel.mining.perMinute })} ·{' '}
+                {t('+{n} credits/min', { n: sel.mining.perMinute })}
+                {sel.mining.speed > 1 && ` (×${sel.mining.speed.toFixed(2)})`} ·{' '}
                 {sel.mining.ore ? t('Ore left: {n}', { n: sel.mining.ore.toLocaleString() }) : t('Ore used up: deep mining')}
               </div>
             )}

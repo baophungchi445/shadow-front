@@ -9,7 +9,7 @@
 - **Fixed: anti-air sites stayed silent at night and in bad weather** because they could not see the helicopters shooting at them. They now have a radar of their own.
 - **Missile defences fire at aircraft on their own**: the Missile Defense Battery got anti-air missiles (11 tiles), the Missile Launcher can now hit aircraft too.
 - **Faster combat aircraft**: fighters +35%, bombers +70%, attack helicopters and gunships +30%; jets turn tighter to match.
-- **Order units without the money**: they wait in the queue (up to 20 per building) and are bought one by one as soon as there are credits.
+- **Order units without the money**: the factory starts at once and is paid bit by bit while it works. Out of credits it stops, and goes on as soon as there are more. Up to 20 per building; cancelling gives back what was paid.
 - **Mines work visibly**: ore travels up the conveyor, excavators dig, winding wheels and the kiln turn; slower without power or ore.
 - **Bridges can be destroyed and repaired** (Urban Conflict, River Crossing, Industrial Zone and own maps with roads over water): shell one with *Fire at spot* (Ctrl + right-click), bombs or a missile; it falls with everything on it and ships can pass. Click it with *Repair building* (up to 500 credits) or park an Engineer beside it (free). Bridges are models of their own in 3D.
 - **Troops defend on their own**: idle units within 12 tiles of anything under fire go after the attacker and return to their post afterwards (they used to react only to what they saw themselves). *Hold* keeps them in place.
@@ -21,6 +21,10 @@
 - **More factories, faster units**: every further Barracks, War Factory, Airfield or Naval Yard makes all of that type 30% faster (up to 5: ×2.2), besides having its own queue. The sidebar shows the speed.
 - **Cleaner selection**: selected units have one soft ring instead of two rings and a jagged rim; aircraft carry theirs with them in the air. Slimmer health bars.
 - **Explored ground stays bright** once your units have been there, also on the minimap. Enemies there still show only while one of yours sees them.
+- **More extractors, more from each**: every further extractor makes all of them earn 15% more (up to 5: ×1.6) without using up more ore. The extractor panel shows it.
+- **Kamikaze drones dive by themselves** on enemies within 6 tiles, waiting or in passing, and speed up on the way down. *Hold* keeps them waiting.
+- **Air defence no longer swats bombers**: SAM Sites and Missile Defense hit aircraft 28% less hard; bombers have twice the health (1400, B-2 1300), strike jets and helicopters 25–47% more. Several sites together still bring them down. Jets hit other aircraft 30% harder, so they still win against helicopters.
+- **Only missiles hit aircraft**: SAM Sites, Missile Defense, Missile Launchers, jets and attack helicopters. Infantry, machine guns, autocannons, bunkers and gunboats no longer can. AI commanders build a SAM Site as soon as they have seen an aircraft.
 - **Repair buttons** in the sidebar: *Repair building* turns the mouse into a wrench, *Repair all* repairs everything that is damaged.
 - **New sounds**: twelve weapon sounds instead of five, layered explosions, left / right placement, distance muffling, and engines for tracks, wheels, jets, rotors, drones and ships.
 - **Voices**: units answer when selected and ordered, in the language of their nation when the browser has such a voice (else in English); an announcer reads the most important messages. New *Voice volume* setting.

@@ -465,12 +465,15 @@ export class EntityRenderer {
     return u.def.kamikaze ? h * this.dive(u) : h;
   }
 
-  /** Kamikaze drones come down on their target over the last tiles: 1 = cruising, 0.2 = about to hit. */
+  /** Kamikaze drones come down on their target over the last tiles: 1 = cruising, 0.15 = about to hit. */
   private dive(u: Unit): number {
     const o = u.order;
     const t = this.world.get(u.targetId);
     const at = o.type === 'attackGround' ? o : t;
-    return at ? Math.min(1, Math.max(0.2, (Math.hypot(at.x - u.x, at.y - u.y) - 0.6) / 3)) : 1;
+    if (!at) return 1;
+    // Down to the edge of a building, not to its middle inside the walls.
+    const edge = t?.kind === 'building' && at === t ? Math.min(t.w, t.h) / 2 : 0;
+    return Math.min(1, Math.max(0.15, (Math.hypot(at.x - u.x, at.y - u.y) - edge - 0.5) / 3.5));
   }
 
   update(alpha: number, time: number, camera: THREE.Camera): void {
@@ -505,7 +508,7 @@ export class EntityRenderer {
           lift = share * share * (3 - 2 * share);
           const stand = lift < 1 ? this.belly(this.modelOf(u)) + this.apron(u, x, y) : 0;
           h = Math.max(0, this.terrain.heightAt(x, y)) + stand * (1 - lift) + (this.altitude(u) + Math.sin(time * 1.7 + u.id) * 0.06) * lift;
-          if (u.def.kamikaze) pitch = this.dive(u) < 1 ? -0.7 : 0;
+          if (u.def.kamikaze) pitch = -0.9 * Math.min(1, (1 - this.dive(u)) * 4);
           else if (isPlane(u.def)) {
             // Nose up while climbing and just before touching down.
             if (f && f.alt > 0 && f.alt < 1) pitch = f.phase === 'final' ? 0.1 : 0.32 * Math.sin(Math.PI * Math.min(1, share * 1.1));

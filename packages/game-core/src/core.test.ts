@@ -143,7 +143,7 @@ describe('World', () => {
     expect(w.placementError(0, 'power-plant', 40, 40)).not.toBeNull();
   });
 
-  it('queues units without money and buys them one by one when there is some (v0.30)', () => {
+  it('queues units without money and pays for them bit by bit while they are built (v0.30)', () => {
     const w = new World(config());
     const p = w.players[0];
     const hq = w.playerBuildings(0)[0];
@@ -167,11 +167,37 @@ describe('World', () => {
     broke(UNITS.rifleman.buildTime * 3);
     expect(w.playerUnits(0).length).toBe(count + 1);
     expect([b.queue.length, b.queueProgress]).toEqual([1, 0]);
-    p.credits = cost;
+    // A third of the price is enough to start; out of money the work stops where it is.
+    const spent = p.stats.creditsSpent;
+    p.credits = cost / 3;
     w.step();
-    expect(b.unpaid).toBe(0);
-    expect(p.credits).toBeLessThan(cost);
-    broke(UNITS.rifleman.buildTime + 2);
+    expect(b.queueProgress).toBeGreaterThan(0);
+    for (let i = 0; i < 1000 && p.credits > 5; i++) w.step();
+    broke(100);
+    const share = b.queueProgress / UNITS.rifleman.buildTime;
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.6);
+    expect(b.paidIn).toBeCloseTo(cost * share, 3);
+    // Cancelling gives back what went in.
+    p.credits = 0;
+    const paidIn = b.paidIn!;
+    w.issue({ type: 'cancel', player: 0, producer: b.id });
+    expect([b.queue.length, b.queueProgress, b.paidIn, b.unpaid]).toEqual([0, 0, 0, 0]);
+    expect(p.credits).toBeCloseTo(paidIn, 3);
+    expect(p.stats.creditsSpent).toBeCloseTo(spent, 3);
+    // With enough money coming in it is finished in the normal time, for exactly its price.
+    p.credits = 0;
+    expect(buy(true)).toBe(true);
+    p.credits = 1000;
+    let ticks = 0;
+    const income = p.stats.creditsEarned;
+    while (b.queue.length && ticks < 1000) {
+      w.step();
+      ticks++;
+    }
+    expect(ticks).toBe(UNITS.rifleman.buildTime);
+    expect(1000 + p.stats.creditsEarned - income - p.credits).toBeCloseTo(cost, 3);
+    expect([b.unpaid, b.paidIn]).toEqual([0, 0]);
     expect(w.playerUnits(0).length).toBe(count + 2);
   });
 

@@ -19,7 +19,8 @@ All numbers live in `packages/game-data`. This document defines rules, not balan
 
 - **Credits**: starting amount from match settings. Income from **Resource Extractors** built on/adjacent to `ore` tiles (ore within 5 tiles; each field has finite credits, then deep mining keeps 40%, v0.30) plus a small HQ trickle.
 - **Power**: Power Plants produce, other buildings consume. When `consumed > produced` the team is in **low power**: production and construction speed ×0.5, defenses fire at ×0.5 rate.
-- Costs are deducted when production/construction is queued; cancel refunds in full.
+- Costs are deducted when production/construction is queued; cancel refunds in full. Units ordered without enough credits (`produce` with
+  `wait`, v0.30) are paid for bit by bit while they are built; without credits the work stops until there are more.
 
 ## 4. Buildings
 
@@ -327,6 +328,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 `productionSpeed` (systems/economy.ts): finished producers of one type work at 1 + 0.3 × (count − 1), counting at most 5 (×2.2).
 Each keeps its own queue, so two factories with orders deliver 2 × 1.3 = 2.6 times as much as one. Same rule for the AI.
+Extractors likewise earn 15% more for each further one (×1.6 with 5); the extra credits use up no ore.
 
 ## Bridges (v0.30)
 
@@ -349,3 +351,9 @@ when they have more than 1500 credits.
 
 `WeaponDef.volley` (`shots`, `interval`, `spread`): each attack launches all rounds one after another at random spots in the circle
 around the target; `damage` is per rocket and the reload counts from the first one.
+
+## Air war (v0.30)
+
+- Only missiles and guided rockets of buildings (SAM Site, Missile Defense, Missile Launcher) and aircraft reach aircraft; infantry,
+  guns and ships do not (`canTargetAir`). SAM Site and Missile Defense use 1.3 instead of the table's 1.8 against aircraft.
+- Kamikaze drones on idle or a plain move dive on enemies within 6 tiles (`kamikazeRadius`), 60% faster over the last 4; *Hold* stops it.

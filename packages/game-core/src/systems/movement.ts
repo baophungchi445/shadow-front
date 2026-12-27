@@ -273,6 +273,13 @@ export function turnToward(from: number, to: number, maxStep: number): number {
   return from + Math.sign(d) * maxStep;
 }
 
+/** A one-way drone on the last tiles to its target. */
+function diving(world: World, u: Unit): boolean {
+  if (!u.def.kamikaze) return false;
+  const at = u.order.type === 'attackGround' ? u.order : world.get(u.targetId);
+  return !!at && Math.hypot(at.x - u.x, at.y - u.y) < BALANCE.diveDistance;
+}
+
 export function updateMovement(world: World): void {
   const units = world.units();
   const carriers = new Set(world.flags.map((f) => f.carrier).filter((id) => id !== null));
@@ -310,7 +317,7 @@ export function updateMovement(world: World): void {
     const boost = world.buffOf(u)?.speed ?? 1;
     // Whoever has a speed boost leaves the formation behind.
     const cap = u.order.type === 'move' && u.order.speed && boost <= 1 ? u.order.speed : Infinity;
-    const base = (world.isSuppressed(u) ? u.speed * BALANCE.suppressedSpeed : u.speed) * world.weatherSpeed(u) * boost;
+    const base = (world.isSuppressed(u) ? u.speed * BALANCE.suppressedSpeed : u.speed) * world.weatherSpeed(u) * boost * (diving(world, u) ? BALANCE.diveSpeed : 1);
     const speed = Math.min(cap, carriers.has(u.id) ? base * BALANCE.flagCarrierSpeed : base);
     // Jets fly curves instead of turning on the spot.
     if (jet && d > 3) {

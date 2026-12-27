@@ -25,13 +25,13 @@ export const ABILITIES: Record<UnitTypeId, AbilityDef> = {
   },
   'at-soldier': {
     name: 'Tandem Rocket',
-    description: 'One heavy rocket with extra range against a vehicle, aircraft or building.',
+    description: 'One heavy rocket with extra range against a vehicle or building.',
     target: 'point',
     cooldown: 25 * S,
     range: 8,
     radius: 0.6,
     barrage: {
-      weapon: shells({ type: 'rocket', damage: 170, projectileSpeed: 0.55, canTargetAir: true, cooldown: 50 }),
+      weapon: shells({ type: 'rocket', damage: 170, projectileSpeed: 0.55, canTargetAir: false, cooldown: 50 }),
       shots: 1,
       interval: 1,
       homing: true,

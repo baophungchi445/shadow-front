@@ -20,7 +20,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
     replaces: replaces ? from : undefined,
   });
   // Fighters that also strike the ground carry bombs and guided missiles for it.
-  const strike: Partial<WeaponDef> = { damage: 50, canTargetGround: true, splash: 1, vs: { infantry: 1.4, light: 2.2, heavy: 2.2, building: 2 } };
+  const strike: Partial<WeaponDef> = { damage: 50, canTargetGround: true, splash: 1, vs: { infantry: 1.4, light: 2.2, heavy: 2.2, building: 2, air: 2.3 } };
   const elite = (id: NationUnitId, changes: Changes) => make(id, 'ranger', changes, false);
   return {
     // -------------------------------------------------------------- United States
@@ -39,7 +39,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'usa',
       cost: 1350,
       buildTime: 310,
-      weapon: { damage: 66, range: 8.5 },
+      weapon: { damage: 86, range: 8.5 },
     }),
     'ah64-apache': make('ah64-apache', 'attack-helicopter', {
       name: 'AH-64 Apache',
@@ -47,7 +47,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'usa',
       cost: 1500,
       buildTime: 340,
-      hp: 520,
+      hp: 650,
       weapon: { damage: 66 },
     }),
     'b2-spirit': make('b2-spirit', 'bomber', {
@@ -56,7 +56,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'usa',
       cost: 2400,
       buildTime: 480,
-      hp: 620,
+      hp: 1300,
       weapon: { damage: 250, splash: 2 },
     }),
     'navy-seal': elite('navy-seal', {
@@ -88,7 +88,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'russia',
       cost: 1480,
       buildTime: 330,
-      hp: 500,
+      hp: 620,
       speed: 0.215,
     }),
     'tos1a-solntsepyok': make('tos1a-solntsepyok', 'mobile-artillery', {
@@ -136,7 +136,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'china',
       cost: 1120,
       buildTime: 260,
-      hp: 400,
+      hp: 500,
     }),
     'phl16-mlrs': make('phl16-mlrs', 'mobile-artillery', {
       name: 'PHL-16 Rocket Artillery',
@@ -171,7 +171,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'uk',
       cost: 1200,
       buildTime: 280,
-      weapon: { damage: 50, cooldown: 28 },
+      weapon: { damage: 65, cooldown: 28 },
     }),
     'aw159-wildcat': make('aw159-wildcat', 'attack-helicopter', {
       name: 'AW159 Wildcat',
@@ -179,13 +179,13 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'uk',
       cost: 1200,
       buildTime: 275,
-      hp: 400,
+      hp: 500,
       speed: 0.234,
       vision: 10,
     }),
     ajax: make('ajax', 'recon-vehicle', {
       name: 'Ajax',
-      description: 'United Kingdom. Armored scout on tracks with a 40 mm cannon. Also fires at aircraft.',
+      description: 'United Kingdom. Armored scout on tracks with a 40 mm cannon.',
       faction: 'uk',
       cost: 750,
       buildTime: 220,
@@ -220,6 +220,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'france',
       cost: 1250,
       buildTime: 290,
+      hp: 560,
       weapon: strike,
     }),
     'tiger-had': make('tiger-had', 'attack-helicopter', {
@@ -228,7 +229,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'france',
       cost: 1350,
       buildTime: 305,
-      hp: 410,
+      hp: 510,
       speed: 0.208,
       weapon: { range: 6.7 },
     }),
@@ -268,7 +269,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'vietnam',
       cost: 1300,
       buildTime: 300,
-      hp: 420,
+      hp: 600,
       speed: 0.304,
       weapon: strike,
     }),
@@ -278,7 +279,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'vietnam',
       cost: 1450,
       buildTime: 330,
-      hp: 540,
+      hp: 680,
       speed: 0.176,
       transport: { capacity: 4 },
     }),

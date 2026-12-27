@@ -22,7 +22,7 @@ export type Command =
   | { type: 'retreat'; player: PlayerId; units: EntityId[] }
   /** `facing` (v0.12): side of the front (exit / rally side): 0 = +y, 1 = +x, 2 = −y, 3 = −x; default 0. */
   | { type: 'build'; player: PlayerId; building: BuildingTypeId; tx: number; ty: number; facing?: number }
-  /** `wait` (v0.30): without enough credits the unit is queued unpaid and bought once its turn comes and there is money. */
+  /** `wait` (v0.30): without enough credits the unit is queued unpaid and paid for bit by bit while it is built; the work stops while there is no money. */
   | { type: 'produce'; player: PlayerId; producer: EntityId; unit: UnitTypeId; wait?: boolean }
   /** Takes the last queued unit out, or the last one of type `unit` (v0.30); refunded in full. */
   | { type: 'cancel'; player: PlayerId; producer: EntityId; unit?: UnitTypeId }

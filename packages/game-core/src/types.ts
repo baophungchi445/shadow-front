@@ -209,6 +209,8 @@ export interface Building extends EntityBase {
   oreTiles: number[];
   /** v0.30: how many units at the end of `queue` are not paid for yet. */
   unpaid?: number;
+  /** v0.30: credits already put into the first unit in the queue while it is being paid for bit by bit. */
+  paidIn?: number;
   /** v0.30: extractor whose ore is used up. */
   dry?: boolean;
   /** Technology being researched here (Research Center only). */

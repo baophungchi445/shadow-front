@@ -1,4 +1,4 @@
-import { BALANCE, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
+import { BALANCE, BUILDINGS, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { World } from '../world';
 import type { Building, Unit } from '../types';
@@ -36,11 +36,12 @@ export function updateConstruction(world: World): void {
   }
 }
 
-/** v0.30: how much faster a player's producers of this type work because there are several of them. */
+/** v0.30: how much faster a player's producers (or extractors) of this type work because there are several of them. */
 export function productionSpeed(world: World, player: number, type: BuildingTypeId): number {
   let n = 0;
   for (const b of world.playerBuildings(player)) if (b.type === type && b.complete) n++;
-  return 1 + BALANCE.producerBonus * Math.max(0, Math.min(BALANCE.producerMax, n) - 1);
+  const bonus = BUILDINGS[type].needsOre ? BALANCE.extractorBonus : BALANCE.producerBonus;
+  return 1 + bonus * Math.max(0, Math.min(BALANCE.producerMax, n) - 1);
 }
 
 /** Advances production queues and spawns finished units at the producer's exit. */
@@ -49,16 +50,21 @@ export function updateProduction(world: World): void {
     if (!b.complete || b.queue.length === 0) continue;
     const type = b.queue[0];
     const def = UNITS[type];
-    // Nothing in front is paid for: buy the next one as soon as there is money.
-    if (b.unpaid === b.queue.length) {
+    let step = Math.min(def.buildTime - b.queueProgress, world.powerFactor(b.owner) * productionSpeed(world, b.owner, b.type));
+    // Not paid for at the order: pay for each bit of work, as far as the money goes.
+    const paying = b.unpaid === b.queue.length;
+    if (paying && step > 0) {
       const p = world.players[b.owner];
-      const cost = world.unitCost(b.owner, type);
-      if (p.credits < cost) continue;
-      p.credits -= cost;
-      p.stats.creditsSpent += cost;
-      b.unpaid--;
+      const rate = world.unitCost(b.owner, type) / def.buildTime;
+      if (p.credits < rate * step) step = Math.max(0, p.credits) / rate;
+      const pay = Math.min(p.credits, rate * step);
+      p.credits -= pay;
+      p.stats.creditsSpent += pay;
+      b.paidIn = (b.paidIn ?? 0) + pay;
     }
-    b.queueProgress = Math.min(def.buildTime, b.queueProgress + world.powerFactor(b.owner) * productionSpeed(world, b.owner, b.type));
+    b.queueProgress += step;
+    // Many small steps do not add up to the exact time.
+    if (def.buildTime - b.queueProgress < 1e-6) b.queueProgress = def.buildTime;
     if (b.queueProgress < def.buildTime) continue;
 
     const exit = frontOf(b, 0.5);
@@ -87,6 +93,10 @@ export function updateProduction(world: World): void {
     }
     b.queue.shift();
     b.queueProgress = 0;
+    if (paying) {
+      b.unpaid!--;
+      b.paidIn = 0;
+    }
     const u = world.createUnit(b.owner, type, sx, sy);
     world.players[b.owner].stats.unitsBuilt++;
     world.unitStat(b.owner, type).built++;
@@ -121,7 +131,9 @@ function fullIncome(world: World, b: Building): number {
 
 /** v0.30: credits per second a building brings in right now. */
 export function buildingIncome(world: World, b: Building): number {
-  return b.complete ? fullIncome(world, b) * (b.dry ? BALANCE.deepMining : 1) : 0;
+  if (!b.complete) return 0;
+  const together = b.def.needsOre ? productionSpeed(world, b.owner, b.type) : 1;
+  return fullIncome(world, b) * (b.dry ? BALANCE.deepMining : 1) * together;
 }
 
 /** v0.30: credits per second of a player: buildings and strategic points. */
@@ -152,7 +164,7 @@ export function updateEconomy(world: World): void {
         world.emit({ type: 'oreDry', id: b.id, player: b.owner });
       }
       // Deep mining: slower, but it never stops.
-      amount = Math.max(got, amount * BALANCE.deepMining);
+      amount = Math.max(got, amount * BALANCE.deepMining) * productionSpeed(world, b.owner, b.type);
     }
     p.credits += amount;
     p.stats.creditsEarned += amount;

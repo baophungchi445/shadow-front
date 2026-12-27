@@ -27,6 +27,12 @@ export const BALANCE = {
   /** v0.30: every further finished producer of the same type makes all of them this much faster, counting up to `producerMax`. */
   producerBonus: 0.3,
   producerMax: 5,
+  /** v0.30: the same for the income of extractors; the extra credits use up no ore. */
+  extractorBonus: 0.15,
+  /** v0.30: kamikaze drones dive by themselves on enemies this close, and speed up over the last tiles. */
+  kamikazeRadius: 6,
+  diveDistance: 4,
+  diveSpeed: 1.6,
   /** Max items per production queue. */
   maxQueue: 20,
   /** Ticks between fog-of-war recomputation. */

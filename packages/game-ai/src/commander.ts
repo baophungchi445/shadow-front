@@ -513,10 +513,11 @@ export class AICommander {
     )
       return 'missile-defense';
     if (defenses < this.pers.defenses)
-      return this.seenArmor.air > 2 && this.count('sam-site') <= this.count('defense-turret')
+      return this.seenArmor.air > 0 && this.count('sam-site') <= this.count('defense-turret')
         ? 'sam-site'
         : 'defense-turret';
-    if (this.seenArmor.air > 3 && this.count('sam-site') < 2) return 'sam-site';
+    // Only missiles reach aircraft (v0.30), so the first one seen already calls for a site.
+    if (this.seenArmor.air > 0 && this.count('sam-site') < (this.seenArmor.air > 3 ? 2 : 1)) return 'sam-site';
     if (this.adapt.has('air') && this.count('sam-site') < 3) return 'sam-site';
     if (this.count('war-factory') < 1) return 'war-factory';
     // The faction's own building (two derricks for the Desert Corps: they are its extra economy).

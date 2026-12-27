@@ -51,6 +51,7 @@ function ownedBuilding(world: World, player: PlayerId, id: EntityId): Building |
 export function saleValue(world: World, b: Building): number {
   let refund = Math.round(b.def.cost * BALANCE.sellRefund * (b.hp / b.maxHp));
   for (const u of b.queue.slice(0, b.queue.length - (b.unpaid ?? 0))) refund += world.unitCost(b.owner, u);
+  refund += Math.floor(b.paidIn ?? 0);
   if (b.research) refund += RESEARCH[b.research.id].cost;
   if (b.upgrading !== null) refund += b.def.upgrade?.cost ?? 0;
   if (b.unitUpgrade) refund += unitUpgradeCost(b.unitUpgrade.unit);
@@ -344,6 +345,12 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (at === 0) b.queueProgress = 0;
       if (at >= paid) {
         b.unpaid!--;
+        // The first one may be half paid.
+        if (at === 0 && b.paidIn) {
+          world.players[cmd.player].credits += b.paidIn;
+          world.players[cmd.player].stats.creditsSpent -= b.paidIn;
+          b.paidIn = 0;
+        }
         return ok;
       }
       const cost = world.unitCost(cmd.player, unit);

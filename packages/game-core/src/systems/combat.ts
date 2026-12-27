@@ -288,7 +288,19 @@ function alarmTarget(world: World, u: Unit, weapon: WeaponDef): Entity | null {
   return null;
 }
 
+/** v0.30: a one-way drone flying past or waiting near an enemy dives on it. Returns true once it has picked one. */
+function autoDive(world: World, u: Unit, weapon: WeaponDef): boolean {
+  const { type } = u.order;
+  if (type !== 'idle' && (type !== 'move' || (u.order.type === 'move' && u.order.attackMove))) return false;
+  const t = acquireTarget(world, u, weapon, BALANCE.kamikazeRadius);
+  if (!t) return false;
+  u.order = { type: 'attack', target: t.id };
+  u.targetId = t.id;
+  return true;
+}
+
 function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
+  if (u.def.kamikaze && !u.expiresTick) autoDive(world, u, weapon);
   const order = u.order;
   if (order.type !== 'idle' && order.type !== 'attack') u.hunt = null;
   switch (order.type) {
@@ -332,7 +344,8 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     return;
   }
 
-  // A drone standing by waits for orders; one from a swarm looks for something to hit until its fuel is gone.
+  // A drone standing by only takes what comes close (see autoDive); one from a swarm looks for something to hit until its
+  // fuel is gone.
   if (u.def.kamikaze && order.type !== 'move' && !u.expiresTick) return;
   // A jet that is done flies home.
   if (u.flight?.home) return;

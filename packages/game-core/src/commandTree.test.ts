@@ -129,13 +129,32 @@ describe('paradrop', () => {
 });
 
 describe('kamikaze drones', () => {
-  it('blow up with their target when ordered, and wait otherwise', () => {
+  it('dive by themselves on enemies nearby, also in passing, but not on Hold or far away', () => {
+    const w = new World(config());
+    const c = openArea(w);
+    const foe = w.createUnit(1, 'mcv', c.x + 5, c.y);
+    foe.stunnedUntil = 1e9;
+    const held = w.createUnit(0, 'kamikaze-drone', c.x + 1, c.y);
+    w.issue({ type: 'hold', player: 0, units: [held.id] });
+    const waiting = w.createUnit(0, 'kamikaze-drone', c.x - 3, c.y);
+    run(w, 60);
+    expect([held.dead, waiting.dead, foe.hp]).toEqual([false, false, foe.maxHp]);
+    // A plain move past the enemy is enough.
+    w.issue({ type: 'move', player: 0, units: [waiting.id], x: c.x + 1, y: c.y - 3 });
+    run(w, 80);
+    expect(waiting.dead).toBe(true);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(held.dead).toBe(false);
+  });
+
+  it('blow up with their target when ordered, and wait on Hold', () => {
     const w = new World(config());
     const c = openArea(w);
     const foe = w.createUnit(1, 'recon-vehicle', c.x + 3, c.y);
     foe.hp = 100;
     foe.stunnedUntil = 1e9;
     const d = w.createUnit(0, 'kamikaze-drone', c.x, c.y);
+    w.issue({ type: 'hold', player: 0, units: [d.id] });
     run(w, 60);
     expect(d.dead || foe.dead).toBe(false);
     expect(w.issue({ type: 'attack', player: 0, units: [d.id], target: foe.id }).ok).toBe(true);

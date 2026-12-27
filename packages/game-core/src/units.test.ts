@@ -175,6 +175,41 @@ describe('extractors (v0.30)', () => {
   });
 });
 
+describe('several extractors (v0.30)', () => {
+  it('earn more each, without using up more ore', () => {
+    const run = (count: number) => {
+      const w = new World({
+        mapId: 'desert-storm',
+        mission: 'annihilation',
+        startingCredits: 0,
+        seed: 3,
+        slots: [
+          { kind: 'human', name: 'A', faction: 'vietnam', team: 0 },
+          { kind: 'human', name: 'B', faction: 'eastern', team: 1 },
+        ],
+      });
+      const hq = w.playerBuildings(0)[0];
+      for (let i = 0; i < 3; i++) w.createBuilding(0, 'power-plant', hq.tx + i * 3, hq.ty + 5, true);
+      const ore = w.map.tiles.indexOf('ore');
+      const [x, y] = [ore % w.map.width, Math.floor(ore / w.map.width) - 2];
+      for (let i = 0; i < count; i++) w.createBuilding(0, 'resource-extractor', x + (i % 3) * 2, y + 2 * Math.floor(i / 3), true);
+      w.step();
+      const left = () => w.oreRemaining.reduce((s, v) => s + v, 0);
+      const before = [w.players[0].credits, left()];
+      const promised = playerIncome(w, 0);
+      for (let i = 0; i < 200; i++) w.step();
+      const earned = w.players[0].credits - before[0];
+      expect(earned / 10).toBeCloseTo(promised, 1);
+      return { mined: earned / 10 - 4, used: (before[1] - left()) / 10 };
+    };
+    const [one, three, six] = [1, 3, 6].map(run);
+    expect(one.mined).toBeCloseTo(25, 1);
+    expect(three.mined).toBeCloseTo(25 * 3 * 1.3, 1);
+    expect(six.mined).toBeCloseTo(25 * 6 * 1.6, 1);
+    expect(three.used).toBeCloseTo(75, 1);
+  });
+});
+
 describe('anti-air buildings (v0.30)', () => {
   const attack = (type: 'sam-site' | 'missile-defense' | 'missile-launcher' | 'defense-turret', plane: 'bomber' | 'attack-helicopter', power: boolean) => {
     const w = new World({

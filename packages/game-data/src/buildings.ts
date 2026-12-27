@@ -53,7 +53,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     needsOre: true,
     hotkey: 'E',
     description:
-      'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%.',
+      'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%. Every further extractor makes all of them earn 15% more (up to 5).',
   },
   barracks: {
     id: 'barracks',
@@ -180,6 +180,8 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     requires: ['barracks'],
     weapon: {
       type: 'missile',
+      // Weaker than the table (1.8): one cheap site must not bring down a bomber on its first run.
+      vs: { air: 1.3 },
       damage: 70,
       range: 10,
       cooldown: 40,
@@ -256,6 +258,8 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     requires: ['radar-station'],
     weapon: {
       type: 'missile',
+      // Weaker than the table (1.8): one cheap site must not bring down a bomber on its first run.
+      vs: { air: 1.3 },
       damage: 80,
       range: 11,
       cooldown: 45,
@@ -315,7 +319,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
       cooldown: 18,
       projectileSpeed: 1.3,
       canTargetGround: true,
-      canTargetAir: true,
+      canTargetAir: false,
     },
     upgrade: { cost: 400, time: 300, hp: 1.6 },
     hotkey: 'K',

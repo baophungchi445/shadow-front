@@ -106,19 +106,20 @@ function productionTabs(c: GameController): ProductionTab[] {
         return { type: t, name: def.name, cost, available: reason === null, reason, queued };
       });
     const queue = ready.flatMap((b) =>
-      b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id, waiting: waits(b, i) })),
+      b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id, waiting: waits(c, b, i) })),
     );
     return { producer, count: ready.length, speed: productionSpeed(w, pid, producer), options, queue };
   });
 }
 
-/** Not paid for yet. */
-const waits = (b: Building, i: number): boolean => i >= b.queue.length - (b.unpaid ?? 0);
+/** Not paid for yet; the first one is being paid for, so it only waits while there is no money. */
+const waits = (c: GameController, b: Building, i: number): boolean =>
+  i >= b.queue.length - (b.unpaid ?? 0) && (i > 0 || c.world.players[b.owner].credits < 1);
 
 export interface QueueItem {
   type: UnitTypeId;
   progress: number;
-  /** v0.30: queued without money; bought when it is its turn. */
+  /** v0.30: queued without money; paid for while it is built. */
   waiting: boolean;
 }
 
@@ -165,7 +166,7 @@ export type SelectionInfo =
       repairing: boolean;
       damaged: boolean;
       /** v0.30: extractors: credits per minute and ore left in reach. */
-      mining: { perMinute: number; ore: number } | null;
+      mining: { perMinute: number; ore: number; speed: number } | null;
       /** Credits returned if sold now (null when it cannot be sold). */
       sellValue: number | null;
       /** Bunkers: garrison / capacity. */
@@ -378,7 +379,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
         progress: b.progress,
         description: b.def.description,
         queue: own
-          ? b.queue.map((t, i) => ({ type: t, progress: i === 0 ? b.queueProgress / UNITS[t].buildTime : 0, waiting: waits(b, i) }))
+          ? b.queue.map((t, i) => ({ type: t, progress: i === 0 ? b.queueProgress / UNITS[t].buildTime : 0, waiting: waits(c, b, i) }))
           : [],
         options: own ? options : [],
         unitUpgrades:
@@ -453,6 +454,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
           own && b.complete && b.def.needsOre
             ? {
                 perMinute: Math.round(buildingIncome(w, b) * 60),
+                speed: productionSpeed(w, b.owner, b.type),
                 ore: Math.round(b.oreTiles.reduce((s, i) => s + w.oreRemaining[i], 0)),
               }
             : null,

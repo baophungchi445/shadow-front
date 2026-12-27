@@ -204,11 +204,11 @@ describe('unit abilities', () => {
   it('the tandem rocket follows its target', () => {
     const { w, at, x0, y0 } = field();
     const s = at(0, 'at-soldier', 3);
-    const heli = at(1, 'transport-helicopter', 9);
+    const car = at(1, 'light-tank', 9);
     run(w, 5);
-    expect(use(w, s, heli.x, heli.y, heli.id).ok).toBe(true);
-    w.issue({ type: 'move', player: 1, units: [heli.id], x: x0 + 9, y: y0 + 1 });
+    expect(use(w, s, car.x, car.y, car.id).ok).toBe(true);
+    w.issue({ type: 'move', player: 1, units: [car.id], x: x0 + 9, y: y0 + 1 });
     run(w, 40);
-    expect(heli.maxHp - heli.hp).toBeGreaterThan(100);
+    expect(car.maxHp - car.hp).toBeGreaterThan(100);
   });
 });

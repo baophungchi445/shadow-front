@@ -4,12 +4,12 @@ export const VI_DATA: Record<string, string> = {
   Rifleman: 'Lính súng trường',
   'Cheap infantry. Strong vs infantry, weak vs armor.': 'Bộ binh rẻ. Mạnh với bộ binh, yếu với xe bọc thép.',
   'Anti-Tank Soldier': 'Lính chống tăng',
-  'Rocket infantry. Strong vs vehicles and helicopters.': 'Bộ binh mang rocket. Mạnh với xe và trực thăng.',
+  'Rocket infantry. Strong vs vehicles.': 'Bộ binh mang rocket. Mạnh với xe.',
   'Recon Vehicle': 'Xe trinh sát',
   'Fast light vehicle for scouting and raiding.': 'Xe nhẹ, nhanh, dùng để trinh sát và đánh tập kích.',
   APC: 'Xe thiết giáp chở quân',
-  'Armored carrier with heavy machine gun. Carries 5 infantry. Anti-infantry, light anti-air.':
-    'Xe bọc thép có súng máy hạng nặng. Chở 5 bộ binh. Chống bộ binh, phòng không nhẹ.',
+  'Armored carrier with heavy machine gun. Carries 5 infantry. Anti-infantry.':
+    'Xe bọc thép có súng máy hạng nặng. Chở 5 bộ binh. Chống bộ binh.',
   'Main Battle Tank': 'Xe tăng chủ lực',
   'Core battle tank. Strong vs vehicles and buildings; its shells also hit enemies around the target.': 'Xe tăng chủ lực. Mạnh với xe và công trình; đạn nổ lan trúng cả địch đứng quanh mục tiêu.',
   'Heavy Tank': 'Xe tăng hạng nặng',
@@ -41,8 +41,8 @@ export const VI_DATA: Record<string, string> = {
   'Desert Corps only. Fast raider tank for flanking and harassment.':
     'Chỉ Quân đoàn Sa mạc. Xe tăng nhanh để đánh vu hồi và quấy rối.',
   'Infantry Fighting Vehicle': 'Xe chiến đấu bộ binh',
-  'Iron Republic only. Armored autocannon carrier, also fires at aircraft.':
-    'Chỉ Cộng hòa Sắt. Xe bọc thép có pháo tự động, bắn được cả máy bay.',
+  'Iron Republic only. Armored autocannon carrier.':
+    'Chỉ Cộng hòa Sắt. Xe bọc thép có pháo tự động.',
   'Transport Helicopter': 'Trực thăng vận tải',
   'Unarmed. Flies 6 infantry over any terrain; unload anywhere on open ground.':
     'Không vũ khí. Chở 6 bộ binh bay qua mọi địa hình; thả quân ở bất kỳ chỗ đất trống nào.',
@@ -59,8 +59,8 @@ export const VI_DATA: Record<string, string> = {
   'Strikes ground targets 20 tiles away with incendiary missiles. Needs spotters (radar, scouts) to see that far; helpless up close.':
     'Bắn tên lửa gây cháy vào mục tiêu mặt đất cách 20 ô. Cần radar / trinh sát để thấy xa; không tự vệ được khi bị áp sát.',
   'Patrol Boat': 'Tàu tuần tra',
-  'Fast gunboat. Machine guns hit infantry, light vehicles and aircraft; depth charges and sonar hunt submarines. Water only.':
-    'Pháo hạm nhanh. Súng máy bắn bộ binh, xe nhẹ và máy bay; bom chìm và sonar săn tàu ngầm. Chỉ đi trên nước.',
+  'Fast gunboat. Machine guns hit infantry and light vehicles; depth charges and sonar hunt submarines. Water only.':
+    'Pháo hạm nhanh. Súng máy bắn bộ binh và xe nhẹ; bom chìm và sonar săn tàu ngầm. Chỉ đi trên nước.',
   'Landing Craft': 'Tàu đổ bộ',
   'Unarmed transport: 6 seats (infantry 1, vehicle 3). Unload (U) next to a beach.':
     'Tàu chở quân không vũ khí: 6 chỗ (bộ binh 1, xe 3). Thả quân (U) cạnh bãi biển.',
@@ -78,8 +78,8 @@ export const VI_DATA: Record<string, string> = {
   'Power Plant': 'Nhà máy điện',
   'Generates 100 power.': 'Sản xuất 100 điện.',
   'Resource Extractor': 'Máy khai thác',
-  'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%.':
-    'Đào quặng trong bán kính 5 ô ra tiền. Mỗi mỏ có hạn: hãy đặt máy ở nhiều mỏ khác nhau. Hết quặng vẫn còn 40% thu nhập.',
+  'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%. Every further extractor makes all of them earn 15% more (up to 5).':
+    'Đào quặng trong bán kính 5 ô ra tiền. Mỗi mỏ có hạn: hãy đặt máy ở nhiều mỏ khác nhau. Hết quặng vẫn còn 40% thu nhập. Mỗi máy xây thêm giúp tất cả kiếm thêm 15% (tính tối đa 5 máy).',
   Barracks: 'Doanh trại',
   'Trains infantry.': 'Huấn luyện bộ binh.',
   'War Factory': 'Nhà máy chiến xa',
@@ -112,7 +112,7 @@ export const VI_DATA: Record<string, string> = {
   'Dig In': 'Đào công sự',
   'Takes cover for 15 s: half damage, +1 range. Moving ends it.': 'Ẩn nấp 15 giây: chỉ nhận nửa sát thương, tầm bắn +1. Di chuyển là mất.',
   'Tandem Rocket': 'Rocket xuyên giáp',
-  'One heavy rocket with extra range against a vehicle, aircraft or building.': 'Một quả rocket nặng bắn xa hơn, đánh xe, máy bay hoặc công trình.',
+  'One heavy rocket with extra range against a vehicle or building.': 'Một quả rocket nặng bắn xa hơn, đánh xe hoặc công trình.',
   Camouflage: 'Ngụy trang',
   'Invisible for 20 s unless an enemy comes close. Each shot gives the position away for a moment.': 'Tàng hình 20 giây trừ khi địch tới gần. Mỗi phát bắn làm lộ vị trí trong chốc lát.',
   'Emergency Aid': 'Cấp cứu',
@@ -194,7 +194,7 @@ export const VI_DATA: Record<string, string> = {
   '4 warheads': '4 đầu đạn',
   '6 warheads': '6 đầu đạn',
   'Kamikaze Drone': 'UAV cảm tử',
-  'Cheap one-way attack drone: flies into a ground target and blows up. Attacks only when ordered. Air defenses stop it.': 'UAV tấn công một chiều, rẻ: lao vào mục tiêu mặt đất và phát nổ. Chỉ đánh khi có lệnh. Phòng không chặn được.',
+  'Cheap one-way attack drone: flies into a ground target and blows up. Dives by itself on enemies within 6 tiles, except on Hold. Air defenses stop it.': 'UAV tấn công một chiều, rẻ: lao vào mục tiêu mặt đất và phát nổ. Tự bổ nhào khi địch ở trong vòng 6 ô, trừ khi đang Giữ. Phòng không chặn được.',
   'Terminal Dive': 'Bổ nhào',
   'Flies 80% faster for 5 s and takes half damage.': 'Bay nhanh hơn 80% trong 5 giây và chỉ nhận nửa sát thương.',
   'Missile Defense Battery': 'Trạm phòng thủ tên lửa',
@@ -310,8 +310,8 @@ export const VI_DATA: Record<string, string> = {
   'United Kingdom. Nimble interceptor that fires missiles in quick succession. Cannot attack the ground.':
     'Anh. Tiêm kích đánh chặn nhanh nhẹn, bắn tên lửa liên tiếp. Không đánh được mặt đất.',
   'United Kingdom. Small, very fast helicopter with light missiles.': 'Anh. Trực thăng nhỏ, rất nhanh, mang tên lửa nhẹ.',
-  'United Kingdom. Armored scout on tracks with a 40 mm cannon. Also fires at aircraft.':
-    'Anh. Xe trinh sát bọc giáp bánh xích, pháo 40 mm. Bắn được cả máy bay.',
+  'United Kingdom. Armored scout on tracks with a 40 mm cannon.':
+    'Anh. Xe trinh sát bọc giáp bánh xích, pháo 40 mm.',
   'SAS Trooper': 'Đặc nhiệm SAS',
   'United Kingdom. Quiet raiders who reach further and see more.': 'Anh. Lính tập kích thầm lặng, bắn xa hơn và nhìn xa hơn.',
   'France. Fast tank with an autoloader. Lighter armor.': 'Pháp. Xe tăng nhanh, nạp đạn tự động. Giáp nhẹ hơn.',

@@ -25,6 +25,7 @@ export function captureBuilding(world: World, b: Building, pid: PlayerId): void 
   b.team = p.team;
   b.queue = [];
   b.unpaid = 0;
+  b.paidIn = 0;
   b.queueProgress = 0;
   b.research = null;
   b.upgrading = null;
