@@ -81,6 +81,8 @@ describe('v0.8 units', () => {
     const jet = w.createUnit(0, 'fighter-jet', 14.5, 11.5);
     const heli = w.createUnit(1, 'attack-helicopter', 17.5, 11.5);
     const tank = w.createUnit(1, 'main-battle-tank', 15.5, 12.5);
+    // Only a target: this is about the jet and the helicopter.
+    tank.def = { ...tank.def, weapon: null };
     w.updateFog();
     expect(w.issue({ type: 'attack', player: 0, units: [jet.id], target: tank.id }).ok).toBe(false);
     heli.order = { type: 'hold' };

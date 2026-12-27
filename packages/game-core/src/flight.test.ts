@@ -135,7 +135,7 @@ describe('volleys', () => {
     const u = w.createUnit(0, 'bm21-grad', 20, 20);
     expect(w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 28, y: 20 }).ok).toBe(true);
     const seen = new Set<number>();
-    run(w, 130, () => w.projectiles.forEach((p) => p.sourceId === u.id && seen.add(p.id)));
+    run(w, 85, () => w.projectiles.forEach((p) => p.sourceId === u.id && seen.add(p.id)));
     expect(seen.size).toBe(20);
   });
 });

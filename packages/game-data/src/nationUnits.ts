@@ -100,7 +100,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 320,
       hp: 520,
       speed: 0.06,
-      weapon: { damage: 30, range: 10, minRange: 2.5, cooldown: 150, splash: 1.5, projectileSpeed: 0.45, burn: { dps: 6, seconds: 4 }, volley: { shots: 12, interval: 3, spread: 2.2 } },
+      weapon: { damage: 30, range: 10, minRange: 2.5, cooldown: 100, splash: 1.5, projectileSpeed: 0.45, burn: { dps: 6, seconds: 4 }, volley: { shots: 12, interval: 3, spread: 2.2 } },
     }),
     spetsnaz: elite('spetsnaz', {
       name: 'Spetsnaz',
@@ -146,7 +146,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 310,
       hp: 290,
       speed: 0.08,
-      weapon: { damage: 42, range: 16, minRange: 4.5, cooldown: 160, splash: 1.4, projectileSpeed: 0.5, volley: { shots: 8, interval: 4, spread: 1.7 } },
+      weapon: { damage: 42, range: 16, minRange: 4.5, cooldown: 107, splash: 1.4, projectileSpeed: 0.5, volley: { shots: 8, interval: 4, spread: 1.7 } },
     }),
     'sea-dragon': elite('sea-dragon', {
       name: 'Sea Dragon Commando',
@@ -192,7 +192,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       hp: 540,
       speed: 0.105,
       radius: 0.42,
-      weapon: { type: 'shell', damage: 22, range: 6.5, cooldown: 16, projectileSpeed: 1 },
+      weapon: { type: 'shell', damage: 22, range: 6.5, cooldown: 11, projectileSpeed: 1 },
     }),
     'sas-trooper': elite('sas-trooper', {
       name: 'SAS Trooper',
@@ -212,7 +212,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 265,
       hp: 650,
       speed: 0.1,
-      weapon: { damage: 107, cooldown: 42 },
+      weapon: { damage: 107, cooldown: 28 },
     }),
     'rafale-f4': make('rafale-f4', 'fighter-jet', {
       name: 'Dassault Rafale',
@@ -241,7 +241,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 295,
       hp: 240,
       speed: 0.1,
-      weapon: { cooldown: 82 },
+      weapon: { cooldown: 55 },
     }),
     legionnaire: elite('legionnaire', {
       name: 'Foreign Legionnaire',
@@ -291,7 +291,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 280,
       hp: 230,
       speed: 0.09,
-      weapon: { damage: 17, range: 13, cooldown: 140, splash: 1.3, projectileSpeed: 0.45, volley: { shots: 20, interval: 2, spread: 2.3 } },
+      weapon: { damage: 17, range: 13, cooldown: 93, splash: 1.3, projectileSpeed: 0.45, volley: { shots: 20, interval: 2, spread: 2.3 } },
     }),
     'dac-cong': elite('dac-cong', {
       name: 'Dac Cong Sapper',
