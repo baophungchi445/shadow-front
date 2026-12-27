@@ -134,6 +134,10 @@ function buildDesertStorm(): MapDef {
   b.blob(8, 32, 2, 'ore', rnd, 0.25);
   b.blob(56, 32, 2, 'ore', rnd, 0.25);
 
+  // Point-symmetric like the other maps: the south-east base used to have half as much ore again as the north-west one.
+  for (let y = SIZE / 2; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) b.tiles[y * SIZE + x] = b.tiles[(SIZE - 1 - y) * SIZE + (SIZE - 1 - x)];
+
   return {
     id: 'desert-storm',
     name: 'Desert Storm',
@@ -146,7 +150,7 @@ function buildDesertStorm(): MapDef {
     strategicPoints: [
       { x: 32, y: 32, name: 'Central Field' },
       { x: 32, y: 8, name: 'North Ridge' },
-      { x: 32, y: 56, name: 'South Ridge' },
+      { x: 31, y: 55, name: 'South Ridge' },
     ],
   };
 }

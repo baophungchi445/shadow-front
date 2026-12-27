@@ -38,7 +38,7 @@ import {
   mulberry32,
   type Rng,
 } from '@shadow-front/game-data';
-import { NavGrid, type Nav, type WaterNav } from './grid';
+import { tileOf, NavGrid, type Nav, type WaterNav } from './grid';
 import { FogOfWar } from './fog';
 import { SpatialHash } from './spatial';
 import type {
@@ -256,8 +256,7 @@ export class World {
     hq.rallyY = hq.y + 3 * (towardCenter.y || 1);
     const starting: UnitTypeId[] = ['rifleman', 'rifleman', 'rifleman', 'at-soldier', 'recon-vehicle'];
     const spots = this.grid.spreadTiles(
-      Math.floor(hq.x + towardCenter.x * 3),
-      Math.floor(hq.y + towardCenter.y * 3),
+      ...tileOf(this.grid, hq.x + towardCenter.x * 3, hq.y + towardCenter.y * 3),
       starting.length,
     );
     starting.forEach((type, i) => {
@@ -276,7 +275,7 @@ export class World {
       done.add(p.team);
       const dx = Math.sign(this.map.width / 2 - hq.x);
       const dy = Math.sign(this.map.height / 2 - hq.y);
-      const t = this.grid.nearestWalkable(Math.floor(hq.x + dx * 3.5), Math.floor(hq.y + dy * 3.5)) ?? {
+      const t = this.grid.nearestWalkable(...tileOf(this.grid, hq.x + dx * 3.5, hq.y + dy * 3.5)) ?? {
         x: Math.floor(hq.x),
         y: Math.floor(hq.y + 3),
       };
@@ -496,7 +495,7 @@ export class World {
     for (const e of this.entities.values()) {
       if (e.kind !== 'unit' || e.air || e.naval || e.dead) continue;
       if (e.x >= b.tx && e.x < b.tx + b.w && e.y >= b.ty && e.y < b.ty + b.h) {
-        const t = this.grid.nearestWalkable(Math.floor(e.x), Math.floor(e.y));
+        const t = this.grid.nearestWalkable(...tileOf(this.grid, e.x, e.y));
         if (t) {
           e.x = e.prevX = t.x + 0.5;
           e.y = e.prevY = t.y + 0.5;
@@ -506,19 +505,28 @@ export class World {
     }
   }
 
+  /**
+   * Ore tiles within `r`, nearest first: extractors dig them in this order. Ties are mirrored per corner. (Digging row by
+   * row from the north-west left the two sides of a symmetric map different ore, and so different sites — v0.32.)
+   */
   oreTilesNear(x: number, y: number, r: number = BALANCE.extractorRadius): number[] {
-    const out: number[] = [];
+    const out: { idx: number; d: number; tie: number }[] = [];
+    const sx = x < this.map.width / 2 ? 1 : -1;
+    const sy = y < this.map.height / 2 ? 1 : -1;
     const R = Math.ceil(r);
     for (let j = -R; j <= R; j++)
       for (let i = -R; i <= R; i++) {
         const tx = Math.floor(x) + i;
         const ty = Math.floor(y) + j;
         if (!this.grid.inBounds(tx, ty)) continue;
-        if (hypot(tx + 0.5 - x, ty + 0.5 - y) > r) continue;
+        const dx = tx + 0.5 - x;
+        const dy = ty + 0.5 - y;
+        const d = hypot(dx, dy);
+        if (d > r) continue;
         const idx = this.grid.index(tx, ty);
-        if (this.map.tiles[idx] === 'ore') out.push(idx);
+        if (this.map.tiles[idx] === 'ore') out.push({ idx, d, tie: dy * sy * 100 + dx * sx });
       }
-    return out;
+    return out.sort((a, b) => a.d - b.d || a.tie - b.tie).map((t) => t.idx);
   }
 
   // ---------------------------------------------------------------- population
@@ -969,7 +977,7 @@ export class World {
   unloadAll(carrier: Entity): number {
     const out = carrier.passengers.splice(0);
     if (!out.length) return 0;
-    const spots = this.grid.spreadTiles(Math.floor(carrier.x), Math.floor(carrier.y), out.length);
+    const spots = this.grid.spreadTiles(...tileOf(this.grid, carrier.x, carrier.y), out.length);
     out.forEach((u, i) => {
       const t = spots[i] ?? spots[0] ?? { x: Math.floor(carrier.x), y: Math.floor(carrier.y) };
       u.x = u.prevX = u.anchorX = t.x + 0.5;

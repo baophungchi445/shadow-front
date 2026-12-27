@@ -123,6 +123,14 @@ export class WaterNav implements Nav {
 
 type Walk = Pick<Nav, 'width' | 'height' | 'walkable'>;
 
+/**
+ * The tile a point lies on. A point exactly between two tiles belongs to the one nearer to the map edge in both halves
+ * of the map: always rounding down gave the south-east base other exits and rally spots than the north-west one (v0.32).
+ */
+export function tileOf(g: Pick<Nav, 'width' | 'height'>, x: number, y: number): [number, number] {
+  return [x > g.width / 2 ? Math.ceil(x) - 1 : Math.floor(x), y > g.height / 2 ? Math.ceil(y) - 1 : Math.floor(y)];
+}
+
 /** Scan direction for tile (tx, ty): +1 in the north-west half of an axis, -1 in the other (mirrored scans). */
 function quadrant(g: Pick<Nav, 'width' | 'height'>, tx: number, ty: number): [number, number] {
   return [tx + 0.5 < g.width / 2 ? 1 : -1, ty + 0.5 < g.height / 2 ? 1 : -1];

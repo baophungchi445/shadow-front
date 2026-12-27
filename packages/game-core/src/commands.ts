@@ -1,3 +1,4 @@
+import { tileOf } from './grid';
 import { hypot } from '@shadow-front/game-data';
 import type { Command, CommandResult, EntityId, PlayerId } from '@shadow-front/shared-types';
 import {
@@ -208,12 +209,12 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (!carrier || carrier.owner !== cmd.player) return fail('Invalid transport');
       if (!carrier.passengers.length) return fail('Nobody inside');
       if (carrier.kind === 'unit' && carrier.naval) {
-        const t = world.grid.nearestWalkable(Math.floor(carrier.x), Math.floor(carrier.y), 4);
+        const t = world.grid.nearestWalkable(...tileOf(world.grid, carrier.x, carrier.y), 4);
         if (!t || hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > BALANCE.beachReach)
           return fail('Move closer to the shore to unload');
       }
       if (carrier.kind === 'unit' && carrier.air) {
-        const t = world.grid.nearestWalkable(Math.floor(carrier.x), Math.floor(carrier.y));
+        const t = world.grid.nearestWalkable(...tileOf(world.grid, carrier.x, carrier.y));
         if (!t || hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > 2)
           return fail('No open ground below to unload');
       }

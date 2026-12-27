@@ -1,4 +1,5 @@
 import type { TeamId } from '@shadow-front/shared-types';
+import { tileOf } from './grid';
 
 /** Per-team fog of war: `visible` = currently seen, `explored` = ever seen. */
 export class FogOfWar {
@@ -41,8 +42,7 @@ export class FogOfWar {
     const vis = this.visible.get(team);
     const exp = this.explored.get(team);
     if (!vis || !exp) return;
-    const cx = Math.floor(x);
-    const cy = Math.floor(y);
+    const [cx, cy] = tileOf(this, x, y);
     const c = this.circle(r);
     for (let k = 0; k < c.length; k += 2) {
       const tx = cx + c[k];
@@ -64,8 +64,7 @@ export class FogOfWar {
   }
 
   isVisible(team: TeamId, x: number, y: number): boolean {
-    const tx = Math.floor(x);
-    const ty = Math.floor(y);
+    const [tx, ty] = tileOf(this, x, y);
     if (tx < 0 || ty < 0 || tx >= this.width || ty >= this.height) return false;
     return (this.visible.get(team)?.[ty * this.width + tx] ?? 0) === 1;
   }

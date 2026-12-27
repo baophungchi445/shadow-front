@@ -1,3 +1,4 @@
+import { tileOf } from '../grid';
 import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { WeaponDef } from '@shadow-front/shared-types';
 import { computeDamage } from '../combat';
@@ -242,7 +243,7 @@ export function updateEscorts(world: World): void {
     const nav = world.navFor(u);
     let p = want;
     if (!nav.walkable(Math.floor(p.x), Math.floor(p.y))) {
-      const t = nav.nearestWalkable(Math.floor(p.x), Math.floor(p.y), 6);
+      const t = nav.nearestWalkable(...tileOf(world.grid, p.x, p.y), 6);
       if (!t) continue;
       p = { x: t.x + 0.5, y: t.y + 0.5 };
     }

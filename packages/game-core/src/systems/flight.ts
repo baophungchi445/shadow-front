@@ -1,3 +1,4 @@
+import { tileOf } from '../grid';
 import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { FactionId, UnitDef } from '@shadow-front/shared-types';
 import { isAir } from '../combat';
@@ -159,7 +160,7 @@ function findStand(world: World, u: Unit, b: Building): PathPoint {
       const y = b.y + ay * along + ax * row;
       if (open(x, y) && unclaimed(world, u, x, y, 1.6)) return { x, y };
     }
-  const tiles = world.grid.spreadTiles(Math.floor(b.x), Math.floor(b.y), 60).map((t) => ({ x: t.x + 0.5, y: t.y + 0.5 }));
+  const tiles = world.grid.spreadTiles(...tileOf(world.grid, b.x, b.y), 60).map((t) => ({ x: t.x + 0.5, y: t.y + 0.5 }));
   return tiles.find((t) => unclaimed(world, u, t.x, t.y, 1.6)) ?? tiles[0] ?? { x: u.x, y: u.y };
 }
 
@@ -475,7 +476,7 @@ function flyHelicopter(world: World, u: Unit, f: Flight): boolean {
     if (open && unclaimed(world, u, u.x, u.y, gap)) f.stand = { x: u.x, y: u.y };
     else {
       const t = world.grid
-        .spreadTiles(Math.floor(u.x), Math.floor(u.y), 24)
+        .spreadTiles(...tileOf(world.grid, u.x, u.y), 24)
         .find((s) => unclaimed(world, u, s.x + 0.5, s.y + 0.5, gap));
       // Nowhere to land (open water): keep hovering.
       if (!t) return true;

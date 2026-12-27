@@ -1,3 +1,4 @@
+import { tileOf } from '../grid';
 import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { Formation } from '@shadow-front/shared-types';
 import { BALANCE } from '@shadow-front/game-data';
@@ -47,7 +48,7 @@ export function orderMove(
   // Land units and ships spread over their own kind of tile (v0.13).
   for (const ground of [units.filter((u) => !u.air && !u.naval), units.filter((u) => u.naval)]) {
     if (!ground.length) continue;
-    const slots = (ground[0].naval ? world.water : world.grid).spreadTiles(Math.floor(x), Math.floor(y), ground.length);
+    const slots = (ground[0].naval ? world.water : world.grid).spreadTiles(...tileOf(world.grid, x, y), ground.length);
     // Greedy assignment: the unit farthest from the target picks first, taking the slot nearest to itself.
     const sorted = [...ground].sort((a, b) => hypot(b.x - x, b.y - y) - hypot(a.x - x, a.y - y));
     const free = slots.slice();
@@ -126,7 +127,7 @@ export function orderFormation(
   if (!ground.length) return;
   // Anchor the formation on open ground when the clicked tile is blocked.
   if (!world.grid.walkable(Math.floor(x), Math.floor(y))) {
-    const t = world.grid.nearestWalkable(Math.floor(x), Math.floor(y));
+    const t = world.grid.nearestWalkable(...tileOf(world.grid, x, y));
     if (t) {
       x = t.x + 0.5;
       y = t.y + 0.5;
@@ -151,7 +152,7 @@ export function orderFormation(
   const offsets = formationOffsets(kind, ground.length, gap);
   const taken = new Set<number>();
   const slots = offsets.map((o) => {
-    const t = world.grid.nearestWalkable(Math.floor(x + fx * o.x + sx * o.y), Math.floor(y + fy * o.x + sy * o.y), 4);
+    const t = world.grid.nearestWalkable(...tileOf(world.grid, x + fx * o.x + sx * o.y, y + fy * o.x + sy * o.y), 4);
     if (t && !taken.has(t.y * world.map.width + t.x)) {
       taken.add(t.y * world.map.width + t.x);
       // Keep the exact (sub-tile) slot position when it lies on open ground.
@@ -166,7 +167,7 @@ export function orderFormation(
   const missing = slots.filter((s) => s === null).length;
   if (missing) {
     const extra = world.grid
-      .spreadTiles(Math.floor(x), Math.floor(y), ground.length + missing)
+      .spreadTiles(...tileOf(world.grid, x, y), ground.length + missing)
       .filter((t) => !taken.has(t.y * world.map.width + t.x));
     let k = 0;
     for (let i = 0; i < slots.length; i++)

@@ -2,7 +2,7 @@
  * Which nation wins how often (v0.31)? Every pair of nations plays the same match twice, once from each corner.
  * SHARD=0/8 plays every eighth match, SEEDS=1,2 repeats with other maps and commanders, ONLY=usa,china limits the nations,
  * MINUTES=30 ends undecided matches. Prints `@ nationA nationB winner seconds map personality powersA powersB` per match,
- * then `% nation type dealt spent` per kind of unit: worth of the enemy things it destroyed, and what it cost.
+ * `! nation power uses` per commander power, then `% nation type dealt spent` per kind of unit: worth of the enemy things it destroyed, and what it cost.
  */
 import { it } from 'vitest';
 import type { MapId, Personality, UnitTypeId } from '@shadow-front/shared-types';
@@ -11,7 +11,7 @@ import { World } from '@shadow-front/game-core';
 import { AICommander } from './index';
 
 const env = (name: string, fallback: string) => process.env[name] ?? fallback;
-const MAPS: MapId[] = ['desert-storm', 'river-crossing', 'forest-warfare', 'coastal-front'];
+const MAPS = env('MAPS', 'desert-storm,river-crossing,forest-warfare,coastal-front').split(',') as MapId[];
 const PERS: Personality[] = ['warlord', 'eagle', 'rush', 'fortress'];
 
 it('nations against each other', () => {
@@ -37,7 +37,13 @@ it('nations against each other', () => {
         });
         const ais = w.players.map((p) => new AICommander(w, p.id));
         const used = [0, 0];
+        const uses: Record<string, number>[] = [{}, {}];
         const dealt: Record<string, number>[] = [{}, {}];
+        // Drones launched by a power cost nothing, so they are counted apart from the bought ones.
+        const shooter = (id: number | null) => {
+          const e = w.get(id);
+          return !e ? 'other' : e.kind === 'unit' && e.expiresTick ? `*${e.type}` : e.type;
+        };
         const damage = w.damage.bind(w);
         w.damage = (target, amount, attacker, source = null) => {
           const before = target.dead ? 0 : Math.max(0, target.hp);
@@ -45,18 +51,22 @@ it('nations against each other', () => {
           if (target.owner === attacker) return;
           // Blasts of a commander power have the source -1.
           const strike = source === -1 && w.strikes.find((s) => s.owner === attacker && s.blasts.some((b) => b.tick === w.tick));
-          const from = strike ? `*${strike.power}` : (w.get(source)?.type ?? 'other');
+          const from = strike ? `*${strike.power}` : shooter(source);
           dealt[attacker][from] = (dealt[attacker][from] ?? 0) + ((before - Math.max(0, target.hp)) / target.maxHp) * target.def.cost;
         };
         const max = 1200 * Number(env('MINUTES', '30'));
         while (w.tick < max && w.winningTeam === null) {
           for (const x of ais) x.update();
           w.step();
-          for (const e of w.drainEvents()) if (e.type === 'power') used[e.player]++;
+          for (const e of w.drainEvents()) if (e.type === 'power') {
+            used[e.player]++;
+            uses[e.player][e.power] = (uses[e.player][e.power] ?? 0) + 1;
+          }
         }
         const won = w.winningTeam === null ? 'draw' : [a, b][w.winningTeam];
         console.log(`@ ${a} ${b} ${won} ${Math.round(w.tick / 20)} ${mapId} ${personality} ${used.join(' ')}`);
         w.players.forEach((p, i) => {
+          for (const [power, times] of Object.entries(uses[i])) console.log(`! ${p.faction} ${power} ${times}`);
           const types = new Set([...Object.keys(dealt[i]), ...Object.keys(p.stats.byUnit)]);
           for (const t of types)
             console.log(`% ${p.faction} ${t} ${Math.round(dealt[i][t] ?? 0)} ${(p.stats.byUnit[t as UnitTypeId]?.built ?? 0) * (UNITS[t as UnitTypeId]?.cost ?? 0)}`);

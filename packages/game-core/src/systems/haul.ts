@@ -1,8 +1,8 @@
+import { tileOf } from '../grid';
 import { hypot } from '@shadow-front/game-data';
 import { BALANCE, HAUL } from '@shadow-front/game-data';
 import type { World } from '../world';
 import type { Building, Unit } from '../types';
-import { frontOf } from '../front';
 import { clearPath, pathTo } from './movement';
 
 /**
@@ -29,16 +29,29 @@ export function depotOf(world: World, mine: Building): Building | null {
 /** Close enough to load or unload. */
 const beside = (u: Unit, b: Building) => Math.abs(u.x - b.x) < b.w / 2 + 1.2 && Math.abs(u.y - b.y) < b.h / 2 + 1.2;
 
+/**
+ * Spot at the side of `b` that faces `from`. Trucks used to stop at the front edge, which is the far side for a base
+ * in the south of the map (v0.32).
+ */
+function sideTowards(b: Building, from: { x: number; y: number }): { x: number; y: number } {
+  const dx = from.x - b.x;
+  const dy = from.y - b.y;
+  const along = (d: number, size: number) => Math.max(0.5 - size / 2, Math.min(size / 2 - 0.5, d));
+  if (Math.abs(dx) * b.h >= Math.abs(dy) * b.w) return { x: b.x + Math.sign(dx) * (b.w / 2 + 0.5), y: b.y + along(dy, b.h) };
+  return { x: b.x + along(dx, b.w), y: b.y + Math.sign(dy) * (b.h / 2 + 0.5) };
+}
+
 function drive(world: World, u: Unit, to: Building): void {
-  const t = world.grid.nearestWalkable(Math.floor(frontOf(to, 0.5).x), Math.floor(frontOf(to, 0.5).y), 6);
+  const side = sideTowards(to, u);
+  const t = world.grid.nearestWalkable(...tileOf(world.grid, side.x, side.y), 6);
   if (!t) return;
   u.order = { type: 'move', x: t.x + 0.5, y: t.y + 0.5, attackMove: false };
   pathTo(world, u, t.x + 0.5, t.y + 0.5);
 }
 
 function spawn(world: World, mine: Building): void {
-  const f = frontOf(mine, 0.5);
-  const t = world.grid.nearestWalkable(Math.floor(f.x), Math.floor(f.y), 6);
+  const f = sideTowards(mine, depotOf(world, mine) ?? { x: world.map.width / 2, y: world.map.height / 2 });
+  const t = world.grid.nearestWalkable(...tileOf(world.grid, f.x, f.y), 6);
   if (!t) return;
   const u = world.createUnit(mine.owner, 'ore-truck', t.x + 0.5, t.y + 0.5);
   u.haul = { mine: mine.id, load: 0, back: false, wait: 0, tries: 0 };

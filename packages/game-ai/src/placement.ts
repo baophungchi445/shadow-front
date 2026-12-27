@@ -17,6 +17,17 @@ function hasClearBorder(world: World, tx: number, ty: number, w: number, h: numb
   return true;
 }
 
+/**
+ * Nearest first. Equally near spots are taken from the map-centre side, mirrored per corner like `findPlacement`:
+ * the plain scan order gave the bases in opposite corners different ore and shore sites on a symmetric map (v0.32).
+ */
+export function byDistance(world: World, home: { x: number; y: number }) {
+  const sx = home.x < world.map.width / 2 ? 1 : -1;
+  const sy = home.y < world.map.height / 2 ? 1 : -1;
+  return (a: { x: number; y: number; d: number }, b: { x: number; y: number; d: number }): number =>
+    a.d - b.d || (b.x - a.x) * sx || (b.y - a.y) * sy;
+}
+
 /** Spiral search for a valid footprint position around (cx, cy). */
 export function findPlacement(
   world: World,
@@ -70,7 +81,7 @@ export function findExtractorSite(
     const d = hypot(x - base.x, y - base.y);
     if (d < 18) candidates.push({ x, y, d });
   }
-  candidates.sort((a, b) => a.d - b.d);
+  candidates.sort(byDistance(world, base));
   for (const c of candidates.slice(0, 12)) {
     const spot = findPlacement(world, player, 'resource-extractor', c.x, c.y, 3);
     if (spot) return spot;
@@ -93,7 +104,7 @@ export function findShoreSite(
     const d = hypot(x - base.x, y - base.y);
     if (d < 16) candidates.push({ x, y, d });
   });
-  candidates.sort((a, b) => a.d - b.d);
+  candidates.sort(byDistance(world, base));
   for (const c of candidates.slice(0, 16)) {
     const spot = findPlacement(world, player, 'naval-yard', c.x, c.y, 3);
     if (spot) return { ...spot, facing: world.shoreFacing(spot.tx, spot.ty, 3, 3) };

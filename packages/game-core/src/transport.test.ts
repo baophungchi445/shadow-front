@@ -65,10 +65,10 @@ describe('transports', () => {
 
   it('the transport helicopter cannot unload over water', () => {
     const w = new World(config());
-    const heli = w.createUnit(0, 'transport-helicopter', 14.5, 30.5); // Desert Storm oasis
-    heli.passengers.push(w.createUnit(0, 'rifleman', 14.5, 30.5));
+    const heli = w.createUnit(0, 'transport-helicopter', 15, 30); // Desert Storm oasis
+    heli.passengers.push(w.createUnit(0, 'rifleman', 15, 30));
     w.entities.delete(heli.passengers[0].id);
-    expect(w.map.tiles[30 * 64 + 14]).toBe('water');
+    expect(w.map.tiles[30 * 64 + 15]).toBe('water');
     expect(w.issue({ type: 'unload', player: 0, carrier: heli.id })).toEqual({
       ok: false,
       reason: 'No open ground below to unload',

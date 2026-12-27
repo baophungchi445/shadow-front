@@ -1,3 +1,4 @@
+import { tileOf } from './grid';
 import { hypot } from '@shadow-front/game-data';
 import type { Nav } from './grid';
 import { MinHeap } from './heap';
@@ -41,7 +42,7 @@ export function findPath(
 ): PathPoint[] | null {
   const startX = Math.floor(sx);
   const startY = Math.floor(sy);
-  const goal = grid.nearestWalkable(Math.floor(gx), Math.floor(gy));
+  const goal = grid.nearestWalkable(...tileOf(grid, gx, gy));
   if (!goal) return null;
   if (startX === goal.x && startY === goal.y) return [{ x: goal.x + 0.5, y: goal.y + 0.5 }];
 

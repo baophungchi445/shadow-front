@@ -47,7 +47,7 @@ import {
   type Unit,
   type World,
 } from '@shadow-front/game-core';
-import { findExtractorSite, findPlacement, findShoreSite } from './placement';
+import { byDistance, findExtractorSite, findPlacement, findShoreSite } from './placement';
 import { Adaptation } from './adaptation';
 
 export type AIState = 'opening' | 'buildup' | 'attack' | 'defend';
@@ -404,13 +404,16 @@ export class AICommander {
       if (avoid && hypot(avoid.x - x, avoid.y - y) < 4) continue;
       candidates.push({ x, y, d });
     }
-    candidates.sort((a, b) => a.d - b.d);
+    candidates.sort(byDistance(w, main));
+    // The spots around the ore are mirrored per corner too.
+    const sx = main.x < W / 2 ? 1 : -1;
+    const sy = main.y < w.map.height / 2 ? 1 : -1;
     for (const c of candidates.slice(0, 20)) {
       for (let r = 3; r <= 6; r++)
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2;
-          const cx = Math.floor(c.x + cos(a) * r) + 0.5;
-          const cy = Math.floor(c.y + sin(a) * r) + 0.5;
+          const cx = c.x + sx * Math.round(cos(a) * r);
+          const cy = c.y + sy * Math.round(sin(a) * r);
           const tx = Math.round(cx - 1.5);
           const ty = Math.round(cy - 1.5);
           if (w.placementError(this.playerId, 'headquarters', tx, ty, true) === null) return { x: cx, y: cy };

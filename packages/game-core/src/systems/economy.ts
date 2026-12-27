@@ -1,3 +1,4 @@
+import { tileOf } from '../grid';
 import { hypot } from '@shadow-front/game-data';
 import { BALANCE, BUILDINGS, HAUL, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
@@ -80,14 +81,14 @@ export function updateProduction(world: World): void {
     } else if (def.category === 'naval') {
       // Ships launch into the water the yard stands on (front side first).
       const t =
-        world.water.nearestWalkable(Math.floor(exit.x), Math.floor(exit.y), 3) ??
-        world.water.nearestWalkable(Math.floor(b.x), Math.floor(b.y), 5);
+        world.water.nearestWalkable(...tileOf(world.grid, exit.x, exit.y), 3) ??
+        world.water.nearestWalkable(...tileOf(world.grid, b.x, b.y), 5);
       if (!t) continue;
       sx = t.x + 0.5;
       sy = t.y + 0.5;
     } else if (def.category !== 'air') {
       // Exit through the building's front edge (see Building.facing).
-      const t = world.grid.nearestWalkable(Math.floor(exit.x), Math.floor(exit.y), 6);
+      const t = world.grid.nearestWalkable(...tileOf(world.grid, exit.x, exit.y), 6);
       if (!t) continue; // Exit blocked; retry next tick.
       sx = t.x + 0.5;
       sy = t.y + 0.5;
@@ -119,7 +120,7 @@ function freeSpot(world: World, u: Unit, x: number, y: number): { x: number; y: 
     .map((o) => (o.moving && o.pathGoal ? o.pathGoal : o));
   const free = (p: { x: number; y: number }) => others.every((o) => hypot(o.x - p.x, o.y - p.y) > 0.8);
   if (free({ x, y })) return { x, y };
-  const spots = world.navFor(u).spreadTiles(Math.floor(x), Math.floor(y), 40);
+  const spots = world.navFor(u).spreadTiles(...tileOf(world.grid, x, y), 40);
   const t = spots.find((s) => free({ x: s.x + 0.5, y: s.y + 0.5 }));
   return t ? { x: t.x + 0.5, y: t.y + 0.5 } : { x, y };
 }
