@@ -96,6 +96,8 @@ export interface MatchConfig {
   mapSeed?: number;
   /** v0.16: random map with an inland sea. */
   mapSea?: boolean;
+  /** v0.30: tiles per side of a built-in map (missing = as drawn, 64). */
+  mapSize?: number;
   /** Campaign mission id when this match is a campaign mission (offline). */
   campaignMission?: string;
   /** Required when `mapId: 'custom'`: a player-made map (validated by the World). */

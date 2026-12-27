@@ -23,7 +23,7 @@ export interface Bridge {
 }
 
 /** Widest road that still counts as a bridge (tiles). */
-const MAX_WIDTH = 4;
+const MAX_WIDTH = 6;
 
 /** Every place where a road runs over water: road tiles with water on both sides. */
 export function findBridges(map: MapDef): Bridge[] {
@@ -54,6 +54,8 @@ export function findBridges(map: MapDef): Bridge[] {
           done.add(y * W + x);
           found.push(y * W + x);
         }
+      // One tile of a wider road between the corners of two ponds is no bridge.
+      if (found.length === 1 && [1, -1].some((s) => kind((i % W) + dx * s, Math.floor(i / W) + dy * s) === 'road')) continue;
       const xs = found.map((j) => j % W);
       const ys = found.map((j) => Math.floor(j / W));
       const tx = Math.min(...xs);

@@ -1,5 +1,6 @@
 import type { MapDef, MapId, MapSpawn, TileKind } from '@shadow-front/shared-types';
 import { mulberry32 } from './rng';
+import { enlargeMap } from './mapSize';
 import { parseTiledMap, type TiledMap } from './tiled';
 import riverCrossingJson from './maps/river-crossing.json';
 import highlandPassJson from './maps/highland-pass.json';
@@ -499,8 +500,27 @@ const builders: Record<Exclude<MapId, 'custom'>, () => MapDef> = {
   'strait-crossing': buildStraitCrossing,
 };
 
-/** Map by id. For `random`, `mapSeed` selects the generated map and `sea` adds an inland sea (v0.16). */
-export function getMap(id: MapId, mapSeed?: number, sea = false): MapDef {
+/** Enlarged maps, the latest few (random maps can be re-rolled without end). */
+const large = new Map<string, MapDef>();
+
+/**
+ * Map by id. For `random`, `mapSeed` selects the generated map and `sea` adds an inland sea (v0.16).
+ * `size` (v0.30, see MAP_SIZES): the same map with more tiles per side.
+ */
+export function getMap(id: MapId, mapSeed?: number, sea = false, size: number = SIZE): MapDef {
+  const m = drawnMap(id, mapSeed, sea);
+  if (size <= m.width) return m;
+  const key = `${id}:${id === 'random' ? `${mapSeed ?? 1}:${sea}` : ''}:${size}`;
+  let r = large.get(key);
+  if (!r) {
+    r = enlargeMap(m, size);
+    if (large.size >= 8) large.delete(large.keys().next().value!);
+    large.set(key, r);
+  }
+  return r;
+}
+
+function drawnMap(id: MapId, mapSeed?: number, sea = false): MapDef {
   if (id === 'custom') throw new Error('Custom maps are passed in MatchConfig.customMap');
   if (id === 'random' && (mapSeed !== undefined || sea)) {
     const s = mapSeed ?? 1;

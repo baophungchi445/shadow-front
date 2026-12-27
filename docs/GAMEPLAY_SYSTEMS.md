@@ -360,6 +360,11 @@ around the target; `damage` is per rocket and the reload counts from the first o
   (`escortDistance`).
 - Kamikaze drones on idle or a plain move dive on enemies within 6 tiles (`kamikazeRadius`), 60% faster over the last 4; *Hold* stops it.
 
+## Map sizes (v0.30)
+
+- `MatchConfig.mapSize` (64, 96, 128; missing = 64). `enlargeMap` in `game-data/mapSize.ts` stretches the drawn map; within 13 tiles of a
+  base the scale stays 1:1, so home ore and building room do not change. Campaign and online matches keep the drawn size.
+
 ## Aircraft carriers and escorts (v0.30)
 
 - `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its next ready jet (`sendJet`),

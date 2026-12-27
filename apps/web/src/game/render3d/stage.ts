@@ -7,6 +7,13 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { MapDef, Weather } from '@shadow-front/shared-types';
 
+// Flat shading takes the normal from neighbouring pixels. On slivers of a triangle that is 0 / 0, and bloom spreads such
+// a pixel into a big black square: those pixels use a normal facing the camera instead.
+THREE.ShaderChunk.normal_fragment_begin = THREE.ShaderChunk.normal_fragment_begin.replace(
+  'vec3 normal = normalize( cross( fdx, fdy ) );',
+  'vec3 normal = cross( fdx, fdy );\n\tfloat flatLen = length( normal );\n\tnormal = flatLen > 0.0 ? normal / flatLen : vec3( 0.0, 0.0, 1.0 );',
+);
+
 export type Quality = 'low' | 'medium' | 'high';
 export type Mood = 'temperate' | 'desert' | 'snow';
 export type TimeOfDay = 'day' | 'dusk' | 'night';
@@ -242,6 +249,15 @@ export class Stage {
         this.gtao = new GTAOPass(this.scene, this.camera, w, h);
         this.gtao.blendIntensity = 0.85;
         this.gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 12 });
+        // Name signs turn to the camera only when drawn as sprites: they must not leave a shade as upright boards.
+        const gtao = this.gtao as unknown as { overrideVisibility(): void };
+        const hide = gtao.overrideVisibility.bind(gtao);
+        gtao.overrideVisibility = () => {
+          hide();
+          this.scene.traverse((o) => {
+            if (o instanceof THREE.Sprite) o.visible = false;
+          });
+        };
         composer.addPass(this.gtao);
       }
       if (s.bloom) {

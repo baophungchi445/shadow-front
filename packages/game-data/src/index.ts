@@ -3,6 +3,7 @@ export * from './units';
 export * from './buildings';
 export * from './factions';
 export * from './maps';
+export * from './mapSize';
 export * from './ai';
 export * from './rng';
 export * from './research';

@@ -15,6 +15,8 @@ import {
   FACTIONS,
   FACTION_IDS,
   MAP_IDS,
+  MAP_SIZES,
+  MAP_SIZE_NAMES,
   NATION_IDS,
   PERSONALITIES,
   PLAYER_COLORS,
@@ -90,6 +92,8 @@ interface SavedSetup {
   mapSeed: number;
   /** v0.16: random map with an inland sea. */
   mapSea?: boolean;
+  /** v0.30: tiles per side. */
+  mapSize: number;
   /** Army colour; 0 = faction colour. */
   color: number;
   /** Name of the custom map when mapId === 'custom'. */
@@ -123,6 +127,7 @@ const DEFAULT_SETUP: SavedSetup = {
   waves: SURVIVAL.defaultWaves,
   unitCap: DEFAULT_UNIT_CAP,
   mapSeed: 1,
+  mapSize: 96,
   color: 0,
   weather: 'clear',
   dayTime: 'day',
@@ -184,6 +189,9 @@ export function SkirmishSetup() {
   const [color, setColor] = useState(Number.isFinite(initial.color) ? initial.color : 0);
   const [mapSeed, setMapSeed] = useState(Number.isFinite(initial.mapSeed) ? initial.mapSeed : 1);
   const [mapSea, setMapSea] = useState(!!initial.mapSea);
+  const [mapSize, setMapSize] = useState<number>(
+    (MAP_SIZES as readonly number[]).includes(initial.mapSize) ? initial.mapSize : DEFAULT_SETUP.mapSize,
+  );
   const [customMaps] = useState(loadCustomMaps);
   const [customName, setCustomName] = useState(initial.customName ?? '');
   const [weather, setWeather] = useState<Weather>(initial.weather);
@@ -193,8 +201,8 @@ export function SkirmishSetup() {
     () =>
       mapId === 'custom' && stored
         ? toMapDef(stored)
-        : getMap(mapId === 'custom' ? 'desert-storm' : mapId, mapSeed, mapId === 'random' && mapSea),
-    [mapId, stored, mapSeed, mapSea],
+        : getMap(mapId === 'custom' ? 'desert-storm' : mapId, mapSeed, mapId === 'random' && mapSea, mapSize),
+    [mapId, stored, mapSeed, mapSea, mapSize],
   );
   const survival = mission === 'survival';
   // Survival keeps at least one spawn free as a wave entry point; every AI is an ally.
@@ -229,6 +237,7 @@ export function SkirmishSetup() {
       unitCap,
       mapSeed,
       mapSea,
+      mapSize,
       color,
       customName: mapId === 'custom' ? customName : undefined,
       weather,
@@ -244,6 +253,7 @@ export function SkirmishSetup() {
       unitCap,
       mapSeed: mapId === 'random' ? mapSeed : undefined,
       mapSea: mapId === 'random' && mapSea ? true : undefined,
+      mapSize: mapId === 'custom' ? undefined : mapSize,
       customMap: mapId === 'custom' ? map : undefined,
       weather,
       dayTime,
@@ -576,6 +586,21 @@ export function SkirmishSetup() {
                     </button>
                   );
                 })}
+              </div>
+            )}
+            {mapId !== 'custom' && (
+              <div className="flex items-center gap-2" data-testid="map-size">
+                <span className="text-[11px] uppercase tracking-widest text-gray-500">{t('Map size')}</span>
+                {MAP_SIZES.map((s) => (
+                  <button
+                    key={s}
+                    className={`btn flex-1 px-2 py-1 text-xs ${mapSize === s ? 'btn-primary' : ''}`}
+                    title={`${s}×${s}`}
+                    onClick={() => setMapSize(s)}
+                  >
+                    {t(MAP_SIZE_NAMES[s])}
+                  </button>
+                ))}
               </div>
             )}
             {mapId === 'random' && (

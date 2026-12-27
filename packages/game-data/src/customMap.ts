@@ -17,9 +17,9 @@ export const TILE_KINDS: TileKind[] = [
   'hill',
 ];
 
-export const CUSTOM_MAP_SIZES = [48, 64, 80] as const;
+export const CUSTOM_MAP_SIZES = [48, 64, 80, 96, 128] as const;
 export const CUSTOM_MAP_MIN = 32;
-export const CUSTOM_MAP_MAX = 96;
+export const CUSTOM_MAP_MAX = 128;
 export const CUSTOM_ORE_AMOUNT = 1300;
 
 /** Storage character for a TILE_KINDS index: digits 0–9, then letters a, b, … (old maps only use digits). */

@@ -129,8 +129,8 @@ export class World {
     } else {
       map =
         config.mapId === 'random'
-          ? getMap('random', config.mapSeed ?? config.seed, !!config.mapSea)
-          : getMap(config.mapId);
+          ? getMap('random', config.mapSeed ?? config.seed, !!config.mapSea, config.mapSize)
+          : getMap(config.mapId, undefined, false, config.mapSize);
     }
     // Own copy of the tiles: destructible terrain changes them during the match (maps are cached / shared).
     this.map = { ...map, tiles: map.tiles.slice() };

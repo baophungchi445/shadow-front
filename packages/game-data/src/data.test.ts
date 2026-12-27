@@ -3,6 +3,7 @@ import {
   BUILDINGS,
   FACTIONS,
   MAP_IDS,
+  MAP_SIZES,
   NATION_IDS,
   availableTo,
   factionBuilding,
@@ -47,9 +48,10 @@ describe('game-data', () => {
     for (const u of Object.values(UNITS)) expect(BUILDINGS[u.producedBy].produces).toBe(true);
   });
 
-  for (const id of MAP_IDS) {
-    it(`${id}: all spawns and strategic points are reachable; ore near every base`, () => {
-      const m = getMap(id);
+  for (const id of MAP_IDS) for (const size of MAP_SIZES) {
+    it(`${id} ${size}: all spawns and strategic points are reachable; ore near every base`, () => {
+      const m = getMap(id, undefined, false, size);
+      expect([m.width, m.height]).toEqual([size, size]);
       expect(m.tiles).toHaveLength(m.width * m.height);
       const start = m.spawns[0];
       const seen = new Uint8Array(m.width * m.height);
