@@ -25,6 +25,7 @@
 - **Kamikaze drones dive by themselves** on enemies within 6 tiles, waiting or in passing, and speed up on the way down. *Hold* keeps them waiting.
 - **Air defence no longer swats bombers**: SAM Sites and Missile Defense hit aircraft 28% less hard; bombers have twice the health (1400, B-2 1300), strike jets and helicopters 25–47% more. Several sites together still bring them down. Jets hit other aircraft 30% harder, so they still win against helicopters.
 - **Only missiles hit aircraft**: SAM Sites, Missile Defense, Missile Launchers, jets and attack helicopters. Infantry, machine guns, autocannons, bunkers and gunboats no longer can. AI commanders build a SAM Site as soon as they have seen an aircraft.
+- **Mobile SAM** (War Factory, 900): shoots down aircraft within 9 tiles while driving along with the army and stays behind when the group attacks something on the ground. Every nation has its own model. AI commanders build some once they have seen aircraft.
 - **Repair buttons** in the sidebar: *Repair building* turns the mouse into a wrench, *Repair all* repairs everything that is damaged.
 - **New sounds**: twelve weapon sounds instead of five, layered explosions, left / right placement, distance muffling, and engines for tracks, wheels, jets, rotors, drones and ships.
 - **Voices**: units answer when selected and ordered, in the language of their nation when the browser has such a voice (else in English); an announcer reads the most important messages. New *Voice volume* setting.

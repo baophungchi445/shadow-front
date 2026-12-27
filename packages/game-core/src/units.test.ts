@@ -350,3 +350,43 @@ describe('anti-air buildings (v0.30)', () => {
 
   it('gun turrets still cannot', () => expect(attack('defense-turret', 'bomber', true).shots).toBe(0));
 });
+
+describe('Mobile SAM (v0.30)', () => {
+  const field = () => {
+    const w = new World(config('western'));
+    const hq = w.playerBuildings(0)[0];
+    // Only the units of the test: the starting troops would shoot too.
+    for (const u of w.playerUnits(0)) w.entities.delete(u.id);
+    return { w, x: hq.x + 6, y: hq.y + 6 };
+  };
+
+  it('shoots down a helicopter while driving, and not anything on the ground', () => {
+    const { w, x, y } = field();
+    const s = w.createUnit(0, 'sam-vehicle', x, y);
+    const car = w.createUnit(1, 'recon-vehicle', x + 3, y);
+    const heli = w.createUnit(1, 'transport-helicopter', x + 4, y + 2);
+    car.stunnedUntil = heli.stunnedUntil = 1e9;
+    w.issue({ type: 'move', player: 0, units: [s.id], x: x + 2, y: y + 2 });
+    run(w, 30);
+    expect(heli.hp).toBeLessThan(heli.maxHp);
+    run(w, 20 * 20);
+    expect(heli.dead).toBe(true);
+    expect(car.hp).toBe(car.maxHp);
+    expect(w.issue({ type: 'attack', player: 0, units: [s.id], target: car.id }).ok).toBe(false);
+  });
+
+  it('stays behind the tanks it attacks a ground target with', () => {
+    const { w, x, y } = field();
+    const tank = w.createUnit(0, 'main-battle-tank', x, y);
+    const s = w.createUnit(0, 'sam-vehicle', x, y + 1);
+    const foe = w.createUnit(1, 'mcv', x + 12, y);
+    foe.stunnedUntil = 1e9;
+    w.createUnit(0, 'recon-drone', x + 10, y);
+    w.step();
+    w.updateFog();
+    expect(w.issue({ type: 'attack', player: 0, units: [tank.id, s.id], target: foe.id }).ok).toBe(true);
+    run(w, 200);
+    expect(Math.hypot(s.x - foe.x, s.y - foe.y)).toBeGreaterThan(5);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+  });
+});

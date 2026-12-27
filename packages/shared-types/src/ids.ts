@@ -47,6 +47,8 @@ export type UnitTypeId =
   | 'mcv'
   // v0.9
   | 'missile-system'
+  // v0.30
+  | 'sam-vehicle'
   // v0.13 naval
   | 'patrol-boat'
   | 'destroyer'

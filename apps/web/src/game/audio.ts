@@ -71,6 +71,7 @@ const WHEELED = new Set<UnitTypeId>([
   'ifv',
   'rocket-launcher',
   'missile-system',
+  'sam-vehicle',
   'phl16-mlrs',
   'bm21-grad',
   'caesar-howitzer',

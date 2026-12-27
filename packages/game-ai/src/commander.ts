@@ -711,6 +711,12 @@ export class AICommander {
       const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
       return this.pers.unitWeights[type] && have < 4 && this.army().length >= 6 && this.rnd() < 0.3 ? 100 : -1;
     }
+    // Anti-air vehicles go with the army once enemy aircraft have been seen: the more, the more of them.
+    if (type === 'sam-vehicle') {
+      const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
+      const want = this.seenArmor.air < 1 ? 0 : Math.min(4, 1 + Math.floor(this.seenArmor.air / 2));
+      return have < want && this.army().length >= 3 && this.rnd() < 0.5 ? 100 : -1;
+    }
     // Pure anti-air (Fighter Jet) only once enemy aircraft have been seen.
     if (def.weapon && !def.weapon.canTargetGround && this.seenArmor.air < 2) return -1;
     if (def.transport && !def.weapon) {

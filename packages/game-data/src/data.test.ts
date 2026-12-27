@@ -104,8 +104,9 @@ describe('game-data', () => {
 });
 
 describe('anti-air (v0.30)', () => {
-  it('only missiles of buildings and aircraft reach aircraft', () => {
-    for (const u of Object.values(UNITS)) if (u.weapon?.canTargetAir) expect([u.id, u.category]).toEqual([u.id, 'air']);
+  it('only missiles of buildings, aircraft and the Mobile SAM reach aircraft', () => {
+    for (const u of Object.values(UNITS))
+      if (u.weapon?.canTargetAir && u.id !== 'sam-vehicle') expect([u.id, u.category]).toEqual([u.id, 'air']);
     for (const d of [...Object.values(UNITS), ...Object.values(BUILDINGS)])
       if (d.weapon?.canTargetAir) expect(['missile', 'rocket'], d.id).toContain(d.weapon.type);
     expect(Object.values(BUILDINGS).filter((b) => b.weapon?.canTargetAir).map((b) => b.id).sort()).toEqual(['missile-defense', 'missile-launcher', 'sam-site']);

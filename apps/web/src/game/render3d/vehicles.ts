@@ -67,6 +67,25 @@ export function cab(k: Kit, x: number, y: number, w: number): void {
   for (const s of [-1, 1]) k.box(['glow', 2.2, 1.9, 1.3], 0.02, 0.04, 0.06, x + 0.2, y + 0.07, s * w * 0.36, 0);
 }
 
+/** Launch tubes for anti-air missiles, pointing up at `deg`: `rows` × `cols` around the point. */
+export function samPod(k: Kit, x: number, y: number, z: number, rows: number, cols: number, r: number, len: number, deg: number, mat: Mat = PAINT_LIGHT): void {
+  k.tilt(x, y, 0, deg, () => {
+    const d = r * 2.15;
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < cols; j++) {
+        const py = (i - (rows - 1) / 2) * d;
+        const pz = z + (j - (cols - 1) / 2) * d;
+        k.rod(mat, 'x', r, r, len, len * 0.12, py, pz, 10).rod(DARK, 'x', r * 0.86, r * 0.86, 0.012, len * 0.62, py, pz, 10).rod(WHITE, 'x', r * 0.55, r * 0.08, r * 1.6, len * 0.62 + r * 0.8, py, pz, 8);
+      }
+    for (const a of [-0.2, 0.42]) k.box(TEAM, 0.035, rows * d + 0.02, cols * d + 0.02, len * a, -(rows * d) / 2 - 0.01, z, 0);
+  });
+}
+
+/** Search radar turning on a mast. */
+export function radarBar(k: Kit, x: number, y: number, w: number): void {
+  k.on('spin', x, y, 0, () => k.cyl(STEEL, 0.02, 0.02, 0.09, x, y, 0, 8).box(IRON, 0.035, 0.1, w, x, y + 0.08, 0, 0.01).box(PAINT_LIGHT, 0.012, 0.075, w * 0.92, x + 0.022, y + 0.092, 0, 0));
+}
+
 type Spec = [radius: number, make: (k: Kit) => void];
 
 const V: Partial<Record<UnitTypeId, Spec>> = {
@@ -229,6 +248,20 @@ const V: Partial<Record<UnitTypeId, Spec>> = {
         k.box(IRON, 0.5, 0.04, 0.34, 0.2, -0.12, 0);
       });
     });
+  }],
+  'sam-vehicle': [0.5, (k) => {
+    wheels(k, [-0.38, -0.12, 0.14, 0.4], 0.12, 0.24, 0.1);
+    k.loft(PAINT, [
+      { y: 0.12, x0: -0.46, x1: 0.4, z0: -0.18, z1: 0.18, c: 0.03 },
+      { y: 0.25, x0: -0.52, x1: 0.54, z0: -0.25, z1: 0.25, c: 0.05 },
+      { y: 0.36, x0: -0.5, x1: 0.26, z0: -0.21, z1: 0.21, c: 0.05 },
+    ]).box(TEAM, 0.12, 0.03, 0.4, 0.34, 0.27, 0).box(BLACK, 0.03, 0.035, 0.24, 0.3, 0.31, 0, 0);
+    for (const s of [-1, 1]) k.box(['glow', 2.2, 1.9, 1.3], 0.02, 0.035, 0.05, 0.53, 0.24, s * 0.16, 0);
+    k.on('turret', -0.14, 0.36, 0, () => {
+      k.cyl(IRON, 0.15, 0.13, 0.05, -0.14, 0.36, 0).box(PAINT, 0.26, 0.17, 0.16, -0.14, 0.4, 0).box(GLASS, 0.02, 0.06, 0.08, 0, 0.47, 0, 0);
+      for (const s of [-1, 1]) samPod(k, -0.16, 0.52, s * 0.18, 2, 2, 0.038, 0.46, 24);
+    });
+    radarBar(k, -0.14, 0.57, 0.3);
   }],
   mcv: [0.62, (k) => {
     tracks(k, -0.68, 0.02, 0.24, 0.17, 0.36, 4, TEAM);

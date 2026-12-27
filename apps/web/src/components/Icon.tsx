@@ -18,6 +18,7 @@ const PATHS: Partial<Record<UnitTypeId | BuildingTypeId, string>> = {
   bomber: 'M11 3h2l1 6 9 4v2l-9-2-.5 5 3 2v1H7.5v-1l3-2-.5-5-9 2v-2l9-4Z',
   mcv: 'M2 12h18l2 3v3H2Zm3-4h9v4H5Zm11-5h1v6h-1Zm-2 2a3 2 0 0 1 6 0ZM5 18a2 2 0 1 0 4 0Zm6 0a2 2 0 1 0 4 0Zm5 0a2 2 0 1 0 4 0Z',
   'missile-system': 'M2 15h19l-2 4H4Zm2-4h12l2 4H3Zm3-1 11-7 1.4 1.6-11 7Zm4 1 9-5.5 1 1.5-9 5.5Z',
+  'sam-vehicle': 'M2 15h20l-2 4H4Zm2-4h11l3 4H3Zm5-3h5v3H9Zm-4 0 8-6 1.200 1.500-8 6Zm8 0 7-5.500 1.200 1.500-7 5.500Z',
   'patrol-boat': 'M2 14h20l-3 5H5Zm5-4h7l2 4H6Zm3-3h2v3h-2Zm4 1h6v1.3h-6Z',
   destroyer: 'M1 14h22l-4 5H5Zm4-4h12l2 4H4Zm3-3h5v3H8Zm5 1h8v1.3h-8ZM6 4h1.4v6H6Z',
   'landing-craft': 'M2 13h18l2 2-3 4H5Zm2-3h3v3H4Zm13-4 4 7h-2l-3-5Z',

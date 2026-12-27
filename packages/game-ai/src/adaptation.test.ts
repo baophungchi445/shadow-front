@@ -170,6 +170,19 @@ describe('AI commander adapts in a match (v0.17)', () => {
     expect(order).toContain('missile-launcher');
   });
 
+  it('enemy aircraft seen → a few Mobile SAMs for the army, none before (v0.30)', () => {
+    const { world, int } = duel();
+    const hq = world.playerBuildings(0)[0];
+    for (let i = 0; i < 4; i++) world.createUnit(0, 'main-battle-tank', hq.x + 4, hq.y + i);
+    const seen = (int as unknown as { seenArmor: { air: number } }).seenArmor;
+    const wanted = () => Array.from({ length: 40 }, () => int.unitScore('sam-vehicle')).some((s) => s > 0);
+    expect(wanted()).toBe(false);
+    seen.air = 2;
+    expect(wanted()).toBe(true);
+    for (let i = 0; i < 2; i++) world.createUnit(0, 'sam-vehicle', hq.x + 5, hq.y + i);
+    expect(wanted()).toBe(false);
+  });
+
   it('an early rush → anti-rush: a bigger home guard for the first 10 minutes', () => {
     const { world, ai, int } = duel();
     run(world, ai, 2 * MIN); // opening

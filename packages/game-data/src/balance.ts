@@ -33,6 +33,8 @@ export const BALANCE = {
   kamikazeRadius: 6,
   diveDistance: 4,
   diveSpeed: 1.6,
+  /** v0.30: anti-air vehicles stay this far behind when their group attacks something on the ground. */
+  escortDistance: 7,
   /** Max items per production queue. */
   maxQueue: 20,
   /** Ticks between fog-of-war recomputation. */
@@ -170,6 +172,7 @@ export const UNIT_SUPPLY: Record<UnitTypeId, number> = {
   bomber: 4,
   mcv: 4,
   'missile-system': 4,
+  'sam-vehicle': 3,
   'patrol-boat': 2,
   destroyer: 4,
   'landing-craft': 2,

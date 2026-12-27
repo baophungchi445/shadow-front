@@ -354,6 +354,8 @@ around the target; `damage` is per rocket and the reload counts from the first o
 
 ## Air war (v0.30)
 
-- Only missiles and guided rockets of buildings (SAM Site, Missile Defense, Missile Launcher) and aircraft reach aircraft; infantry,
-  guns and ships do not (`canTargetAir`). SAM Site and Missile Defense use 1.3 instead of the table's 1.8 against aircraft.
+- Only missiles and guided rockets of buildings (SAM Site, Missile Defense, Missile Launcher), aircraft and the Mobile SAM reach
+  aircraft; infantry, guns and ships do not (`canTargetAir`). SAM Site and Missile Defense use 1.3 instead of the table's 1.8 against aircraft.
+- Mobile SAM: range 9, fires on the move, ability *Radar Lock*. In a group ordered at a ground target it stops 7 tiles short
+  (`escortDistance`).
 - Kamikaze drones on idle or a plain move dive on enemies within 6 tiles (`kamikazeRadius`), 60% faster over the last 4; *Hold* stops it.

@@ -82,7 +82,17 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (!able.length) return fail('Selected units cannot attack that target');
       orderAttack(world, able, target);
       const rest = units.filter((u) => !able.includes(u));
-      if (rest.length) orderMove(world, rest, target.x, target.y, true);
+      // Anti-air vehicles follow at a distance instead of driving into what they cannot shoot at.
+      const escort = rest.filter((u) => !u.air && !u.def.weapon!.canTargetGround);
+      const others = rest.filter((u) => !escort.includes(u));
+      if (others.length) orderMove(world, others, target.x, target.y, true);
+      if (escort.length) {
+        const dx = target.x - escort.reduce((s, u) => s + u.x, 0) / escort.length;
+        const dy = target.y - escort.reduce((s, u) => s + u.y, 0) / escort.length;
+        const d = Math.hypot(dx, dy);
+        const share = d > 0 ? Math.min(d, BALANCE.escortDistance) / d : 0;
+        orderMove(world, escort, target.x - dx * share, target.y - dy * share, true);
+      }
       return ok;
     }
     case 'attackGround': {

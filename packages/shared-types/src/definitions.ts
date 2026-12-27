@@ -19,7 +19,7 @@ export interface WeaponDef {
   /** Splash radius in tiles (0 = single target). */
   splash?: number;
   canTargetGround: boolean;
-  /** v0.30: only missiles and guided rockets of buildings and aircraft. */
+  /** v0.30: only missiles and guided rockets of buildings, aircraft and the Mobile SAM. */
   canTargetAir: boolean;
   /** Incendiary: targets hit keep burning (damage per second for `seconds`). */
   burn?: { dps: number; seconds: number };

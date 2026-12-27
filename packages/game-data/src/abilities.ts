@@ -173,6 +173,15 @@ export const ABILITIES: Record<UnitTypeId, AbilityDef> = {
     },
     ai: 'cluster',
   },
+  'sam-vehicle': {
+    name: 'Radar Lock',
+    description: 'Tracks aircraft with full power for 8 s: +3 range and 50% faster fire.',
+    target: 'self',
+    cooldown: 35 * S,
+    duration: 8 * S,
+    buff: { range: 3, reload: 1.5 },
+    ai: 'fight',
+  },
   'missile-system': {
     name: 'EMP Missile',
     description: 'Shuts down vehicles, ships and defenses in an area for 7 s.',

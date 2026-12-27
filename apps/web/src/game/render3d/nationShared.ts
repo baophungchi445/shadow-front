@@ -4,7 +4,7 @@ import {
 } from './kit';
 import { CROSS, GREEN, LAMP, RED, hull, mirror, missile, pod, raft, rotor, turret, type XZ } from './forces';
 import { LEAFY, block, cant, col, hullLights, remoteGun, roundel, smoke } from './nationForces';
-import { gun, hatch, tracks, wheels } from './vehicles';
+import { gun, hatch, radarBar, samPod, tracks, wheels } from './vehicles';
 import type { Model } from './models';
 
 /**
@@ -413,6 +413,101 @@ const MISSILES: Record<NationId, Spec> = {
     }));
     for (let i = 0; i < 4; i++) k.bar(LEAFY, 0.014, [0.2, 0.48, -0.14 + i * 0.09], [0.15, 0.64, -0.2 + i * 0.13], 3);
     pennant(k, 0.06, 0.26, 0.19, 0.44);
+  }],
+};
+
+// ------------------------------------------------------------------------------------------- anti-air vehicles
+const SAMS: Record<NationId, Spec> = {
+  // Stryker SHORAD: eight wheels, a gun and unequal missile boxes on the turret.
+  usa: [0.52, (k) => {
+    wheels(k, [-0.4, -0.13, 0.14, 0.41], 0.125, 0.25, 0.1);
+    shell(k, [[0.13, -0.5, 0.42, 0.19], [0.27, -0.55, 0.57, 0.27], [0.4, -0.52, 0.3, 0.22]], 0.04);
+    k.box(TEAM, 0.14, 0.012, 0.36, -0.42, 0.398, 0, 0).box(BLACK, 0.012, 0.035, 0.2, 0.4, 0.33, 0, 0);
+    hullLights(k, 0.56, 0.24, 0.18);
+    k.on('turret', -0.08, 0.4, 0, () => {
+      k.cyl(IRON, 0.15, 0.13, 0.04, -0.08, 0.4, 0).box(PAINT, 0.3, 0.14, 0.18, -0.08, 0.44, 0, 0.02);
+      gun(k, 0.08, 0.5, 0, 0.32, 0.018);
+      samPod(k, -0.1, 0.56, 0.2, 2, 2, 0.04, 0.4, 20);
+      samPod(k, -0.1, 0.56, -0.19, 1, 2, 0.05, 0.44, 20, LEAFY);
+    });
+    radarBar(k, -0.08, 0.58, 0.22);
+    pennant(k, -0.5, 0.4, -0.18);
+  }],
+  // Pantsir: truck with twelve tubes, twin guns and a big face radar.
+  russia: [0.6, (k) => {
+    wheels(k, [-0.5, -0.24, 0.16, 0.42], 0.13, 0.25, 0.11);
+    k.box(IRON, 1.2, 0.09, 0.36, -0.04, 0.14, 0);
+    truckCab(k, 'russia', 0.66, 0.2, 0.5);
+    k.box(PAINT, 0.84, 0.1, 0.48, -0.22, 0.22, 0, 0.02).box(TEAM, 0.1, 0.012, 0.44, 0.12, 0.32, 0, 0);
+    k.on('turret', -0.26, 0.32, 0, () => {
+      k.cyl(IRON, 0.17, 0.15, 0.05, -0.26, 0.32, 0).box(PAINT, 0.32, 0.24, 0.24, -0.26, 0.36, 0, 0.03).cyl(WHITE, 0.07, 0.07, 0.012, -0.26, 0.6, 0, 12);
+      k.tilt(-0.09, 0.48, 0, -90, () => k.cyl(WHITE, 0.085, 0.075, 0.025, 0, 0, 0, 14));
+      for (const s of [-1, 1]) {
+        samPod(k, -0.28, 0.56, s * 0.24, 3, 2, 0.034, 0.56, 24);
+        gun(k, -0.1, 0.4, s * 0.15, 0.34, 0.015);
+      }
+    });
+    radarBar(k, -0.26, 0.62, 0.32);
+    pennant(k, 0.26, 0.5, 0.22);
+  }],
+  // HQ-17: tracked hull, armoured box with two blocks of steep launch cells.
+  china: [0.54, (k) => {
+    tracks(k, -0.56, 0.52, 0.21, 0.14, 0.3, 6);
+    shell(k, [[0.12, -0.52, 0.44, 0.17], [0.28, -0.56, 0.54, 0.28], [0.36, -0.54, 0.36, 0.26]], 0.04);
+    k.box(TEAM, 0.12, 0.014, 0.44, 0.4, 0.32, 0, 0);
+    hullLights(k, 0.53, 0.26, 0.2);
+    k.on('turret', -0.12, 0.36, 0, () => {
+      k.cyl(IRON, 0.2, 0.19, 0.03, -0.12, 0.36, 0).box(PAINT, 0.42, 0.18, 0.2, -0.12, 0.39, 0, 0.02);
+      k.tilt(0.1, 0.5, 0, -70, () => k.cyl(WHITE, 0.09, 0.08, 0.03, 0, 0, 0, 8));
+      for (const s of [-1, 1]) samPod(k, -0.16, 0.54, s * 0.2, 2, 2, 0.045, 0.4, 52);
+    });
+    radarBar(k, -0.12, 0.57, 0.34);
+    pennant(k, -0.5, 0.36, 0.22);
+  }],
+  // Stormer with Starstreak: low tracked hull, one block of eight tubes.
+  uk: [0.5, (k) => {
+    tracks(k, -0.52, 0.5, 0.2, 0.13, 0.28, 6);
+    shell(k, [[0.12, -0.48, 0.42, 0.16], [0.27, -0.52, 0.53, 0.26], [0.38, -0.5, 0.2, 0.22]], 0.04);
+    k.box(TEAM, 0.12, 0.014, 0.34, -0.38, 0.378, 0, 0);
+    hullLights(k, 0.51, 0.25, 0.18);
+    hatch(k, 0.1, 0.38, 0.1);
+    k.on('turret', -0.16, 0.38, 0, () => {
+      k.cyl(IRON, 0.12, 0.1, 0.08, -0.16, 0.38, 0).box(PAINT, 0.2, 0.12, 0.44, -0.18, 0.45, 0, 0.02);
+      samPod(k, -0.16, 0.62, 0, 2, 4, 0.042, 0.46, 18);
+    });
+    pennant(k, -0.48, 0.38, 0.18);
+  }],
+  // Crotale NG: angular six-wheeler, four tubes on each side of a dish.
+  france: [0.52, (k) => {
+    wheels(k, [-0.38, -0.02, 0.36], 0.14, 0.25, 0.1);
+    shell(k, [[0.13, -0.5, 0.42, 0.18], [0.3, -0.54, 0.56, 0.26], [0.4, -0.52, 0.24, 0.22]], 0.05);
+    k.tilt(0.34, 0.37, 0, 56, () => k.box(GLASS, 0.012, 0.13, 0.32, 0, -0.06, 0, 0)).box(TEAM, 0.14, 0.014, 0.34, -0.42, 0.398, 0, 0);
+    hullLights(k, 0.54, 0.28, 0.18);
+    k.on('turret', -0.12, 0.4, 0, () => {
+      k.cyl(IRON, 0.16, 0.14, 0.05, -0.12, 0.4, 0).wedge(PAINT, 0.32, 0.24, 0.22, 0.16, 0.2, -0.12, 0.44, 0);
+      k.tilt(0.04, 0.55, 0, -75, () => k.cyl(WHITE, 0.06, 0.09, 0.03, 0, 0, 0, 14));
+      for (const s of [-1, 1]) samPod(k, -0.12, 0.56, s * 0.22, 2, 2, 0.045, 0.48, 16, col(0x4d5a45));
+    });
+    radarBar(k, -0.12, 0.63, 0.26);
+    pennant(k, -0.5, 0.4, 0.18);
+  }],
+  // Pechora on an old tank chassis: two long finned missiles on open rails.
+  vietnam: [0.56, (k) => {
+    tracks(k, -0.54, 0.54, 0.21, 0.15, 0.31, 5);
+    shell(k, [[0.12, -0.5, 0.44, 0.17], [0.27, -0.54, 0.56, 0.24], [0.33, -0.52, 0.34, 0.22]], 0.04);
+    k.box(TEAM, 0.12, 0.014, 0.36, 0.38, 0.3, 0, 0);
+    hullLights(k, 0.55, 0.24, 0.17);
+    for (let i = 0; i < 4; i++) k.bar(LEAFY, 0.014, [0.3, 0.33, -0.14 + i * 0.09], [0.36, 0.48, -0.2 + i * 0.13], 3);
+    k.on('turret', -0.1, 0.33, 0, () => {
+      k.cyl(PAINT, 0.18, 0.15, 0.12, -0.1, 0.33, 0, 14).box(IRON, 0.14, 0.12, 0.34, -0.1, 0.43, 0, 0.01);
+      k.tilt(-0.12, 0.62, 0, 28, () => {
+        for (const z of [-0.15, 0.15]) {
+          k.box(LEAFY, 0.7, 0.03, 0.05, 0.02, -0.085, z, 0).rod(WHITE, 'x', 0.05, 0.05, 0.62, 0.06, 0, z, 12).rod(CROSS, 'x', 0.05, 0.004, 0.18, 0.46, 0, z, 12).rod(TEAM, 'x', 0.053, 0.053, 0.07, 0, 0, z, 12).rod(IRON, 'x', 0.066, 0.066, 0.16, -0.32, 0, z, 12);
+          for (const x of [-0.34, 0.24]) k.box(STEEL, 0.1, 0.01, 0.2, x, 0, z, 0).box(STEEL, 0.1, 0.2, 0.01, x, -0.1, z, 0);
+        }
+      });
+    });
+    pennant(k, -0.48, 0.33, 0.2, 0.4);
   }],
 };
 
@@ -958,6 +1053,7 @@ const LIST: Partial<Record<UnitTypeId, Partial<Record<NationId, Spec>>>> = {
   'heavy-tank': HEAVY,
   'mobile-artillery': HOWITZER,
   'missile-system': MISSILES,
+  'sam-vehicle': SAMS,
   'recon-drone': DRONES,
   'kamikaze-drone': KAMIKAZE,
   destroyer: DESTROYER,
