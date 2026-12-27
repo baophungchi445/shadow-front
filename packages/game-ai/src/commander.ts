@@ -113,6 +113,10 @@ interface Squad {
   settled?: { tick: number; dealt: number; lost: number };
   /** Infantry are boarding the squad's APCs until this tick; the APCs wait for them. */
   mountUntil?: number;
+  /** v0.30: the front waits here until the rest has caught up, at the latest until `until`. */
+  gather?: { x: number; y: number; until: number };
+  /** No further wait before this tick. */
+  marchUntil?: number;
 }
 
 /** A commander in a saved game. */
@@ -128,6 +132,7 @@ interface KnownBuilding {
   x: number;
   y: number;
   type: BuildingTypeId;
+  owner?: PlayerId;
 }
 
 /**
@@ -153,6 +158,13 @@ export class AICommander {
   private lastBuildTick = -10000;
   /** Decaying estimate of the largest enemy army value seen (credits). */
   private enemyArmy = 0;
+  /** v0.30: the same estimate for each enemy player, and the one being finished off (free-for-all). */
+  private foeArmy = new Map<PlayerId, number>();
+  private foe: PlayerId | null = null;
+  /** Buildings of each enemy that we knew and that are gone. */
+  private foeRuins = new Map<PlayerId, number>();
+  /** Strategic points where a capture squad was lost: left alone until this tick. */
+  private lostPoints = new Map<number, number>();
   /** Share of armored (light / heavy) units among the enemies currently attacking our base (0..1). */
   private threatArmor = 0;
   private scoutId: number | null = null;
@@ -238,6 +250,10 @@ export class AICommander {
     // (a Mobile Command Vehicle base, the Iron Convoy mission).
     for (const pt of world.points) this.scoutTargets.push({ x: pt.x, y: pt.y });
     this.scoutTargets.push({ x: world.map.width / 2, y: world.map.height / 2 });
+    // v0.30: last the rest of a large map, where a forward base may stand.
+    const { width: mw, height: mh } = world.map;
+    if (mw > 64)
+      for (let gy = 1; gy < 6; gy++) for (let gx = 1; gx < 6; gx++) this.scoutTargets.push({ x: (mw * gx) / 6, y: (mh * gy) / 6 });
     // Memory is about the human player: only commanders facing a human use it.
     const facesHuman = world.players.some((q) => !q.isAI && !q.raider && q.team !== p.team);
     if (opts.remembered?.length && facesHuman)
@@ -458,18 +474,27 @@ export class AICommander {
     const team = this.player.team;
     // The estimate halves in about 2 minutes without new sightings.
     this.enemyArmy *= Math.pow(0.5, this.diff.thinkInterval / 2400);
+    for (const [id, v] of this.foeArmy) this.foeArmy.set(id, v * Math.pow(0.5, this.diff.thinkInterval / 2400));
+    const byFoe = new Map<PlayerId, number>();
     let seen = 0;
     for (const e of this.world.visibleEnemies(team)) {
-      if (e.kind === 'unit' && e.def.weapon) seen += e.def.cost;
-      if (e.kind === 'building') this.known.set(e.id, { id: e.id, x: e.x, y: e.y, type: e.type });
+      if (e.kind === 'unit' && e.def.weapon) {
+        seen += e.def.cost;
+        byFoe.set(e.owner, (byFoe.get(e.owner) ?? 0) + e.def.cost);
+      }
+      if (e.kind === 'building') this.known.set(e.id, { id: e.id, x: e.x, y: e.y, type: e.type, owner: e.owner });
       else this.seenArmor[e.def.armor] = this.seenArmor[e.def.armor] * 0.98 + 1;
       if (e.kind === 'unit' && e.naval && e.def.weapon && !e.def.submarine) this.seenShips = this.seenShips * 0.98 + 1;
     }
     this.enemyArmy = Math.max(this.enemyArmy, seen);
+    for (const [id, v] of byFoe) this.foeArmy.set(id, Math.max(this.foeArmy.get(id) ?? 0, v));
     // Forget remembered buildings whose location is visible again but which are gone.
     for (const [id, k] of this.known) {
       const b = this.world.get(id);
-      if (b?.team === team || (!b && this.world.fog.isVisible(team, k.x, k.y))) this.known.delete(id);
+      if (b?.team === team || (!b && this.world.fog.isVisible(team, k.x, k.y))) {
+        this.known.delete(id);
+        if (k.owner !== undefined) this.foeRuins.set(k.owner, (this.foeRuins.get(k.owner) ?? 0) + 1);
+      }
     }
   }
 
@@ -503,8 +528,7 @@ export class AICommander {
       if (this.state === 'opening') this.state = 'buildup';
     }
     const defenses = this.count('defense-turret') + this.count('sam-site');
-    const maxExtractors = Math.min(this.diff.maxExtractors, this.pers.economyCap ?? Infinity);
-    if (this.count('resource-extractor') < maxExtractors) return 'resource-extractor';
+    if (this.count('resource-extractor') < this.maxExtractors()) return 'resource-extractor';
     // v0.26: an enemy silo is announced to everyone; answer it with a missile defense battery (and the radar it needs).
     if (
       this.diff.maxProducers >= 3 &&
@@ -770,6 +794,12 @@ export class AICommander {
       if (this.adapt.has('rush') && this.world.tick < 9 * 1200 && (wpn.type === 'bullet' || wpn.type === 'rocket'))
         s += 1;
     }
+    // Long ways: carriers bring the infantry to the front (v0.30).
+    if (def.transport && def.weapon && def.category === 'armored' && this.world.map.width > 64) {
+      const own = this.army();
+      const have = own.filter((u) => u.def.transport).length;
+      if (have < 3 && own.filter((u) => u.def.category === 'infantry').length > have * 6 + 3) s += 4;
+    }
     if (!def.weapon) s *= this.scoutId === null && this.known.size === 0 ? 1 : 0.1;
     return s * (0.75 + this.rnd() * 0.5);
   }
@@ -924,11 +954,28 @@ export class AICommander {
       (e) => e.kind === 'unit' && (e.def.armor === 'heavy' || e.def.armor === 'light'),
     );
     this.threatArmor = threats.length ? armored.length / threats.length : 0;
+    // A few raiders do not tie down the whole army (v0.30): enough units answer them, the rest stay free to attack.
+    const danger = this.armyValue(threats.filter((e): e is Unit => e.kind === 'unit' && !!e.def.weapon));
+    const raid = this.player.difficulty !== 'easy' && danger * 3 < this.armyValue(home);
     if (threats.length) {
-      this.state = 'defend';
+      if (!raid) this.state = 'defend';
+      else if (this.state === 'defend') this.state = 'buildup';
       const cx = threats.reduce((s, e) => s + e.x, 0) / threats.length;
       const cy = threats.reduce((s, e) => s + e.y, 0) / threats.length;
-      const defenders = home.filter((u) => u.order.type !== 'attack' && u.targetId === null);
+      let defenders = home.filter((u) => u.order.type !== 'attack' && u.targetId === null);
+      if (raid) {
+        const d = (u: Unit) => Math.hypot(u.x - cx, u.y - cy);
+        const near = [...home].sort((a, b) => d(a) - d(b));
+        const guard = new Set<number>();
+        let value = 0;
+        for (const u of near) {
+          if (guard.size >= 3 && value >= danger * 2) break;
+          guard.add(u.id);
+          value += u.def.cost;
+        }
+        defenders = defenders.filter((u) => guard.has(u.id));
+        home = home.filter((u) => !guard.has(u.id));
+      }
       if (defenders.length)
         w.issue({
           type: 'move',
@@ -956,6 +1003,7 @@ export class AICommander {
 
     // 2. Scout until an enemy base is known.
     this.manageScout();
+    this.chooseFoe();
 
     // 2b. Take strategic points (income + vision).
     this.manageCapture(home);
@@ -1039,6 +1087,7 @@ export class AICommander {
         if (close && w.issue({ type: 'unload', player: this.playerId, carrier: u.id }).ok)
           this.lastDecision = 'unload APC';
       }
+      if (this.regroup(sq, units, target)) return true;
       const idle = units.filter((u) => u.order.type === 'idle' && u.targetId === null);
       if (idle.length || !sq.target || Math.hypot(sq.target.x - target.x, sq.target.y - target.y) > 3) {
         const ids = (idle.length && sq.target ? idle : units).map((u) => u.id);
@@ -1116,7 +1165,7 @@ export class AICommander {
         const free = apc.def.transport!.capacity - apc.passengers.length;
         const riders = g
           .filter((u) => u.def.category === 'infantry' && !waiting.has(u.id))
-          .filter((u) => Math.hypot(u.x - apc.x, u.y - apc.y) < 12)
+          .filter((u) => Math.hypot(u.x - apc.x, u.y - apc.y) < 16)
           .sort((a, b) => Math.hypot(a.x - apc.x, a.y - apc.y) - Math.hypot(b.x - apc.x, b.y - apc.y))
           .slice(0, free);
         if (!riders.length) continue;
@@ -1127,13 +1176,51 @@ export class AICommander {
           for (const r of riders) waiting.add(r.id);
         }
       }
-      if (waiting.size) sq.mountUntil = w.tick + 120;
+      if (waiting.size) sq.mountUntil = w.tick + 200;
       this.squads.push(sq);
       const walkers = g.filter((u) => !waiting.has(u.id)).map((u) => u.id);
       if (walkers.length)
         w.issue({ type: 'move', player: this.playerId, units: walkers, x: t.x, y: t.y, attackMove: true });
     });
     this.lastDecision = `${joined ? 'join ally attack' : 'attack'} with ${home.length} units`;
+  }
+
+  /**
+   * v0.30: keeps an attack together on a long way. When the fast units are far ahead, they wait for the others
+   * (at most 25 s) instead of reaching the enemy one by one. True while the squad is waiting.
+   */
+  private regroup(sq: Squad, units: Unit[], target: { x: number; y: number }): boolean {
+    const w = this.world;
+    if (this.player.difficulty === 'easy') return false;
+    const party = units.filter((u) => !u.flight && !u.naval);
+    if (party.length < 4) {
+      sq.gather = undefined;
+      return false;
+    }
+    const enemies = w.visibleEnemies(this.player.team);
+    const fighting = party.some((u) => u.targetId !== null) || enemies.some((e) => party.some((u) => Math.hypot(u.x - e.x, u.y - e.y) < 9));
+    const g = sq.gather;
+    if (g) {
+      const there = party.filter((u) => Math.hypot(u.x - g.x, u.y - g.y) < 6).length;
+      if (!fighting && there < party.length * 0.8 && w.tick < g.until) return true;
+      sq.gather = undefined;
+      sq.marchUntil = w.tick + 200;
+      sq.target = null; // everybody moves on together
+      return false;
+    }
+    if (fighting || w.tick < (sq.marchUntil ?? 0)) return false;
+    const byDist = party
+      .map((u) => ({ u, d: Math.hypot(u.x - target.x, u.y - target.y) }))
+      .sort((a, b) => a.d - b.d);
+    const front = byDist[Math.floor(party.length / 5)];
+    const rear = byDist[Math.floor(party.length * 0.8)];
+    if (rear.d - front.d < 9 || front.d < 12) return false;
+    // Where a ground unit stands, so that everyone can get there.
+    const spot = byDist.find((p) => !p.u.air && p.d >= front.d) ?? front;
+    sq.gather = { x: spot.u.x, y: spot.u.y, until: w.tick + 500 };
+    w.issue({ type: 'move', player: this.playerId, units: party.map((u) => u.id), x: spot.u.x, y: spot.u.y, attackMove: true });
+    this.lastDecision = 'regroup';
+    return true;
   }
 
   /** Sends half of the idle home army to an ally's base under attack (at most once per 30 s). */
@@ -1534,9 +1621,12 @@ export class AICommander {
     const team = this.player.team;
     if (this.captureTarget !== null) {
       const pt = w.points[this.captureTarget];
-      if (pt.team === team || this.captureIds.length === 0) {
+      if (pt.team === team) {
         this.captureTarget = null;
-        this.captureIds = []; // Captured (units stay as a garrison) or squad lost.
+        this.captureIds = []; // Captured (units stay as a garrison).
+      } else if (this.captureIds.length === 0) {
+        this.captureTarget = null;
+        this.lostPoints.set(pt.index, w.tick + 2400); // squad lost: do not feed it three more units
       } else {
         const idle = this.captureIds.filter((id) => (w.get(id) as Unit).order.type === 'idle');
         if (idle.length)
@@ -1556,7 +1646,7 @@ export class AICommander {
     if (ground.length < (w.survival ? 4 : 6) || (!w.survival && this.armyValue(home) < this.minArmy()))
       return;
     const target = w.points
-      .filter((p) => p.team !== team)
+      .filter((p) => p.team !== team && (this.lostPoints.get(p.index) ?? 0) <= w.tick)
       .sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0];
     if (!target) return;
     const squad = ground
@@ -1946,6 +2036,47 @@ export class AICommander {
     return t;
   }
 
+  /** Extractors to aim for: larger maps have more ore, and long matches need more income. */
+  private maxExtractors(): number {
+    const w = this.world;
+    const more = this.diff.maxExtractors < 2 ? 0 : Math.round((w.map.width - 64) / 32) + (w.tick > 1200 * 10 ? 1 : 0);
+    return Math.min(this.diff.maxExtractors + more, this.pers.economyCap ?? Infinity);
+  }
+
+  /**
+   * v0.30, several enemies: the one to finish off — close, with few guns and few soldiers seen, and above all one that
+   * is nearly gone. Kept until another is clearly the better choice, so that attacks do not wander from one to another.
+   */
+  private chooseFoe(): void {
+    const w = this.world;
+    const hq = this.hq();
+    const foes = w.players.filter((p) => w.areEnemies(p.team, this.player.team) && !p.defeated && !p.raider);
+    if (foes.length < 2 || !hq || this.player.difficulty === 'easy') {
+      this.foe = null;
+      return;
+    }
+    let best: PlayerId | null = null;
+    let bestS = Infinity;
+    for (const p of foes) {
+      const own = [...this.known.values()].filter((k) => k.owner === p.id);
+      if (!own.length) continue;
+      const near = Math.min(...own.map((k) => Math.hypot(k.x - hq.x, k.y - hq.y)));
+      const guns = own.filter((k) => BUILDINGS[k.type].weapon || k.type === 'bunker').length;
+      const s =
+        (near * 64) / w.map.width +
+        (this.foeArmy.get(p.id) ?? 0) / 250 +
+        guns * 3 -
+        // It has been losing buildings: press on.
+        Math.min(20, (this.foeRuins.get(p.id) ?? 0) * 3) -
+        (this.foe === p.id ? 12 : 0);
+      if (s < bestS) {
+        bestS = s;
+        best = p.id;
+      }
+    }
+    this.foe = best;
+  }
+
   private pickTarget(from: Unit, exclude?: { x: number; y: number }): { x: number; y: number } | null {
     let best: KnownBuilding | null = null;
     let bestD = Infinity;
@@ -1954,7 +2085,10 @@ export class AICommander {
       // Prefer production and economy targets slightly.
       const bias = k.type === 'resource-extractor' || k.type === 'war-factory' ? -4 : 0;
       // v0.17: places where attacks failed twice are avoided for a while.
-      const d = Math.hypot(k.x - from.x, k.y - from.y) + bias + this.adapt.targetPenalty(k.x, k.y, this.world.tick);
+      const far = Math.hypot(k.x - from.x, k.y - from.y);
+      // Others are only attacked when they stand in the way.
+      const other = this.foe !== null && k.owner !== undefined && k.owner !== this.foe && far > 12 ? 40 : 0;
+      const d = far + bias + other + this.adapt.targetPenalty(k.x, k.y, this.world.tick);
       if (d < bestD) {
         bestD = d;
         best = k;

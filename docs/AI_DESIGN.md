@@ -227,6 +227,19 @@ rally points are relative to the direction of the map centre; equally far scouti
 the own corner; a strategic point on a centre tile sits exactly on the map centre. Remaining divergence comes from
 units being updated one after another (player 0 first), which is not systematic.
 
+## 6q. v0.30 — finishing matches
+
+Measured with `siege.sim.ts` (match length by map size and number of players).
+
+- `chooseFoe`: with two or more enemies left, one is the target: distance + army seen / 250 + 3 per known gun − 3 per
+  building seen destroyed (max 20) − 12 for the current one. Buildings of others count as 40 tiles farther unless within 12.
+- `regroup`: when a squad's rear (80 %) is 9 tiles or more behind its front (20 %) and nobody fights, all gather at
+  the front, at most 25 s.
+- Raids worth less than a third of the home army are answered by the nearest units only (twice the raid's value, at
+  least 3); the state stays `buildup` and attacks go on.
+- Lost capture squads are not replaced for 2 minutes. Extractors: +1 per map size step, +1 after 10 minutes.
+- Once everything known is explored, squads also search a 5×5 raster of large maps.
+
 ## 7. Acceptance criteria
 
 - AI builds Power Plant, Extractor, Barracks, War Factory by itself.

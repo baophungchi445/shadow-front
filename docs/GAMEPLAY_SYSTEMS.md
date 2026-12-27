@@ -300,7 +300,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 ## 7. Victory
 
-- Annihilation: a team loses when it has no buildings left and no units.
+- Annihilation: a team loses when it has no buildings left and no units. An AI commander without buildings gives up after 60 s when it has at most 6 units and no Mobile Command Vehicle (v0.30).
 - Decapitation: a team loses when its Headquarters is destroyed.
 - Match ends when only one alliance remains.
 

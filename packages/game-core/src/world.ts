@@ -1218,6 +1218,17 @@ export class World {
     for (const [id, e] of this.entities) if (e.dead && this.tick % 200 === 0) this.entities.delete(id);
   }
 
+  /** v0.30: per player, the tick of the latest look at which it still had a building (missing = never had one). */
+  private lastBase = new Map<PlayerId, number>();
+
+  /** A commander (AI) without buildings and with only a handful of units left gives up after a minute. */
+  private surrenders(p: { id: PlayerId; isAI: boolean }, buildings: number, units: Unit[]): boolean {
+    if (buildings) this.lastBase.set(p.id, this.tick);
+    const last = this.lastBase.get(p.id);
+    if (!p.isAI || buildings || last === undefined || this.tick - last < 1200) return false;
+    return units.length <= 6 && !units.some((u) => u.def.deploysTo);
+  }
+
   private checkVictory(): void {
     const s = this.survival;
     for (const p of this.players) {
@@ -1235,6 +1246,7 @@ export class World {
       let lost = blds.length === 0 && units.length === 0;
       if (!lost && blds.length === 0 && units.every((u) => !u.def.weapon)) lost = true;
       if (this.mission === 'decapitation' && !blds.some((b) => b.type === 'headquarters')) lost = true;
+      if (this.surrenders(p, blds.length, units)) lost = true;
       if (lost) {
         p.defeated = true;
         for (const e of [...blds, ...units]) this.destroy(e);
