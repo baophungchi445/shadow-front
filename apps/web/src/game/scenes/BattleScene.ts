@@ -732,7 +732,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Commander powers: aiming circle, strikes under way.
-    const target = (x: number, y: number, r: number, color: number, alpha: number) => {
+    const target = (x: number, y: number, r: number, color: number, alpha: number, g = this.ground) => {
       const s = worldToScreen(x, y);
       g.lineStyle(2.5, color, alpha);
       g.strokeEllipse(s.x, s.y, r * 90, r * 45);
@@ -740,10 +740,10 @@ export class BattleScene extends Phaser.Scene {
       g.strokeEllipse(s.x, s.y, r * 45, r * 22);
     };
     const zone = c.campaign?.zone?.(world, c.humanId);
-    if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.7);
+    if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.7, o); // above the fog: it is where to go
     if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
-      target(at.x, at.y, powerStats(c.human, c.aiming).radius, 0xffc23a, 0.9);
+      target(at.x, at.y, powerStats(c.human, c.aiming).radius, 0xffc23a, 0.9, o);
     }
     if (c.commandMode === 'ability' && c.aimingUnit && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
