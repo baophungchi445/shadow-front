@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before).
+
 ## 0.32.0
 
 - **Watch the replay**: *Watch the replay* after a match, or *Replays* in the main menu (the last 20 matches are kept in this browser). Pause, fast-forward, jump to any minute, and look at the battle through the eyes of any commander or with everything visible. A replay is a small file: the match is played again from the recorded orders.

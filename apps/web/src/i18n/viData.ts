@@ -15,7 +15,7 @@ export const VI_DATA: Record<string, string> = {
   'Heavy Tank': 'Xe tăng hạng nặng',
   'Slow, heavily armored tank whose shells explode over a wide area. Requires Research Center.': 'Xe tăng chậm, giáp rất dày, đạn nổ lan rộng. Cần Trung tâm nghiên cứu.',
   'Aircraft Carrier': 'Tàu sân bay',
-  'Floating airfield. Its 4 jets strike land, ships, submarines, soldiers and aircraft up to 16 tiles away, then land on deck to rearm. Lost jets are replaced. Water only.': 'Sân bay nổi. 4 máy bay trên boong đánh được mặt đất, bộ binh, tàu, tàu ngầm và máy bay trong 16 ô, rồi về đáp để nạp đạn. Máy bay mất sẽ được bù. Chỉ đi trên nước.',
+  'Floating airfield. Its 4 jets strike land, ships, submarines, soldiers and aircraft up to 28 tiles away, then land on deck to rearm. Lost jets are replaced. Water only.': 'Sân bay nổi. 4 máy bay trên boong đánh được mặt đất, bộ binh, tàu, tàu ngầm và máy bay trong 28 ô, rồi về đáp để nạp đạn. Máy bay mất sẽ được bù. Chỉ đi trên nước.',
   'Escort Frigate': 'Tàu hộ tống',
   'Escort with guided missiles against aircraft, ships and submarines. Right-click an Aircraft Carrier to sail with it. Water only.': 'Bắn tên lửa diệt máy bay, tàu và tàu ngầm. Chuột phải vào Tàu sân bay để đi hộ tống. Chỉ đi trên nước.',
   'Carrier Jet': 'Tiêm kích hạm',

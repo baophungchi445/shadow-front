@@ -80,6 +80,17 @@ describe('aircraft carrier (v0.30)', () => {
     expect(Math.hypot(c.x - 20, c.y - 24)).toBeLessThan(5);
   });
 
+  it('strikes a ship 27 tiles away without moving, and its jets come back', () => {
+    const { w, c, foe } = sea();
+    const t = foe('destroyer', 47, 24);
+    w.issue({ type: 'attack', player: 0, units: [c.id], target: t.id });
+    for (let i = 0; i < 2500 && !t.dead; i++) w.step();
+    expect(t.dead).toBe(true);
+    expect(Math.hypot(c.x - 20, c.y - 24)).toBeLessThan(0.5);
+    run(w, 900);
+    expect(wingOf(w, c).every(jetReady)).toBe(true);
+  });
+
   it('attacks by itself what comes into range, and bombs a spot on the ground', () => {
     const { w, c, foe } = sea();
     const t = foe('patrol-boat', 33, 24);

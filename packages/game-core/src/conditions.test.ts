@@ -69,7 +69,7 @@ describe('burning and suppression (v0.9)', () => {
 
   it('the Long-range Missile System outranges every other ground weapon but cannot fire up close', () => {
     const ms = UNITS['missile-system'];
-    const others = Object.values(UNITS).filter((u) => u.id !== ms.id && u.weapon && u.category !== 'air');
+    const others = Object.values(UNITS).filter((u) => u.id !== ms.id && !u.wing && u.weapon && u.category !== 'air');
     for (const u of others) expect(ms.weapon!.range).toBeGreaterThan(u.weapon!.range);
     expect(ms.weapon!.minRange).toBeGreaterThanOrEqual(5);
     expect(ms.requires).toContain('radar-station');

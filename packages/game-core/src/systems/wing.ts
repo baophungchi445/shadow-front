@@ -33,10 +33,10 @@ const TAXI = 0.04;
 const FINAL = 0.17;
 const GLIDE = 5;
 const CLIMB = 0.04;
-/** Attack runs per sortie, ticks to rearm, and how far from the ship jets follow a target. */
+/** Attack runs per sortie, ticks to rearm, and how far beyond the range of the ship jets follow a target. */
 const RUNS = 2;
 const REARM = 100;
-const REACH = 26;
+const FOLLOW = 10;
 /** Rough number of missiles a jet fires in one sortie. */
 const SORTIE_SHOTS = 4;
 
@@ -124,7 +124,7 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
       f.alt = Math.min(1, f.alt + CLIMB);
       const o = u.order;
       const t = o.type === 'attackGround' ? o : o.type === 'attack' ? world.get(o.target) : null;
-      if (t && hypot(u.x - c.x, u.y - c.y) < REACH && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
+      if (t && hypot(u.x - c.x, u.y - c.y) < c.def.weapon!.range + FOLLOW && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
         attackRun(world, u, f, t);
         return;
       }

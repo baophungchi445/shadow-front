@@ -765,7 +765,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
       type: 'missile',
       vs: { infantry: 1, light: 1.2, heavy: 1.1, air: 1.3, building: 0.9 },
       damage: 60,
-      range: 16,
+      range: 28,
       cooldown: 15,
       projectileSpeed: 0.8,
       splash: 0.8,
@@ -777,7 +777,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     requires: ['research-center', 'airfield'],
     hotkey: 'N',
     description:
-      'Floating airfield. Its 4 jets strike land, ships, submarines, soldiers and aircraft up to 16 tiles away, then land on deck to rearm. Lost jets are replaced. Water only.',
+      'Floating airfield. Its 4 jets strike land, ships, submarines, soldiers and aircraft up to 28 tiles away, then land on deck to rearm. Lost jets are replaced. Water only.',
     look: 'destroyer',
     wing: { unit: 'carrier-jet', size: 4, rebuild: 400 },
   },
