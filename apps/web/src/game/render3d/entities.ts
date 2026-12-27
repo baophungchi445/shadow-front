@@ -293,6 +293,8 @@ export class EntityRenderer {
   private readonly outlineWidth = { value: 0.03 };
   /** Outline colour of an entity, or null for none. */
   highlight: (e: Entity) => THREE.Color | null = () => null;
+  /** Units that carry a selection mark. */
+  marked: (u: Unit) => boolean = () => false;
   /** Pools of light on the ground around finished buildings. */
   private readonly pools: PartBatch;
   private readonly poolColors: THREE.Color[] = [];
@@ -552,8 +554,9 @@ export class EntityRenderer {
           kick,
         );
         const r = model.radius;
-        const gh = u.air ? Math.max(this.terrain.heightAt(x, y), u.naval ? WATER_Y : 0) : u.naval ? WATER_Y : h;
-        this.rings.push(_m.compose(_v.set(x, gh + 0.03, y), _q.identity(), _s.set(r, 1, r)), this.teamColors[u.owner]);
+        // Under the aircraft itself, not far below it on the ground. The selection mark takes its place.
+        const gh = u.air ? Math.max(this.terrain.heightAt(x, y), WATER_Y, h - 0.15) : u.naval ? WATER_Y : h;
+        if (!this.marked(u)) this.rings.push(_m.compose(_v.set(x, gh + 0.03, y), _q.identity(), _s.set(r, 1, r)), this.teamColors[u.owner]);
         _s.set(1, 1, 1);
         if (this.bars && u.hp < u.maxHp) this.bar(x, h + (u.air ? 0.5 : u.def.category === 'infantry' ? 0.6 : 0.75), y, Math.max(0.4, r * 1.6), u.hp / u.maxHp, barQ);
       } else {

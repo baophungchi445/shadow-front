@@ -107,6 +107,14 @@ export function Sidebar({
         >
           {t('Repair all ({n})', { n: hud.damaged })}
         </button>
+        <button
+          className={`console-key flex-1 py-0.5 text-xs ${hud.commandMode === 'sell' ? 'is-on' : ''}`}
+          title={t('Click it, then the buildings to sell. Right-click / Esc to stop. You get 50% of the price, less for damaged ones.')}
+          onClick={() => controller.toggleSellMode()}
+          data-testid="sell-mode"
+        >
+          {t('$ Sell building')}
+        </button>
       </div>
 
       <div className="flex gap-1" role="tablist">
@@ -140,6 +148,15 @@ export function Sidebar({
             </span>
           ) : (
             t(TABS.find((x) => x.id === tab)!.label)
+          )}
+          {!hud.placing && production && production.count > 1 && (
+            <span
+              className="ml-1 normal-case tracking-normal text-warn-400"
+              title={t('Every further building of this type makes all of them 30% faster, up to 5')}
+              data-testid="production-speed"
+            >
+              {t('{n} buildings · speed ×{speed}', { n: production.count, speed: production.speed.toFixed(1) })}
+            </span>
           )}
         </div>
         <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-1 overflow-y-auto">

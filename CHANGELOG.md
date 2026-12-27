@@ -17,6 +17,9 @@
 - **Vehicles and ships fire on the move** at whatever comes into range.
 - **Stronger strike aircraft**: helicopter rockets explode and do 2.8 times the damage to infantry; Rafale and Su-30MK2V hit ground targets 4 to 10 times harder; bombers carry 33% more; gunships also hurt vehicles.
 - **Stronger tanks**: about 30% more damage, and their shells explode: the target takes the full hit, enemies around it part of it (radius 0.8 light, 1.1 main, 1.5 heavy tank).
+- **Sell button** in the sidebar: click it, then your buildings; the one under the pointer is marked and shows what you get for it.
+- **More factories, faster units**: every further Barracks, War Factory, Airfield or Naval Yard makes all of that type 30% faster (up to 5: ×2.2), besides having its own queue. The sidebar shows the speed.
+- **Cleaner selection**: selected units have one soft ring instead of two rings and a jagged rim; aircraft carry theirs with them in the air. Slimmer health bars.
 - **Repair buttons** in the sidebar: *Repair building* turns the mouse into a wrench, *Repair all* repairs everything that is damaged.
 - **New sounds**: twelve weapon sounds instead of five, layered explosions, left / right placement, distance muffling, and engines for tracks, wheels, jets, rotors, drones and ships.
 - **Voices**: units answer when selected and ordered, in the language of their nation when the browser has such a voice (else in English); an announcer reads the most important messages. New *Voice volume* setting.

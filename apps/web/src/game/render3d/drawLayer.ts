@@ -114,6 +114,26 @@ export class DrawLayer {
     }
   }
 
+  /** Selection mark: a thin bright rim that fades out towards the middle, level at height `h`. */
+  halo(x: number, y: number, h: number, r: number, width: number, color: number, alpha = 1): void {
+    const seg = 48;
+    if (this.n + seg * 18 > this.maxVertices) return;
+    let col = this.colors.get(color);
+    if (!col) this.colors.set(color, (col = new THREE.Color(color)));
+    // Radius and opacity from the middle outwards.
+    const steps = [[r * 0.55, 0], [r - width, 0.16 * alpha], [r - width, alpha], [r, alpha]];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      const b = ((i + 1) / seg) * Math.PI * 2;
+      for (const s of [0, 2]) {
+        const [r0, a0] = steps[s];
+        const [r1, a1] = steps[s + 1];
+        for (const [ang, rr, al] of [[a, r0, a0], [a, r1, a1], [b, r1, a1], [a, r0, a0], [b, r1, a1], [b, r0, a0]])
+          this.vertex(x + Math.cos(ang) * rr, h, y + Math.sin(ang) * rr, col, al);
+      }
+    }
+  }
+
   line(x0: number, y0: number, x1: number, y1: number, width: number, color: number, alpha = 1): void {
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 1e-3) return;

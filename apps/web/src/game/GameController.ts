@@ -40,7 +40,7 @@ import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { engineOf, Sfx, type EngineKind, type Hearing } from './audio';
 import { Voices, type Said } from './voice';
 
-export type CommandMode = 'none' | 'attackMove' | 'repair' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
+export type CommandMode = 'none' | 'attackMove' | 'repair' | 'sell' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -1014,6 +1014,23 @@ export class GameController {
   toggleRepairMode(): void {
     this.placing = null;
     this.commandMode = this.commandMode === 'repair' ? 'none' : 'repair';
+  }
+
+  toggleSellMode(): void {
+    this.placing = null;
+    this.commandMode = this.commandMode === 'sell' ? 'none' : 'sell';
+  }
+
+  /** Own building that a click sells: the one under the pointer, also behind a unit standing in front of it. */
+  sellTarget(e: Entity | null, at: { x: number; y: number } | null): Building | null {
+    const b = e?.kind === 'building' ? e : at ? this.world.get(this.world.grid.occupantAt(Math.floor(at.x), Math.floor(at.y))) : null;
+    return b?.kind === 'building' && !b.dead && b.owner === this.humanId ? b : null;
+  }
+
+  sellClick(e: Entity | null, at: { x: number; y: number } | null): void {
+    const b = this.sellTarget(e, at);
+    if (b) this.sellBuilding(b.id);
+    else this.message('Click one of your buildings to sell it', 'warn');
   }
 
   /** The wrench on whatever is under the pointer. */

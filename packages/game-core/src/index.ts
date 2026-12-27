@@ -13,9 +13,10 @@ export { learnError, pointCost, powerCharge, powerLevel, powerStats } from './sy
 export { abilityWait, stunnable, wounded } from './systems/abilities';
 export { bridgeAt, bridgeDistance, bridgeRepairError, bridgeVisible } from './systems/bridges';
 export type { Bridge } from './systems/bridges';
+export { saleValue } from './commands';
 export { captureError } from './systems/capture';
 export * from './progression';
 export * from './save';
 export * from './walls';
 export { isPlane } from './systems/flight';
-export { buildingIncome, playerIncome } from './systems/economy';
+export { buildingIncome, playerIncome, productionSpeed } from './systems/economy';

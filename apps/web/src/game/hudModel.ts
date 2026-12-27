@@ -1,4 +1,4 @@
-import { abilityWait, buildingIncome, learnError, pointCost, powerCharge, powerLevel, playerIncome, powerStats, wounded, type Building, type Flight } from '@shadow-front/game-core';
+import { abilityWait, buildingIncome, learnError, pointCost, powerCharge, powerLevel, playerIncome, powerStats, productionSpeed, saleValue, wounded, type Building, type Flight } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   ABILITIES,
@@ -69,6 +69,9 @@ export interface UnitUpgradeOption {
 /** Everything one kind of producer can train, whatever is selected. */
 export interface ProductionTab {
   producer: 'barracks' | 'war-factory' | 'airfield' | 'naval-yard';
+  /** Finished producers and how much faster they work together. */
+  count: number;
+  speed: number;
   options: UnitOption[];
   /** Queues of all these producers, one after the other; `progress` > 0 = being built now. */
   queue: { type: UnitTypeId; progress: number; building: EntityId; waiting: boolean }[];
@@ -105,7 +108,7 @@ function productionTabs(c: GameController): ProductionTab[] {
     const queue = ready.flatMap((b) =>
       b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id, waiting: waits(b, i) })),
     );
-    return { producer, options, queue };
+    return { producer, count: ready.length, speed: productionSpeed(w, pid, producer), options, queue };
   });
 }
 
@@ -464,7 +467,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
             : null,
         sellValue:
           own && b.complete && b.type !== 'headquarters'
-            ? Math.round(b.def.cost * BALANCE.sellRefund * (b.hp / b.maxHp))
+            ? saleValue(c.world, b)
             : null,
       };
     } else {

@@ -1,6 +1,6 @@
 import type { EntityId } from '@shadow-front/shared-types';
 import { BUILDINGS } from '@shadow-front/game-data';
-import type { Entity } from '@shadow-front/game-core';
+import type { Building, Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
 import { EdgeScroll } from '../edgeScroll';
 import { Hotkeys } from '../hotkeys';
@@ -108,6 +108,10 @@ export class BattleInput {
       const tile = this.placementTile();
       if (tile && c.place(tile.tx, tile.ty, e.shiftKey))
         this.view.marker(tile.tx + BUILDINGS[type].w / 2, tile.ty + BUILDINGS[type].h / 2, 0x7fb24a);
+      return;
+    }
+    if (c.commandMode === 'sell') {
+      c.sellClick(this.view.pick(p.x, p.y), this.view.groundAt(p.x, p.y));
       return;
     }
     if (c.commandMode === 'repair') {
@@ -276,6 +280,13 @@ export class BattleInput {
     const w = type && this.pointer ? this.view.groundAt(this.pointer.x, this.pointer.y) : null;
     if (!type || !w) return null;
     return { tx: Math.round(w.x - BUILDINGS[type].w / 2), ty: Math.round(w.y - BUILDINGS[type].h / 2) };
+  }
+
+  /** Own building under the pointer while selling. */
+  sellTarget(): Building | null {
+    const p = this.pointer;
+    if (this.ctrl.commandMode !== 'sell' || !p) return null;
+    return this.ctrl.sellTarget(this.view.pick(p.x, p.y), this.view.groundAt(p.x, p.y));
   }
 
   /** Keyboard / screen-edge scrolling and the mouse cursor. */

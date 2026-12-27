@@ -24,6 +24,9 @@ export const BALANCE = {
   extractorRadius: 5,
   /** v0.30: share of its normal income an extractor keeps once the ore in reach is used up. */
   deepMining: 0.4,
+  /** v0.30: every further finished producer of the same type makes all of them this much faster, counting up to `producerMax`. */
+  producerBonus: 0.3,
+  producerMax: 5,
   /** Max items per production queue. */
   maxQueue: 20,
   /** Ticks between fog-of-war recomputation. */

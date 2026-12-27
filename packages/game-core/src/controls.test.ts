@@ -45,6 +45,32 @@ describe('patrol', () => {
   });
 });
 
+describe('production', () => {
+  const ticksFor = (factories: number) => {
+    const w = new World(config());
+    const hq = w.playerBuildings(0)[0];
+    // Plenty of power, so only the number of factories counts.
+    for (let i = 0; i < 8; i++) w.createBuilding(0, 'power-plant', 2 + i * 3, 40, true);
+    const made = Array.from({ length: factories }, (_, i) => w.createBuilding(0, 'war-factory', hq.tx + 6 + i * 4, hq.ty + 8, true));
+    w.createBuilding(0, 'war-factory', 2, 46, false);
+    const before = w.playerUnits(0).length;
+    expect(w.issue({ type: 'produce', player: 0, producer: made[0].id, unit: 'recon-vehicle' })).toEqual({ ok: true });
+    for (let t = 1; t < 2000; t++) {
+      w.step();
+      if (w.playerUnits(0).length > before) return t;
+    }
+    return Infinity;
+  };
+
+  it('gets faster with every finished factory, up to five', () => {
+    const [one, two, three, five, six] = [1, 2, 3, 5, 6].map(ticksFor);
+    expect(one / two).toBeCloseTo(1.3, 1);
+    expect(one / three).toBeCloseTo(1.6, 1);
+    expect(one / five).toBeCloseTo(2.2, 1);
+    expect(six).toBe(five);
+  });
+});
+
 describe('sell', () => {
   it('refunds half the price scaled by HP plus queued units, and frees the footprint', () => {
     const w = new World(config());

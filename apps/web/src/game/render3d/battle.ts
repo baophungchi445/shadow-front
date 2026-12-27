@@ -81,7 +81,9 @@ export class Battle3D {
     const ally = new THREE.Color(0xf2d04a);
     const enemy = new THREE.Color(0xff4a40);
     this.entities.highlight = (e) =>
-      !ctrl.selection.has(e.id) ? null : e.owner === ctrl.humanId ? own : e.team === ctrl.team ? ally : enemy;
+      // Units have a ring: a rim around every rotor blade and barrel only makes them hard to read.
+      e.kind === 'unit' || !ctrl.selection.has(e.id) ? null : e.owner === ctrl.humanId ? own : e.team === ctrl.team ? ally : enemy;
+    this.entities.marked = (u) => ctrl.selection.has(u.id);
     const { lights, keepEvery } = QUALITY_SETTINGS[this.quality];
     this.effects = new Effects(world, this.terrain, this.entities, this.fow, {
       particles: QUALITY_SETTINGS.high.particles,
@@ -191,7 +193,7 @@ export class Battle3D {
     c.hearEngines((x, y) => this.hear(x, y));
     this.entities.update(this.alpha, this.clock, this.rig.camera);
     this.effects.update(step, this.alpha, this.clock, this.rig.target);
-    this.overlay.update(this.rig.camera, this.rig.distance, this.clock, this.input.placementTile(), this.input.aimPoint());
+    this.overlay.update(this.rig.camera, this.rig.distance, this.clock, this.input.placementTile(), this.input.aimPoint(), this.input.sellTarget());
     this.terrain.update(this.clock);
     this.stage.render();
     this.publishCameraView();

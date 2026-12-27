@@ -210,6 +210,10 @@ export class BattleScene extends Phaser.Scene {
       }
       return;
     }
+    if (c.commandMode === 'sell') {
+      c.sellClick(this.pick(p), this.worldAt(p));
+      return;
+    }
     if (c.commandMode === 'repair') {
       c.repairClick(this.pick(p), this.worldAt(p));
       return;

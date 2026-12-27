@@ -322,6 +322,11 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
   without looking for other targets; force fire ends after 3 runs.
 - `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
 
+## Production speed (v0.30)
+
+`productionSpeed` (systems/economy.ts): finished producers of one type work at 1 + 0.3 × (count − 1), counting at most 5 (×2.2).
+Each keeps its own queue, so two factories with orders deliver 2 × 1.3 = 2.6 times as much as one. Same rule for the AI.
+
 ## Bridges (v0.30)
 
 `World.bridges` (systems/bridges.ts): connected road tiles with water on both sides, at most 4 wide, found when the match starts.

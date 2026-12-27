@@ -1,4 +1,5 @@
 import { BALANCE, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
+import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { World } from '../world';
 import type { Building, Unit } from '../types';
 import { orderMove } from './movement';
@@ -35,6 +36,13 @@ export function updateConstruction(world: World): void {
   }
 }
 
+/** v0.30: how much faster a player's producers of this type work because there are several of them. */
+export function productionSpeed(world: World, player: number, type: BuildingTypeId): number {
+  let n = 0;
+  for (const b of world.playerBuildings(player)) if (b.type === type && b.complete) n++;
+  return 1 + BALANCE.producerBonus * Math.max(0, Math.min(BALANCE.producerMax, n) - 1);
+}
+
 /** Advances production queues and spawns finished units at the producer's exit. */
 export function updateProduction(world: World): void {
   for (const b of world.buildings()) {
@@ -50,7 +58,7 @@ export function updateProduction(world: World): void {
       p.stats.creditsSpent += cost;
       b.unpaid--;
     }
-    b.queueProgress = Math.min(def.buildTime, b.queueProgress + world.powerFactor(b.owner));
+    b.queueProgress = Math.min(def.buildTime, b.queueProgress + world.powerFactor(b.owner) * productionSpeed(world, b.owner, b.type));
     if (b.queueProgress < def.buildTime) continue;
 
     const exit = frontOf(b, 0.5);

@@ -195,6 +195,12 @@ export const VI: Record<string, string> = {
   'Weapon demo': 'Demo vũ khí',
   '🔧 Repair building': '🔧 Sửa nhà',
   'Repair all ({n})': 'Sửa hết ({n})',
+  '$ Sell building': '$ Bán nhà',
+  '{n} buildings · speed ×{speed}': '{n} nhà · nhanh ×{speed}',
+  'Every further building of this type makes all of them 30% faster, up to 5': 'Mỗi nhà cùng loại xây thêm giúp tất cả nhanh hơn 30%, tính tối đa 5 nhà',
+  'Click it, then the buildings to sell. Right-click / Esc to stop. You get 50% of the price, less for damaged ones.':
+    'Bấm nút này rồi bấm vào nhà muốn bán. Chuột phải / Esc để thôi. Nhận lại 50% giá nhà, nhà hỏng thì ít hơn.',
+  'Click one of your buildings to sell it': 'Hãy bấm vào một công trình của bạn để bán',
   'Repairs every damaged building': 'Sửa mọi công trình đang hỏng',
   'Click it, then your damaged buildings. Right-click / Esc to stop. A full repair costs 50% of the price.':
     'Bấm nút này rồi bấm vào nhà bị hỏng. Chuột phải / Esc để thôi. Sửa đầy máu tốn 50% giá nhà.',

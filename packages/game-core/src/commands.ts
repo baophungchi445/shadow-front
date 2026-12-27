@@ -47,6 +47,16 @@ function ownedBuilding(world: World, player: PlayerId, id: EntityId): Building |
 }
 
 /** Validates and applies a command. Every player action (human or AI) goes through here. */
+/** What the owner gets for a building: queued units and running research are refunded in full, like a cancel. */
+export function saleValue(world: World, b: Building): number {
+  let refund = Math.round(b.def.cost * BALANCE.sellRefund * (b.hp / b.maxHp));
+  for (const u of b.queue.slice(0, b.queue.length - (b.unpaid ?? 0))) refund += world.unitCost(b.owner, u);
+  if (b.research) refund += RESEARCH[b.research.id].cost;
+  if (b.upgrading !== null) refund += b.def.upgrade?.cost ?? 0;
+  if (b.unitUpgrade) refund += unitUpgradeCost(b.unitUpgrade.unit);
+  return refund;
+}
+
 export function executeCommand(world: World, cmd: Command): CommandResult {
   switch (cmd.type) {
     case 'move': {
@@ -283,12 +293,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (!b.complete) return fail('Building under construction');
       if (b.type === 'headquarters') return fail('The Headquarters cannot be sold');
       const p = world.players[cmd.player];
-      // Queued units and running research are refunded in full, like a cancel.
-      let refund = Math.round(b.def.cost * BALANCE.sellRefund * (b.hp / b.maxHp));
-      for (const u of b.queue.slice(0, b.queue.length - (b.unpaid ?? 0))) refund += world.unitCost(cmd.player, u);
-      if (b.research) refund += RESEARCH[b.research.id].cost;
-      if (b.upgrading !== null) refund += b.def.upgrade?.cost ?? 0;
-      if (b.unitUpgrade) refund += unitUpgradeCost(b.unitUpgrade.unit);
+      const refund = saleValue(world, b);
       p.credits += refund;
       world.unloadAll(b);
       world.removeBuilding(b);

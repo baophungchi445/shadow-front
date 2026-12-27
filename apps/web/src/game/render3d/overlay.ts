@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
-import { bridgeVisible, frontOf, powerStats, type Building, type Unit } from '@shadow-front/game-core';
+import { bridgeVisible, frontOf, powerStats, saleValue, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
 import { CrewBadges } from './crewBadge';
@@ -41,6 +41,7 @@ export class Overlay {
     opacity: 0.6,
     depthWrite: false,
   });
+  private price: { text: string; sprite: THREE.Sprite } | null = null;
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
 
@@ -92,6 +93,7 @@ export class Overlay {
     time: number,
     placeAt: { tx: number; ty: number } | null,
     aimAt: { x: number; y: number } | null = null,
+    selling: Building | null = null,
   ): void {
     this.right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     this.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -112,6 +114,7 @@ export class Overlay {
     this.drawAbilities(k, time, aimAt);
     if (this.ctrl.placing) this.drawBuildArea(k, time);
     this.drawPlacement(placeAt, k);
+    this.drawSale(selling, k);
     const now = performance.now();
     this.markers = this.markers.filter((m) => now - m.at < 500);
     for (const m of this.markers) {
@@ -147,8 +150,8 @@ export class Overlay {
 
   private bar(p: THREE.Vector3, cy: number, w: number, frac: number, color: number, k: number): void {
     const f = Math.min(1, Math.max(0, frac));
-    this.plate(p, 0, cy, w + 0.05 * k, 0.13 * k, 0x000000, 0.7);
-    if (f > 0) this.plate(p, (-w * (1 - f)) / 2, cy, w * f, 0.08 * k, color);
+    this.plate(p, 0, cy, w + 0.04 * k, 0.1 * k, 0x0b0e11, 0.75);
+    if (f > 0) this.plate(p, (-w * (1 - f)) / 2, cy, w * f, 0.06 * k, color, 0.95);
   }
 
   private drawSelection(k: number): void {
@@ -162,7 +165,9 @@ export class Overlay {
       const own = e.owner === c.humanId;
       const col = own ? OWN : e.team === c.team ? 0xf2d04a : 0xff5050;
       if (e.kind === 'unit') {
-        g.ring(pos.x, pos.y, 0.24 + e.radius * 0.75, 0.04 * k, col, 0.95);
+        // Aircraft carry their mark with them in the air instead of having it far below on the ground.
+        const under = this.surface(pos.x, pos.y) + 0.07;
+        g.halo(pos.x, pos.y, e.air ? Math.max(under, pos.h - 0.12) : under, 0.24 + e.radius * 0.75, 0.035 * k, col, 0.9);
         if (own && e.moving && e.pathIndex < e.path.length) {
           let prev: { x: number; y: number } = pos;
           for (let i = e.pathIndex; i < e.path.length; i++) {
@@ -398,6 +403,30 @@ export class Overlay {
       if (b.down && !repairing && b.hp <= 0) continue;
       this.bar(new THREE.Vector3(x, 0.8, y), 0, 1.4 * k, b.hp / b.maxHp, b.down || b.repair !== null ? 0x6fc3ff : hpColor(b.hp / b.maxHp), k);
     }
+  }
+
+  /** Marks the building a click would sell, with the money it brings; red when it cannot be sold. */
+  private drawSale(b: Building | null, k: number): void {
+    const ok = !!b && b.complete && b.type !== 'headquarters';
+    const text = b && ok ? `+${saleValue(this.ctrl.world, b)} $` : null;
+    if (this.price && this.price.text !== text) {
+      this.group.remove(this.price.sprite);
+      this.price.sprite.material.map?.dispose();
+      this.price.sprite.material.dispose();
+      this.price = null;
+    }
+    if (!b) return;
+    const { w, h } = b.def;
+    this.ground.rect(b.tx, b.ty, w, h, ok ? 0xffc23a : BAD, 0.4);
+    if (!text) return;
+    if (!this.price) {
+      this.price = { text, sprite: textSprite(text, 1) };
+      this.group.add(this.price.sprite);
+    }
+    const { sprite } = this.price;
+    const map = sprite.material.map!.image as HTMLCanvasElement;
+    sprite.scale.set((0.8 * k * map.width) / map.height, 0.8 * k, 1);
+    sprite.position.set(b.x, this.surface(b.x, b.y) + buildingTop(b.type) + 0.9 * k, b.y);
   }
 
   private drawForceFire(k: number, time: number): void {
