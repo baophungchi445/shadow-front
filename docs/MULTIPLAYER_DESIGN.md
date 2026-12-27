@@ -40,7 +40,11 @@ Changing them takes back everyone's "ready". Custom maps and the campaign are of
 | `room:settings`, `room:addBot`, `room:updateBot`, `room:removeBot`, `room:kick`, `room:start` | | host only |
 | `match:loaded`, `match:orders`, `match:hash`, `match:over` | | during a match, no reply |
 
-Server → Client: `hello`, `room:state`, `room:kicked`, `match:start`, `match:turn`, `match:desync`.
+| `chat` / `match:mark` | `{ text, team }` / `{ x, y, kind }` | passed on to the room or the team, no reply |
+
+Chat and marks (`look`, `attack`, `help`) go past the turns: the simulation does not know them. Ten per five seconds and player.
+
+Server → Client: `chat`, `match:mark`, `hello`, `room:state`, `room:kicked`, `match:start`, `match:turn`, `match:desync`.
 
 ## 5. Reconnection
 

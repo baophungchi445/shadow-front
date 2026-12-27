@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
 import { bridgeVisible, frontOf, powerStats, saleValue, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
-import type { GameController } from '../GameController';
+import { MARKS, MARK_MS, type GameController } from '../GameController';
 import { CrewBadges } from './crewBadge';
 import { DrawLayer } from './drawLayer';
 import { buildingYaw, type EntityRenderer } from './entities';
@@ -338,6 +338,10 @@ export class Overlay {
       if (e.kind === 'building' && e.def.interceptor && e.team === team) this.ground.ring(e.x, e.y, e.def.interceptor.range, 0.06 * k, 0x6fc3ff, 0.6);
     const zone = this.ctrl.campaign?.zone?.(world, this.ctrl.humanId);
     if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.55 + 0.2 * Math.sin(time * 3));
+    for (const m of this.ctrl.marks) {
+      const age = (performance.now() - m.time) / 1000;
+      if (age * 1000 < MARK_MS) target(m.x, m.y, 1.6 + 1.2 * Math.max(0, 1 - age * 2), MARKS[m.kind].color, 0.65 + 0.35 * Math.sin(age * 7));
+    }
     for (const s of world.strikes) {
       if (world.tick >= s.impact || !this.ctrl.knowsStrike(s)) continue;
       const t = (world.tick - s.start) / (s.impact - s.start);

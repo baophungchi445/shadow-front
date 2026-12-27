@@ -12,6 +12,7 @@ export type HotkeyAction =
   | 'ability'
   | 'commandTree'
   | 'alert'
+  | 'mark'
   | 'pause';
 
 export const HOTKEY_ACTIONS: HotkeyAction[] = [
@@ -27,6 +28,7 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
   'smoke',
   'unload',
   'alert',
+  'mark',
   'pause',
 ];
 
@@ -43,6 +45,7 @@ export const DEFAULT_KEYS: Record<HotkeyAction, string> = {
   ability: 'KeyE',
   commandTree: 'KeyC',
   alert: 'Space',
+  mark: 'KeyV',
   pause: 'KeyP',
 };
 
@@ -59,6 +62,7 @@ export const ACTION_LABELS: Record<HotkeyAction, string> = {
   ability: 'Special ability of the selected units',
   commandTree: 'Command tree (powers)',
   alert: 'Jump to latest alert, then base',
+  mark: 'Online: show the team a place (then click; also Alt + click)',
   pause: 'Pause menu (F10 always works)',
 };
 

@@ -8,7 +8,7 @@ import { showScroll } from '../mouseLock';
 import type { HotkeyAction } from '../keybinds';
 import { CREW_ASPECT, crewCanvas } from '../crewBadge';
 import { frontOf, mapScreenBounds, powerStats, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
-import type { GameController } from '../GameController';
+import { MARKS, MARK_MS, type GameController } from '../GameController';
 import { buildTerrain, type TerrainLayer } from '../render/terrain';
 import { FogLayer } from '../render/fog';
 import { Effects } from '../render/effects';
@@ -201,6 +201,11 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (!p.leftButtonDown()) return;
+    if (c.net && !c.placing && (c.commandMode === 'mark' || (p.event as MouseEvent).altKey)) {
+      const w = this.worldAt(p);
+      c.mark(w.x, w.y, c.commandMode === 'mark' ? c.markKind : null);
+      return;
+    }
     if (c.placing) {
       const tile = this.placementTile(p, c.placing);
       const shift = (p.event as MouseEvent).shiftKey;
@@ -741,6 +746,10 @@ export class BattleScene extends Phaser.Scene {
     };
     const zone = c.campaign?.zone?.(world, c.humanId);
     if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.7, o); // above the fog: it is where to go
+    for (const m of c.marks) {
+      const age = (performance.now() - m.time) / 1000;
+      if (age * 1000 < MARK_MS) target(m.x, m.y, 1.6 + 1.2 * Math.max(0, 1 - age * 2), MARKS[m.kind].color, 0.6 + 0.35 * Math.sin(age * 7), o);
+    }
     if (c.commandMode === 'power' && c.aiming && this.pointerInside) {
       const at = this.worldAt(this.input.activePointer);
       target(at.x, at.y, powerStats(c.human, c.aiming).radius, 0xffc23a, 0.9, o);

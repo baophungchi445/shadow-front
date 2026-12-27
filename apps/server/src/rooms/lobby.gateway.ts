@@ -223,6 +223,20 @@ export class LobbyGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     return ack;
   }
 
+  // ------------------------------------------------------------------ talking (no replies)
+
+  @SubscribeMessage('chat')
+  chat(@ConnectedSocket() c: Socket, @MessageBody() body: Payload): void {
+    const said = this.rooms.chat(this.pid(c), body ?? {}, Date.now());
+    for (const id of said?.to ?? []) this.socketOf(id)?.emit('chat', said!.line);
+  }
+
+  @SubscribeMessage('match:mark')
+  mark(@ConnectedSocket() c: Socket, @MessageBody() body: Payload): void {
+    const m = this.rooms.mark(this.pid(c), body ?? {}, Date.now());
+    for (const id of m?.to ?? []) this.socketOf(id)?.emit('match:mark', m!.mark);
+  }
+
   // ------------------------------------------------------------------ match (no replies)
 
   @SubscribeMessage('match:loaded')

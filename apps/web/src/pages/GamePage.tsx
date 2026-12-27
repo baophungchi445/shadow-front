@@ -10,6 +10,7 @@ import { keyLabel } from '../game/keybinds';
 import { useHud } from '../stores/hudStore';
 import { useOnline } from '../game/online';
 import { OnlineStatus } from '../components/hud/OnlineStatus';
+import { MatchChat } from '../components/hud/Chat';
 import { useThumbs } from '../stores/thumbStore';
 import { TopBar } from '../components/hud/TopBar';
 import { Sidebar } from '../components/hud/Sidebar';
@@ -78,8 +79,10 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
       if (document.hidden) controller.update(now - last);
       last = now;
     };
+    net.onMark = (m) => controller.showMark(m);
     return () => {
       net.onTurn = null;
+      net.onMark = null;
     };
   }, [controller, net]);
 
@@ -174,6 +177,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
     if (!settings.lockMouse || menuOpen || !root.current) return;
     const lock = new MouseLock(root.current, (seen) => {
       // Esc frees the mouse and the browser may keep the key press to itself: do what the key does in the game.
+      if (useHud.getState().chatOpen) return useHud.getState().setChatOpen(false);
       const busy = controller.placing || controller.commandMode !== 'none' || controller.treeOpen || controller.selection.size > 0;
       if (busy || seen) {
         if (!seen) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
@@ -241,6 +245,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
           <PowerBar hud={hud} controller={controller} />
           <AbilityBar hud={hud} controller={controller} />
           <CommandTree hud={hud} controller={controller} />
+          {net && <MatchChat hud={hud} controller={controller} />}
 
           {hud.objectives && (
             <div className="absolute left-2 top-14">

@@ -74,6 +74,9 @@ export class Hotkeys {
       case 'selectArmy':
         if (!e.ctrlKey && !e.shiftKey) c.selectAllArmy();
         return;
+      case 'mark':
+        c.aimMark(null);
+        return;
       case 'alert':
         e.preventDefault();
         c.jumpToAlertOrBase();

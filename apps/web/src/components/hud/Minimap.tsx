@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { GameController } from '../../game/GameController';
+import { MARKS, MARK_MS, type GameController } from '../../game/GameController';
 import { TILE_COLORS } from '../../game/render/terrain';
 import { hex } from '../Icon';
 
@@ -99,6 +99,18 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
         ctx.arc(a.x, a.y, 1.5 + phase * 5, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Places shown by the team.
+      for (const m of controller.marks) {
+        const age = now - m.time;
+        if (age > MARK_MS) continue;
+        ctx.strokeStyle = hex(MARKS[m.kind].color);
+        ctx.globalAlpha = 0.55 + 0.45 * Math.sin(age / 140);
+        ctx.lineWidth = 2 / k;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 5 / k + (Math.max(0, 1 - age / 600) * 14) / k, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       // Where the campaign mission wants the player to go.
       const zone = controller.campaign?.zone?.(world, controller.humanId);
       if (zone) {
@@ -165,7 +177,13 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
     const sy = (((e.clientY - rect.top) / rect.height) * height) / 0.5;
     // Inverse of rotate(45°) · scale(k).
     const k = width / (controller.world.map.width * Math.SQRT2);
-    controller.centerOn((sx + sy) / Math.SQRT2 / k, (sy - sx) / Math.SQRT2 / k);
+    const x = (sx + sy) / Math.SQRT2 / k;
+    const y = (sy - sx) / Math.SQRT2 / k;
+    if (controller.net && (controller.commandMode === 'mark' || e.altKey)) {
+      if (e.type === 'pointerdown') controller.mark(x, y, controller.commandMode === 'mark' ? controller.markKind : null);
+      return;
+    }
+    controller.centerOn(x, y);
   };
 
   return (

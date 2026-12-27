@@ -5,6 +5,8 @@ import type {
   FactionId,
   LobbyBot,
   LobbyErrorCode,
+  ChatLine,
+  MapMark,
   MatchStart,
   OnlineTurn,
   Personality,
@@ -50,6 +52,10 @@ export interface RoomNews {
 const text = (v: unknown, max = 32): string | null =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max ? v.trim() : null;
 
+const MARKS: MapMark['kind'][] = ['look', 'attack', 'help'];
+/** Messages and marks a player may send per five seconds. */
+const TALK_LIMIT = 10;
+
 /** In-memory room registry; rooms live as long as the server. `now` is a parameter so that tests set the clock. */
 @Injectable()
 export class RoomsService {
@@ -57,6 +63,7 @@ export class RoomsService {
   private readonly rooms = new Map<string, RoomRecord>();
   /** playerId → roomId */
   private readonly membership = new Map<string, string>();
+  private readonly talk = new Map<string, { t: number; n: number }>();
 
   count(): number {
     return this.rooms.size;
@@ -155,6 +162,7 @@ export class RoomsService {
   leave(playerId: string): RoomState | null {
     const rec = this.record(playerId);
     this.membership.delete(playerId);
+    this.talk.delete(playerId);
     if (!rec) return null;
     const s = rec.state;
     s.players = s.players.filter((p) => p.id !== playerId);
@@ -302,6 +310,51 @@ export class RoomsService {
     s.status = 'in-match';
     this.logger.log(`room ${s.id}: match started`);
     return s;
+  }
+
+  // ------------------------------------------------------------------ talking
+
+  private mayTalk(playerId: string, now: number): boolean {
+    let r = this.talk.get(playerId);
+    if (!r || now - r.t >= 5000) this.talk.set(playerId, (r = { t: now, n: 0 }));
+    return ++r.n <= TALK_LIMIT;
+  }
+
+  /** The players on the same side: by the setup of the running match, else by the room. */
+  private teammates(rec: RoomRecord, playerId: string): string[] {
+    const { players, settings } = rec.setup ?? rec.state;
+    const team = players.find((p) => p.id === playerId)?.team;
+    return players.filter((p) => settings.mission === 'survival' || p.team === team).map((p) => p.id);
+  }
+
+  /** What a player says and who hears it; null when there is nothing to pass on. */
+  chat(playerId: string, body: { text?: unknown; team?: unknown }, now: number): { to: string[]; line: ChatLine } | null {
+    const rec = this.record(playerId);
+    if (!rec || typeof body.text !== 'string') return null;
+    // One line of ordinary text.
+    const said = body.text.slice(0, 1000).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, 200);
+    if (!said || !this.mayTalk(playerId, now)) return null;
+    const team = body.team === true;
+    const seat = rec.match?.seatOf(playerId) ?? -1;
+    return {
+      to: team ? this.teammates(rec, playerId) : rec.state.players.map((p) => p.id),
+      line: {
+        from: playerId,
+        name: rec.state.players.find((p) => p.id === playerId)!.name,
+        text: said,
+        team,
+        seat: seat >= 0 ? seat : null,
+      },
+    };
+  }
+
+  /** A place on the map shown to the teammates. */
+  mark(playerId: string, body: { x?: unknown; y?: unknown; kind?: unknown }, now: number): { to: string[]; mark: MapMark } | null {
+    const m = this.matchOf(playerId);
+    const { x, y, kind } = body;
+    const at = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 256;
+    if (!m || !at(x) || !at(y) || !MARKS.includes(kind as MapMark['kind']) || !this.mayTalk(playerId, now)) return null;
+    return { to: this.teammates(this.record(playerId)!, playerId), mark: { seat: m.seat, x, y, kind: kind as MapMark['kind'] } };
   }
 
   // ------------------------------------------------------------------ match

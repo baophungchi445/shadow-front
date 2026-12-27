@@ -87,6 +87,28 @@ export interface MatchStart {
   turns: OnlineTurn[];
 }
 
+/** v0.31: something a player says, in the room or during the match. */
+export interface ChatLine {
+  /** Player id of the speaker. */
+  from: string;
+  name: string;
+  text: string;
+  /** Only their team reads it. */
+  team: boolean;
+  /** Their slot in the running match. */
+  seat: number | null;
+}
+
+export type MarkKind = 'look' | 'attack' | 'help';
+
+/** v0.31: a place shown to the teammates. It is not an order: the simulation knows nothing of it. */
+export interface MapMark {
+  seat: number;
+  x: number;
+  y: number;
+  kind: MarkKind;
+}
+
 export type LobbyAck =
   { ok: true; you?: string; room?: RoomState; rooms?: RoomSummary[] } | { ok: false; error: LobbyErrorCode };
 

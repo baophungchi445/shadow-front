@@ -17,6 +17,7 @@ import {
 import { Flag } from '../components/Flag';
 import { invitedRoom, inviteLink, isLocal, useOnline } from '../game/online';
 import { useT } from '../i18n';
+import { RoomChat } from '../components/hud/Chat';
 import { useApp } from '../stores/appStore';
 import { MISSION_LABEL } from './labels';
 import { DAY_TIME_LABEL, MapPreview, WEATHER_LABEL } from './SkirmishSetup';
@@ -382,9 +383,10 @@ function Room() {
           {survival && select<Difficulty>('Wave strength', s.waveDifficulty, DIFFICULTIES, (d) => t(d[0].toUpperCase() + d.slice(1)), (waveDifficulty) => set({ waveDifficulty }))}
           {survival && select<number>('Waves', s.waves, SURVIVAL.waveOptions, (n) => t('{n} waves', { n }), (waves) => set({ waves }))}
         </section>
+        <RoomChat />
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         {select<MapId>('Map', s.mapId, MAP_IDS, (id) => (id === 'random' ? t('🎲 Random') : getMap(id).name), (mapId) => set({ mapId }), 'online-map')}
         <div className="flex items-center gap-2" data-testid="online-map-size">
           <span className="text-[11px] uppercase tracking-widest text-gray-500">{t('Map size')}</span>

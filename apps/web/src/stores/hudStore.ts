@@ -11,6 +11,9 @@ interface HudState {
   hud: HudSnapshot | null;
   toasts: Toast[];
   menuOpen: boolean;
+  /** v0.31: the chat of an online match is being written in. */
+  chatOpen: boolean;
+  setChatOpen: (open: boolean) => void;
   setHud: (hud: HudSnapshot) => void;
   pushToast: (t: Omit<Toast, 'id'>) => void;
   dropToast: (id: number) => void;
@@ -25,6 +28,8 @@ export const useHud = create<HudState>((set, get) => ({
   hud: null,
   toasts: [],
   menuOpen: false,
+  chatOpen: false,
+  setChatOpen: (chatOpen) => set({ chatOpen }),
   setHud: (hud) => set({ hud }),
   pushToast: (t) => {
     const recent = get().toasts;
@@ -36,5 +41,5 @@ export const useHud = create<HudState>((set, get) => ({
   },
   dropToast: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
   setMenuOpen: (menuOpen) => set({ menuOpen }),
-  reset: () => set({ hud: null, toasts: [], menuOpen: false }),
+  reset: () => set({ hud: null, toasts: [], menuOpen: false, chatOpen: false }),
 }));

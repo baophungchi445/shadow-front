@@ -9,6 +9,8 @@ import type {
   GameEvent,
   ResearchId,
   MatchConfig,
+  MapMark,
+  MarkKind,
   PlayerId,
   PowerId,
   UnitTypeId,
@@ -52,7 +54,16 @@ import { engineOf, Sfx, type EngineKind, type Hearing } from './audio';
 import { Voices, type Said } from './voice';
 import type { OnlineMatch } from './online';
 
-export type CommandMode = 'none' | 'attackMove' | 'repair' | 'sell' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
+export type CommandMode = 'none' | 'attackMove' | 'repair' | 'sell' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability' | 'mark';
+
+/** v0.31: colours and words of the places players show each other. */
+export const MARKS: Record<MarkKind, { color: number; icon: string; text: string; button: string }> = {
+  attack: { color: 0xff5a4a, icon: '⚔', text: 'attack here!', button: 'Show the team where to attack' },
+  help: { color: 0x6fc3ff, icon: '🛡', text: 'help me here!', button: 'Ask the team for help at a place' },
+  look: { color: 0xffd04a, icon: '👁', text: 'look here', button: 'Show the team a place' },
+};
+/** How long a mark stays (ms). */
+export const MARK_MS = 8000;
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -225,6 +236,10 @@ export class GameController {
   /** Recent attack alerts (newest last). */
   alerts: AttackAlert[] = [];
   private lastJumpedAlert = -1;
+  /** v0.31: places shown by the players of the team (newest last). */
+  marks: (MapMark & { time: number })[] = [];
+  /** Kind of the mark being placed (command mode 'mark'); null = by what lies there. */
+  markKind: MarkKind | null = null;
   /** Camera footprint in world coordinates (4 corners), written by the scene for the minimap. */
   cameraView: { x: number; y: number }[] = [];
   /** Events produced since the renderer last consumed them. */
@@ -419,6 +434,48 @@ export class GameController {
       });
     }
     this.tick();
+  }
+
+  // ------------------------------------------------------------------ marks
+
+  /** The next click shows a place to the team. */
+  aimMark(kind: MarkKind | null): void {
+    if (!this.net) return;
+    const same = this.commandMode === 'mark' && this.markKind === kind;
+    this.placing = null;
+    this.markKind = kind;
+    this.commandMode = same ? 'none' : 'mark';
+  }
+
+  /** Shows (x, y) to the team: an enemy is to be attacked, our own things need help, anything else is worth a look. */
+  mark(x: number, y: number, kind: MarkKind | null = this.markKind): void {
+    if (!this.net || !this.world.grid.inBounds(Math.floor(x), Math.floor(y))) return;
+    if (!kind) {
+      const near = (e: Entity) => (e.kind === 'building' ? Math.max(e.w, e.h) / 2 + 0.7 : 1.5);
+      let foe = false;
+      let own = false;
+      for (const e of this.world.entities.values()) {
+        if (e.dead || Math.hypot(e.x - x, e.y - y) > near(e)) continue;
+        if (e.team === this.team) own = true;
+        else if (this.world.isVisibleTo(this.team, e)) foe = true;
+      }
+      for (const s of this.scouted.values()) if (Math.hypot(s.b.x - x, s.b.y - y) <= near(s.b)) foe = true;
+      kind = foe ? 'attack' : own ? 'help' : 'look';
+    }
+    this.net.mark(x, y, kind);
+    this.commandMode = 'none';
+    this.markKind = null;
+  }
+
+  /** A mark of someone in the team arrives (our own too: then it is sure that the others got it). */
+  showMark(m: MapMark): void {
+    const p = this.world.players[m.seat];
+    if (!p || p.team !== this.team) return;
+    const now = performance.now();
+    this.marks = [...this.marks.filter((o) => now - o.time < MARK_MS && o.seat !== m.seat).slice(-5), { ...m, time: now }];
+    if (m.seat === this.humanId) return this.sfx.play('click');
+    this.message(`${p.name}: ${MARKS[m.kind].text}`, m.kind === 'look' ? 'info' : 'warn');
+    this.sfx.play('produced');
   }
 
   private lastRefusal = { text: '', time: 0 };
@@ -1356,7 +1413,8 @@ export class GameController {
 
   /** Space: jump to the latest unvisited attack alert (< 8 s old), otherwise to the base. */
   jumpToAlertOrBase(): void {
-    const a = this.alerts[this.alerts.length - 1];
+    // A teammate's mark counts like an alert.
+    const a = [...this.alerts, ...this.marks.filter((m) => m.seat !== this.humanId)].sort((p, q) => p.time - q.time).at(-1);
     if (a && a.time !== this.lastJumpedAlert && performance.now() - a.time < 8000) {
       this.lastJumpedAlert = a.time;
       this.centerOn(a.x, a.y);

@@ -1,8 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 import { create } from 'zustand';
 import type {
+  ChatLine,
   LobbyAck,
   LobbyErrorCode,
+  MapMark,
+  MarkKind,
   MatchStart,
   OnlineOrder,
   OnlineTurn,
@@ -46,6 +49,8 @@ export class OnlineMatch {
   desync = false;
   /** Called for every turn that arrives (a hidden tab plays on this instead of on frames). */
   onTurn: (() => void) | null = null;
+  /** A teammate (or this player) shows a place. */
+  onMark: ((m: MapMark) => void) | null = null;
 
   constructor(
     readonly start: MatchStart,
@@ -107,10 +112,23 @@ export class OnlineMatch {
     if (this.socket.connected) this.socket.emit('match:hash', { n, hash });
   }
 
+  /** Shows a place to the teammates. */
+  mark(x: number, y: number, kind: MarkKind): void {
+    if (this.socket.connected) this.socket.emit('match:mark', { x, y, kind });
+  }
+
   over(): void {
     this.socket.emit('match:over');
   }
 }
+
+/** A line of the chat as shown; `time`: performance.now(). */
+export interface ChatEntry extends ChatLine {
+  id: number;
+  time: number;
+}
+
+let nextLine = 1;
 
 type Link = 'off' | 'connecting' | 'on' | 'lost';
 
@@ -122,6 +140,8 @@ interface OnlineState {
   room: RoomState | null;
   rooms: RoomSummary[];
   match: OnlineMatch | null;
+  chat: ChatEntry[];
+  say: (text: string, team: boolean) => void;
   error: string | null;
   connect: () => void;
   disconnect: () => void;
@@ -180,7 +200,7 @@ export const inviteLink = (room: string, address: string | null): string =>
 export const useOnline = create<OnlineState>((set, get) => {
   const setRoom = (room: RoomState | null) => {
     remember(room?.id ?? null);
-    set({ room });
+    set(room?.id === get().room?.id ? { room } : { room, chat: [] });
   };
 
   const enter = (start: MatchStart) => {
@@ -198,6 +218,10 @@ export const useOnline = create<OnlineState>((set, get) => {
     room: null,
     rooms: [],
     match: null,
+    chat: [],
+    say: (text, team) => {
+      if (text.trim() && socket?.connected) socket.emit('chat', { text, team });
+    },
     error: null,
     clearError: () => set({ error: null }),
     connect: () => {
@@ -240,6 +264,10 @@ export const useOnline = create<OnlineState>((set, get) => {
       });
       s.on('match:start', enter);
       s.on('match:turn', (t: OnlineTurn) => get().match?.receive(t));
+      s.on('match:mark', (m: MapMark) => get().match?.onMark?.(m));
+      s.on('chat', (line: ChatLine) =>
+        set({ chat: [...get().chat.slice(-49), { ...line, id: nextLine++, time: performance.now() }] }),
+      );
       s.on('match:desync', () => {
         const m = get().match;
         if (m) m.desync = true;
@@ -253,13 +281,13 @@ export const useOnline = create<OnlineState>((set, get) => {
       setTimeout(() => s?.disconnect(), 300);
       s?.off();
       remember(null);
-      set({ link: 'off', room: null, match: null, rooms: [], error: null });
+      set({ link: 'off', room: null, match: null, rooms: [], chat: [], error: null });
     },
     disconnect: () => {
       socket?.disconnect();
       socket = null;
       remember(null);
-      set({ link: 'off', room: null, match: null, rooms: [] });
+      set({ link: 'off', room: null, match: null, rooms: [], chat: [] });
     },
     ask: async (event, body = {}) => {
       if (!socket?.connected) return false;

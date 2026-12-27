@@ -131,6 +131,28 @@ describe('RoomsService', () => {
     expect(s.matchStart('a')).toBeNull();
   });
 
+  it('passes on what players say, to everyone or to their team', () => {
+    const s = new RoomsService();
+    const room = s.create('a', { name: 'R', playerName: 'A' });
+    for (const id of ['b', 'c']) s.join(id, { roomId: room.id, playerName: id.toUpperCase() });
+    s.setTeam('c', 1);
+    expect(s.chat('a', { text: '  xin\n\u202E chào ' }, 0)).toEqual({ to: ['a', 'b', 'c'], line: { from: 'a', name: 'A', text: 'xin chào', team: false, seat: null } });
+    expect(s.chat('a', { text: 'x'.repeat(500), team: true }, 0)).toMatchObject({ to: ['a', 'b'], line: { team: true, text: 'x'.repeat(200) } });
+    for (const text of ['', '  ', 5, null, undefined]) expect(s.chat('a', { text }, 0)).toBeNull();
+    expect(s.chat('nobody', { text: 'hi' }, 0)).toBeNull();
+    // Marks only exist in a match, and only the team sees them.
+    expect(s.mark('a', { x: 1, y: 2, kind: 'attack' }, 0)).toBeNull();
+    for (const id of ['b', 'c']) s.setReady(id, true);
+    s.start('a', 0);
+    expect(s.mark('b', { x: 1.5, y: 2, kind: 'attack' }, 0)).toEqual({ to: ['a', 'b'], mark: { seat: 1, x: 1.5, y: 2, kind: 'attack' } });
+    for (const bad of [{ x: NaN, y: 1, kind: 'look' }, { x: 1, y: 999, kind: 'look' }, { x: 1, y: 1, kind: 'party' }]) expect(s.mark('b', bad, 0)).toBeNull();
+    // Not faster than anyone can read.
+    let n = 0;
+    for (let i = 0; i < 50; i++) if (s.chat('c', { text: 'spam' }, 100)) n++;
+    expect(n).toBe(10);
+    expect(s.chat('c', { text: 'sorry' }, 6000)).not.toBeNull();
+  });
+
   it('waits while nobody is there and closes an empty room', () => {
     const { s, m } = running();
     s.sweep(0);

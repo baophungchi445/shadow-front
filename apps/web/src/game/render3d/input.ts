@@ -103,6 +103,11 @@ export class BattleInput {
       return;
     }
     if (e.button !== 0) return;
+    if (c.net && !c.placing && (c.commandMode === 'mark' || e.altKey)) {
+      const w = this.view.groundAt(p.x, p.y);
+      if (w) c.mark(w.x, w.y, c.commandMode === 'mark' ? c.markKind : null);
+      return;
+    }
     if (c.placing) {
       const type = c.placing;
       const tile = this.placementTile();
