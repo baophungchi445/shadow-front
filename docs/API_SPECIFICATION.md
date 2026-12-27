@@ -48,7 +48,7 @@ type Command =
 
 `world.issue(cmd)` returns `{ ok: true } | { ok: false, reason: string }`.
 
-## 4. Snapshot format (phase 7)
+## 4. Snapshot format (not used: online play is lockstep, see `MULTIPLAYER_DESIGN.md`)
 
 ```ts
 interface Snapshot {

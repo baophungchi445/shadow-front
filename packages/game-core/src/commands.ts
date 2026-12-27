@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { Command, CommandResult, EntityId, PlayerId } from '@shadow-front/shared-types';
 import {
   BALANCE,
@@ -105,7 +106,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (escort.length) {
         const dx = target.x - escort.reduce((s, u) => s + u.x, 0) / escort.length;
         const dy = target.y - escort.reduce((s, u) => s + u.y, 0) / escort.length;
-        const d = Math.hypot(dx, dy);
+        const d = hypot(dx, dy);
         const share = d > 0 ? Math.min(d, BALANCE.escortDistance) / d : 0;
         orderMove(world, escort, target.x - dx * share, target.y - dy * share, true);
       }
@@ -208,12 +209,12 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (!carrier.passengers.length) return fail('Nobody inside');
       if (carrier.kind === 'unit' && carrier.naval) {
         const t = world.grid.nearestWalkable(Math.floor(carrier.x), Math.floor(carrier.y), 4);
-        if (!t || Math.hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > BALANCE.beachReach)
+        if (!t || hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > BALANCE.beachReach)
           return fail('Move closer to the shore to unload');
       }
       if (carrier.kind === 'unit' && carrier.air) {
         const t = world.grid.nearestWalkable(Math.floor(carrier.x), Math.floor(carrier.y));
-        if (!t || Math.hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > 2)
+        if (!t || hypot(t.x + 0.5 - carrier.x, t.y + 0.5 - carrier.y) > 2)
           return fail('No open ground below to unload');
       }
       world.unloadAll(carrier);
@@ -225,7 +226,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (!grenadiers.length) return fail('No selected unit carries smoke grenades');
       const ready = grenadiers
         .filter((u) => world.tick >= u.smokeReadyTick)
-        .sort((a, b) => Math.hypot(a.x - cmd.x, a.y - cmd.y) - Math.hypot(b.x - cmd.x, b.y - cmd.y));
+        .sort((a, b) => hypot(a.x - cmd.x, a.y - cmd.y) - hypot(b.x - cmd.x, b.y - cmd.y));
       if (!ready.length) return fail('Smoke grenade not ready');
       const err = world.throwSmoke(ready[0], cmd.x, cmd.y);
       return err ? fail(err) : ok;

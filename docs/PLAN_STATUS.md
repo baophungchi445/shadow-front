@@ -49,7 +49,7 @@ Ký hiệu: ✅ đã có · 🟡 có một phần · ⬜ chưa làm (offline đ�
 
 ✅ Xây căn cứ, quản lý tài nguyên, sản xuất, trinh sát, phòng thủ, tấn công, rút lui, chiếm lãnh thổ, chọn mục tiêu, 4 độ khó, 5 tính cách (Shadow dùng trọng số cân bằng) · ✅ Phối hợp đội: AI đồng minh cùng tấn công, gửi cứu viện (đợt 8.1) · ✅ AI dùng chở quân, Bunker, thả quân bằng trực thăng (đợt 8.1) · ✅ Cân bằng lối Rush (đợt 8.2) · ✅ AI dùng unit / công trình mới · ✅ AI chiếm đồi, AI dùng hải quân (đợt 13.1, 13.4), AI đổ bộ (đợt 14.2), AI hạm đội riêng (đợt 15.2)
 
-## 12. Multiplayer — 🌐 toàn bộ (server chỉ có quản lý phòng)
+## 12. Multiplayer — ✅ phòng chơi, chơi chung hoặc đấu nhau tối đa 4 chỉ huy, vào lại sau khi rớt mạng (v0.30) · 🌐 tài khoản, xếp hạng, ghép trận
 
 ## 13. UI / UX
 

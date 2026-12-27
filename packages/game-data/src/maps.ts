@@ -1,3 +1,4 @@
+import { hypot, sin } from './det';
 import type { MapDef, MapId, MapSpawn, TileKind } from '@shadow-front/shared-types';
 import { mulberry32 } from './rng';
 import { enlargeMap } from './mapSize';
@@ -40,7 +41,7 @@ class MapBuilder {
     const R = Math.ceil(r + 1);
     for (let j = -R; j <= R; j++)
       for (let i = -R; i <= R; i++) {
-        const d = Math.hypot(i, j);
+        const d = hypot(i, j);
         if (d <= r + (rnd() - 0.5) * roughness * 2) this.set(cx + i, cy + j, kind);
       }
   }
@@ -62,7 +63,7 @@ class MapBuilder {
       for (let i = -R; i <= R; i++) {
         const k = this.get(cx + i, cy + j);
         if (!k || TILE_BLOCKED[k] || k === 'ore' || k === 'road' || k === 'concrete') continue;
-        if (Math.hypot(i, j) <= r + (rnd() - 0.5) * 0.6) this.set(cx + i, cy + j, 'hill');
+        if (hypot(i, j) <= r + (rnd() - 0.5) * 0.6) this.set(cx + i, cy + j, 'hill');
       }
   }
   clearCircle(cx: number, cy: number, r: number, kind: TileKind): void {
@@ -226,7 +227,7 @@ function buildStraitCrossing(): MapDef {
   const b = new MapBuilder(SIZE, SIZE, 'grass');
   // Strait (rows 28–35, mirrored below) with beaches; isthmuses left at x < 9 and x > 54. Bays reach toward the
   // northern bases (mirrored to the southern ones). Sand first, then water, so beaches never cut the strait.
-  const wob = (x: number) => Math.round(Math.sin(x * 0.35) * 1.2);
+  const wob = (x: number) => Math.round(sin(x * 0.35) * 1.2);
   for (let x = 9; x <= 54; x++) b.rect(x, 25 + wob(x), 1, 3, 'sand');
   b.line(15, 28, 15, 16, 'sand', 6);
   b.line(48, 28, 48, 16, 'sand', 6);

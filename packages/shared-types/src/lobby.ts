@@ -1,13 +1,28 @@
 import type { Difficulty, FactionId, MapId, MissionType, Personality, PlayStyle } from './ids';
 import type { MapDef } from './definitions';
+import type { Command } from './commands';
 
-export type RoomStatus = 'lobby' | 'loading' | 'in-match' | 'results';
+export type RoomStatus = 'lobby' | 'in-match';
 
 export interface RoomSettings {
   mapId: MapId;
+  /** Tiles per side (64, 96, 128). */
+  mapSize: number;
+  /** Seed and inland sea of the random map. */
+  mapSeed: number;
+  mapSea: boolean;
   mission: MissionType;
   startingCredits: number;
+  /** Humans and bots together; follows the map and the mission. */
   maxPlayers: number;
+  /** Population per commander, 0 = unlimited. */
+  unitCap: number;
+  oreTrucks: boolean;
+  weather: Weather;
+  dayTime: DayTime;
+  /** Survival only. */
+  waveDifficulty: Difficulty;
+  waves: number;
 }
 
 export interface LobbyPlayer {
@@ -16,6 +31,8 @@ export interface LobbyPlayer {
   faction: FactionId;
   ready: boolean;
   team: number;
+  /** False while the connection is lost. */
+  connected: boolean;
 }
 
 export interface LobbyBot {
@@ -46,8 +63,32 @@ export interface RoomSummary {
   status: RoomStatus;
 }
 
+/** One order of an online match: a command, giving up, or the computer taking over a seat (sent by the server only). */
+export type OnlineOrder =
+  | Command
+  | { type: 'surrender'; player: number }
+  | { type: 'seat'; player: number; ai: boolean };
+
+/** Orders to carry out before the first tick of turn `n`. */
+export interface OnlineTurn {
+  n: number;
+  orders: OnlineOrder[];
+}
+
+/** Everything a player needs to play the match from its start, or to carry on after a lost connection. */
+export interface MatchStart {
+  matchId: string;
+  seed: number;
+  /** Own slot. */
+  seat: number;
+  room: Pick<RoomState, 'settings' | 'players' | 'bots'>;
+  /** Turns handed out so far; the ones without orders are left out of `turns`. */
+  count: number;
+  turns: OnlineTurn[];
+}
+
 export type LobbyAck =
-  { ok: true; room?: RoomState; rooms?: RoomSummary[] } | { ok: false; error: LobbyErrorCode };
+  { ok: true; you?: string; room?: RoomState; rooms?: RoomSummary[] } | { ok: false; error: LobbyErrorCode };
 
 export type LobbyErrorCode =
   | 'ROOM_NOT_FOUND'
@@ -56,9 +97,12 @@ export type LobbyErrorCode =
   | 'NOT_HOST'
   | 'INVALID_PAYLOAD'
   | 'NOT_IN_ROOM'
-  | 'NOT_ALL_READY';
+  | 'NOT_ALL_READY'
+  | 'NO_ENEMY'
+  | 'IN_MATCH'
+  | 'TOO_MANY_FOR_MAP';
 
-/** Match setup used by both offline skirmish and (later) the server. */
+/** Match setup used by both offline skirmish and online rooms. */
 export interface MatchSlot {
   kind: 'human' | 'ai';
   name: string;

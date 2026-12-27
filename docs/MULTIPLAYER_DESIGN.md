@@ -1,52 +1,61 @@
 # SHADOW FRONT — Multiplayer Design
 
-## 1. Scope
+Implemented in v0.30. Up to four commanders per match, humans and AI in any mix of teams (co-op, versus, free for all).
 
-Priority: **Co-op vs AI** (1–5 humans vs 1–5 AI). PvP 1v1 / 3v3 / 5v5 later.
+## 1. Running it
 
-## 2. Model
+- `pnpm online` builds the web app and starts the server, which serves the game and the lobby on one port (3000, or `PORT`).
+  It prints the address for the local network. Windows may ask once to let Node.js through the firewall.
+- Over the internet the server needs a public address: a rented server, port forwarding or a tunnel to port 3000.
+- Development: `pnpm dev` and `pnpm dev:server`; Vite passes `/socket.io` on to port 3000.
 
-- **Server authoritative**. The NestJS server runs the same `game-core` `World` at 20 Hz.
-- Clients send **commands** only (`move`, `attack`, `build`, `produce`, …) with a client sequence number.
-- Server validates: ownership of entities, affordability, placement, prerequisites, rate limit (max 20 commands/s per player).
-- Server broadcasts **snapshots** at 10 Hz: full snapshot on join/reconnect, then deltas (changed entity fields, created/removed ids, events). Fog-of-war interest management: each team only receives entities visible to its alliance.
-- Clients interpolate between snapshots (100 ms buffer).
+## 2. Model: lockstep
+
+- Every player's machine runs the whole simulation, AI commanders included, from the same seed.
+- The server (`apps/server/src/rooms/match.ts`) does not run the game. It puts the players' orders in one order and hands them
+  out in **turns**: one every 100 ms, two simulation ticks each. An order takes effect 100–200 ms after the click.
+- `packages/game-ai/src/online.ts` builds the match from the room, carries out turns and computes the world hash.
+- `apps/web/src/game/online.ts` is the connection; `GameController.updateOnline` plays the turns that have arrived.
+- A slow or absent player never holds up the others. There is no pause, no game speed and no saving.
+
+**Everything the simulation does must be deterministic.** No `Math.random`, no clock, and no `Math.sin/cos/atan2/hypot/pow`,
+whose last digits differ between browsers: use `game-data/det.ts` (a test checks this). Nothing outside `World.issue` and
+`applyOrder` may change the world. Every 50 turns the machines send a hash; if they differ, all players are told.
 
 ## 3. Room lifecycle
 
-```text
-LOBBY → (all ready, host starts) → LOADING → IN_MATCH → RESULTS → LOBBY/closed
-```
+LOBBY → (all ready, host starts) → IN-MATCH → (everyone has seen the end) → LOBBY
 
-Room settings: name, public/private (+ password), map, mission type, starting credits, max players (≤5), bots (faction, difficulty, personality, team).
+Settings (`RoomSettings`): map, size, random seed and sea, mission, credits, unit limit, ore trucks, weather, time of day, waves.
+Changing them takes back everyone's "ready". Custom maps and the campaign are offline only.
 
-## 4. Socket.IO namespace `/lobby` (implemented phase 0)
+## 4. Socket.IO namespace `/lobby`
 
-| Client → Server                  | Payload                                      | Effect                            |
-| -------------------------------- | -------------------------------------------- | --------------------------------- |
-| `room:create`                    | `{ name, playerName, isPrivate, password? }` | creates room, caller becomes host |
-| `room:join`                      | `{ roomId, playerName, password? }`          | joins if not full                 |
-| `room:leave`                     | —                                            | leaves; host migrates             |
-| `room:list`                      | —                                            | returns public rooms              |
-| `player:ready`                   | `{ ready }`                                  | toggles ready                     |
-| `player:faction`                 | `{ faction }`                                | selects faction                   |
-| `room:addBot` / `room:removeBot` | bot config / `{ botId }`                     | host only                         |
-| `room:settings`                  | partial settings                             | host only                         |
+| Client → Server | Payload | Effect |
+| --- | --- | --- |
+| `room:create` | `{ name, playerName, faction, isPrivate, password? }` | opens a room, caller becomes host |
+| `room:join` | `{ roomId, playerName, faction, password? }` | joins if not full |
+| `room:leave` / `room:list` | — | leaves (host migrates) / public rooms |
+| `player:ready` / `player:faction` / `player:team` | `{ ready }` / `{ faction }` / `{ team }` | own seat |
+| `room:settings`, `room:addBot`, `room:updateBot`, `room:removeBot`, `room:kick`, `room:start` | | host only |
+| `match:loaded`, `match:orders`, `match:hash`, `match:over` | | during a match, no reply |
 
-Server → Client: `room:state` (full room object) after every change, `room:error`.
+Server → Client: `hello`, `room:state`, `room:kicked`, `match:start`, `match:turn`, `match:desync`.
 
 ## 5. Reconnection
 
-Each player receives a `reconnectToken`. On reconnect within 60 s the player regains its slot; during absence its units hold position (AI takeover optional later). The match continues without the player.
+A tab has a secret token in `sessionStorage`. When it connects again it gets `match:start` with all turns so far and plays the
+missed ones at full speed; after a reload it does so from the start of the match. After 10 s without a connection, or when a
+player leaves, the server gives the seat to the computer (order `seat`), and gives it back on return. A room nobody is connected
+to waits two minutes, then closes.
 
 ## 6. Security
 
-- Never trust client damage/positions.
-- Validate every payload shape (class-validator / manual guards).
-- Rate limiting per socket.
+- The server sets the player of every order itself, checks its shape and limits the rate; `World.issue` checks the rules.
+- As in every lockstep game each machine knows the whole world: a modified client could look through the fog of war. Fine
+  among friends; ranked play would need an authoritative server.
 
-## 7. Acceptance criteria (phase 6–7)
+## 7. Tests
 
-- Two browsers can create/join the same room and see synchronized state.
-- Host can add AI and start the match; all clients receive identical world state.
-- A disconnected player can rejoin.
+`apps/server/src/rooms/*.test.ts` (rooms, turns, lost connections) and `packages/game-ai/src/online.test.ts` (three machines play the
+same match with players and AI, one away for a while, one joining late, and end up identical).

@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { BALANCE } from '@shadow-front/game-data';
 import type { MapDef, PlayerId } from '@shadow-front/shared-types';
 import type { Unit } from '../types';
@@ -80,7 +81,7 @@ export function findBridges(map: MapDef): Bridge[] {
 
 /** Distance from a point to the bridge (0 = on it). */
 export function bridgeDistance(b: Bridge, x: number, y: number): number {
-  return Math.hypot(Math.max(b.tx - x, 0, x - b.tx - b.w), Math.max(b.ty - y, 0, y - b.ty - b.h));
+  return hypot(Math.max(b.tx - x, 0, x - b.tx - b.w), Math.max(b.ty - y, 0, y - b.ty - b.h));
 }
 
 /** The nearest bridge within `reach` tiles of the point. */

@@ -8,7 +8,9 @@ import { ProfilePage } from '../pages/ProfilePage';
 import { GamePage } from '../pages/GamePage';
 import { ResultsPage } from '../pages/ResultsPage';
 import { ArmyPage } from '../pages/ArmyPage';
-import { MultiplayerPage, SettingsPage } from '../pages/InfoPages';
+import { SettingsPage } from '../pages/InfoPages';
+import { OnlinePage } from '../pages/OnlinePage';
+import { invitedRoom, wasOnline } from '../game/online';
 import { SavesPage } from '../pages/SavesPage';
 import { MapEditor } from '../pages/MapEditor';
 
@@ -32,6 +34,10 @@ export function App() {
   // Development-only hook for automated browser checks.
   if (import.meta.env.DEV) (window as unknown as { __music?: typeof music }).__music = music;
   useEffect(() => music.play(screen === 'game' ? 'battle' : 'menu'), [screen]);
+  // An invitation link, or a reload in the middle of an online match.
+  useEffect(() => {
+    if (invitedRoom() || wasOnline()) useApp.getState().go('online');
+  }, []);
   switch (screen) {
     case 'menu':
       return <MainMenu />;
@@ -47,8 +53,8 @@ export function App() {
       return <ArmyPage />;
     case 'settings':
       return <SettingsPage />;
-    case 'multiplayer':
-      return <MultiplayerPage />;
+    case 'online':
+      return <OnlinePage />;
     case 'editor':
       return <MapEditor />;
     case 'game':

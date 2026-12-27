@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import {
   AIRSTRIKE,
   BUILDINGS,
@@ -94,7 +95,7 @@ export function usePower(world: World, pid: PlayerId, id: PowerId, x: number, y:
     world.updateFog();
     if (stats.marks)
       world.spatial.query(x, y, stats.radius, (e) => {
-        if (!e.dead && world.areEnemies(p.team, e.team) && Math.hypot(e.x - x, e.y - y) <= stats.radius && world.isVisibleTo(p.team, e))
+        if (!e.dead && world.areEnemies(p.team, e.team) && hypot(e.x - x, e.y - y) <= stats.radius && world.isVisibleTo(p.team, e))
           e.markedUntil = Math.max(e.markedUntil, world.tick + stats.ticks!);
       });
   } else if (id === 'drone-swarm') launchSwarm(world, p, stats, x, y);
@@ -114,7 +115,7 @@ const homeOf = (world: World, pid: PlayerId, id: PowerId): Building | undefined 
 
 function launchSwarm(world: World, p: Player, stats: PowerLevel, x: number, y: number): void {
   const home = homeOf(world, p.id, 'drone-swarm')!;
-  const angle = Math.atan2(y - home.y, x - home.x);
+  const angle = atan2(y - home.y, x - home.x);
   const n = stats.count!;
   for (let i = 0; i < n; i++) {
     // They leave in a loose column and spread out over the target.
@@ -123,14 +124,14 @@ function launchSwarm(world: World, p: Player, stats: PowerLevel, x: number, y: n
     const u = world.createUnit(
       p.id,
       SWARM.unit,
-      clamp(home.x - Math.cos(angle) * back - Math.sin(angle) * side, world.map.width),
-      clamp(home.y - Math.sin(angle) * back + Math.cos(angle) * side, world.map.height),
+      clamp(home.x - cos(angle) * back - sin(angle) * side, world.map.width),
+      clamp(home.y - sin(angle) * back + cos(angle) * side, world.map.height),
     );
     u.facing = u.turretFacing = angle;
     u.expiresTick = world.tick + SWARM.fuel;
     const a = (i / n) * Math.PI * 2;
-    const tx = clamp(x + Math.cos(a) * stats.radius * 0.4, world.map.width);
-    const ty = clamp(y + Math.sin(a) * stats.radius * 0.4, world.map.height);
+    const tx = clamp(x + cos(a) * stats.radius * 0.4, world.map.width);
+    const ty = clamp(y + sin(a) * stats.radius * 0.4, world.map.height);
     u.order = { type: 'move', x: tx, y: ty, attackMove: true };
     pathTo(world, u, tx, ty);
   }
@@ -143,7 +144,7 @@ function landingSpots(world: World, x: number, y: number, r: number, n: number):
   const spots: { x: number; y: number; d: number }[] = [];
   for (let ty = Math.floor(y - r); ty <= y + r; ty++)
     for (let tx = Math.floor(x - r); tx <= x + r; tx++) {
-      const d = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
+      const d = hypot(tx + 0.5 - x, ty + 0.5 - y);
       if (d <= r && world.grid.walkable(tx, ty)) spots.push({ x: tx + 0.5, y: ty + 0.5, d });
     }
   return spots.sort((a, b) => a.d - b.d).slice(0, n);
@@ -152,14 +153,14 @@ function landingSpots(world: World, x: number, y: number, r: number, n: number):
 function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, x: number, y: number): Strike {
   // The planes and the missiles come from the owner's base.
   const home = homeOf(world, p.id, power);
-  const angle = home ? Math.atan2(y - home.y, x - home.x) : 0;
+  const angle = home ? atan2(y - home.y, x - home.x) : 0;
   const at = world.tick + POWERS[power].delay;
   const n = stats.count ?? 1;
   const blasts: Strike['blasts'] = [];
   const off = (along: number, side: number, tick: number, unit?: UnitTypeId) =>
     blasts.push({
-      x: x + Math.cos(angle) * along - Math.sin(angle) * side,
-      y: y + Math.sin(angle) * along + Math.cos(angle) * side,
+      x: x + cos(angle) * along - sin(angle) * side,
+      y: y + sin(angle) * along + cos(angle) * side,
       tick,
       unit,
     });
@@ -178,14 +179,14 @@ function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, 
       off(0, 0, at);
       for (let i = 1; i < n; i++) {
         const a = (i / (n - 1)) * Math.PI * 2;
-        off(Math.cos(a) * stats.radius * 0.6, Math.sin(a) * stats.radius * 0.6, at + i * 6);
+        off(cos(a) * stats.radius * 0.6, sin(a) * stats.radius * 0.6, at + i * 6);
       }
       break;
     case 'thermobaric-barrage':
       for (let i = 0; i < n; i++) {
         const a = world.rng() * Math.PI * 2;
         const r = Math.sqrt(world.rng()) * stats.radius;
-        off(Math.cos(a) * r, Math.sin(a) * r, at + i * 3);
+        off(cos(a) * r, sin(a) * r, at + i * 3);
       }
       break;
     case 'guided-bombs':
@@ -196,7 +197,7 @@ function plan(world: World, p: Player, power: StrikePowerId, stats: PowerLevel, 
       off(0, 0, at);
       for (let i = 1; i < n; i++) {
         const a = (i / (n - 1)) * Math.PI * 2;
-        off(Math.cos(a) * stats.radius * 0.55, Math.sin(a) * stats.radius * 0.55, at + i * 5);
+        off(cos(a) * stats.radius * 0.55, sin(a) * stats.radius * 0.55, at + i * 5);
       }
       break;
     case 'airstrike':
@@ -293,7 +294,7 @@ function guide(world: World, s: Strike): void {
     const r = powerStats(world.players[s.owner], s.power).radius;
     const found: Entity[] = [];
     world.spatial.query(s.x, s.y, r, (e) => {
-      if (e.dead || !world.areEnemies(s.team, e.team) || Math.hypot(e.x - s.x, e.y - s.y) > r || !world.isVisibleTo(s.team, e)) return;
+      if (e.dead || !world.areEnemies(s.team, e.team) || hypot(e.x - s.x, e.y - s.y) > r || !world.isVisibleTo(s.team, e)) return;
       if (e.kind === 'unit' ? e.air || e.def.submarine : e.type === 'wall') return;
       found.push(e);
     });
@@ -313,7 +314,7 @@ function intercept(world: World, s: Strike, b: Strike['blasts'][number], cost: n
   let best: Building | null = null;
   world.spatial.query(b.x, b.y, 14, (e: Entity) => {
     if (e.dead || e.kind !== 'building' || !e.complete || !e.def.interceptor || !world.areEnemies(s.team, e.team)) return;
-    if (e.interceptors < cost || Math.hypot(e.x - b.x, e.y - b.y) > e.def.interceptor.range || !armed(world, e)) return;
+    if (e.interceptors < cost || hypot(e.x - b.x, e.y - b.y) > e.def.interceptor.range || !armed(world, e)) return;
     if (!best || e.interceptors > best.interceptors) best = e;
   });
   if (!best) return false;

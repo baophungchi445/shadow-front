@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { SURVIVAL, waveComposition } from '@shadow-front/game-data';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
@@ -84,7 +85,7 @@ function nearestDefenderTarget(world: World, x: number, y: number): Entity | nul
   let bestD = Infinity;
   for (const b of world.buildings()) {
     if (b.team === raiderTeam) continue;
-    const d = Math.hypot(b.x - x, b.y - y);
+    const d = hypot(b.x - x, b.y - y);
     if (d < bestD) {
       bestD = d;
       best = b;
@@ -93,7 +94,7 @@ function nearestDefenderTarget(world: World, x: number, y: number): Entity | nul
   if (best) return best;
   for (const u of world.units()) {
     if (u.team === raiderTeam) continue;
-    const d = Math.hypot(u.x - x, u.y - y);
+    const d = hypot(u.x - x, u.y - y);
     if (d < bestD) {
       bestD = d;
       best = u;

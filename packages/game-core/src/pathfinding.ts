@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { Nav } from './grid';
 import { MinHeap } from './heap';
 
@@ -61,7 +62,7 @@ export function findPath(
   // ~0.1 tile, so it never makes a path noticeably longer.
   const lx = goal.x - startX;
   const ly = goal.y - startY;
-  const len = Math.hypot(lx, ly) || 1;
+  const len = hypot(lx, ly) || 1;
   const tie = (x: number, y: number): number => {
     const c = ((x - startX) * ly - (y - startY) * lx) / len; // signed distance from the line (left > 0)
     return 0.0008 * (Math.abs(c) + 0.5 * c);

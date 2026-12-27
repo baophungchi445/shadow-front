@@ -81,13 +81,13 @@ export function Sidebar({
           {t('☰ Menu')}
         </button>
       </div>
-      <div className="flex gap-1" title={t('Game speed (- / =)')}>
+      {!hud.online && <div className="flex gap-1" title={t('Game speed (- / =)')}>
         {GAME_SPEEDS.map((s) => (
           <button key={s} className={`console-key flex-1 py-0.5 text-xs ${hud.speed === s ? 'is-on' : ''}`} onClick={() => controller.setSpeed(s)}>
             ×{s}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="flex gap-1">
         <button

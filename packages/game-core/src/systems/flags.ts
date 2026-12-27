@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { BALANCE } from '@shadow-front/game-data';
 import type { Flag, Unit } from '../types';
 import type { World } from '../world';
@@ -22,7 +23,7 @@ export function updateFlags(world: World): void {
         f.x = c.x;
         f.y = c.y;
         const home = world.flags.find((h) => h.team === c.team);
-        if (home && home.atHome && Math.hypot(c.x - home.homeX, c.y - home.homeY) <= r + 0.5) {
+        if (home && home.atHome && hypot(c.x - home.homeX, c.y - home.homeY) <= r + 0.5) {
           world.captures.set(c.team, (world.captures.get(c.team) ?? 0) + 1);
           world.emit({ type: 'flagCaptured', team: c.team, flagTeam: f.team });
           returnHome(f);
@@ -34,7 +35,7 @@ export function updateFlags(world: World): void {
     let toucher: Unit | null = null;
     let ownTouch = false;
     world.spatial.query(f.x, f.y, r + 1, (e) => {
-      if (e.kind !== 'unit' || e.dead || e.air || e.naval || Math.hypot(e.x - f.x, e.y - f.y) > r) return;
+      if (e.kind !== 'unit' || e.dead || e.air || e.naval || hypot(e.x - f.x, e.y - f.y) > r) return;
       if (e.team === f.team) ownTouch = true;
       else if (!toucher) toucher = e;
     });

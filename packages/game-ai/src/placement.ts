@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { BuildingTypeId, PlayerId } from '@shadow-front/shared-types';
 import { BUILDINGS } from '@shadow-front/game-data';
 import type { Building, World } from '@shadow-front/game-core';
@@ -66,7 +67,7 @@ export function findExtractorSite(
     if (world.oreRemaining[i] <= 0 || covered.has(i)) continue;
     const x = (i % W) + 0.5;
     const y = Math.floor(i / W) + 0.5;
-    const d = Math.hypot(x - base.x, y - base.y);
+    const d = hypot(x - base.x, y - base.y);
     if (d < 18) candidates.push({ x, y, d });
   }
   candidates.sort((a, b) => a.d - b.d);
@@ -89,7 +90,7 @@ export function findShoreSite(
     if (t !== 'water') return;
     const x = (i % W) + 0.5;
     const y = Math.floor(i / W) + 0.5;
-    const d = Math.hypot(x - base.x, y - base.y);
+    const d = hypot(x - base.x, y - base.y);
     if (d < 16) candidates.push({ x, y, d });
   });
   candidates.sort((a, b) => a.d - b.d);

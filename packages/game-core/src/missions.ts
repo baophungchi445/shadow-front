@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { MatchConfig, PlayerId } from '@shadow-front/shared-types';
 import { DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
 import type { World } from './world';
@@ -46,7 +47,7 @@ const forwardBase = (w: World, pid: PlayerId) =>
     .playerBuildings(pid)
     .find(
       (b) =>
-        b.type === 'headquarters' && Math.hypot(b.x - CONVOY_SITE.x, b.y - CONVOY_SITE.y) <= CONVOY_SITE.radius,
+        b.type === 'headquarters' && hypot(b.x - CONVOY_SITE.x, b.y - CONVOY_SITE.y) <= CONVOY_SITE.radius,
     );
 
 export const CAMPAIGN: MissionDef[] = [
@@ -293,7 +294,7 @@ export const CAMPAIGN: MissionDef[] = [
             .playerUnits(pid)
             .some(
               (u) =>
-                u.type === 'mcv' && Math.hypot(u.x - CONVOY_SITE.x, u.y - CONVOY_SITE.y) <= CONVOY_SITE.radius,
+                u.type === 'mcv' && hypot(u.x - CONVOY_SITE.x, u.y - CONVOY_SITE.y) <= CONVOY_SITE.radius,
             ),
       },
       {

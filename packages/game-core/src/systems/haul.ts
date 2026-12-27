@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { BALANCE, HAUL } from '@shadow-front/game-data';
 import type { World } from '../world';
 import type { Building, Unit } from '../types';
@@ -16,7 +17,7 @@ export function depotOf(world: World, mine: Building): Building | null {
   let best: Building | null = null;
   let bd = Infinity;
   for (const b of hqs.length ? hqs : own.filter((o) => o.def.produces)) {
-    const d = Math.hypot(b.x - mine.x, b.y - mine.y);
+    const d = hypot(b.x - mine.x, b.y - mine.y);
     if (d < bd) {
       bd = d;
       best = b;

@@ -4,6 +4,7 @@ import type {
   Formation,
   BuildingTypeId,
   Command,
+  CommandResult,
   EntityId,
   GameEvent,
   ResearchId,
@@ -36,10 +37,20 @@ import { canEscort, bridgeAt,
   type ObjectiveTracker,
   type Unit,
 } from '@shadow-front/game-core';
-import { AICommander, restoreAIs, saveAIs, type SavedAIs } from '@shadow-front/game-ai';
+import {
+  AICommander,
+  HASH_EVERY,
+  TICKS_PER_TURN,
+  applyTurn,
+  restoreAIs,
+  saveAIs,
+  worldHash,
+  type SavedAIs,
+} from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
 import { engineOf, Sfx, type EngineKind, type Hearing } from './audio';
 import { Voices, type Said } from './voice';
+import type { OnlineMatch } from './online';
 
 export type CommandMode = 'none' | 'attackMove' | 'repair' | 'sell' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
 
@@ -66,6 +77,8 @@ export interface MatchResult {
   failure?: string | null;
   /** Campaign mission id, if this was a campaign mission. */
   campaignMission: string | null;
+  /** v0.30: played with others over the network. */
+  online: boolean;
   /** Survival only: waves that entered the map / total waves. */
   waves: { reached: number; total: number } | null;
   /** Facts for the offline profile (campaign completion is filled in by the app store). */
@@ -201,7 +214,7 @@ export class GameController {
   formation: Formation = 'spread';
   /** Called when the formation changes in game (hotkey / buttons) so the setting is saved. */
   onFormation: ((f: Formation) => void) | null = null;
-  paused = false;
+  private halted = false;
   /** Called before every simulation tick (the 3D renderer remembers projectile positions for smooth motion). */
   beforeTick: (() => void) | null = null;
   /** Simulation speed multiplier (offline only). */
@@ -236,14 +249,18 @@ export class GameController {
   constructor(
     readonly config: MatchConfig,
     saved?: MatchState | null,
+    /** v0.30: the network side of an online match. */
+    readonly net: OnlineMatch | null = null,
   ) {
     // React may build the controller twice from the same state.
     const s = saved ? structuredClone(saved) : null;
     this.world = s ? restoreWorld(config, s.world) : new World(config);
-    this.humanId = Math.max(
-      0,
-      config.slots.findIndex((s) => s.kind === 'human'),
-    );
+    this.humanId =
+      net?.seat ??
+      Math.max(
+        0,
+        config.slots.findIndex((s) => s.kind === 'human'),
+      );
     // v0.17: campaign missions that start differently (e.g. a convoy without a base) set the world up first.
     if (!s) getMission(config.campaignMission)?.setup?.(this.world, this.humanId);
     // The Survival wave attacker is driven by the simulation's wave system, not an AI Commander,
@@ -276,9 +293,18 @@ export class GameController {
     });
   }
 
+  /** An online match goes on for the others: it cannot be paused. */
+  get paused(): boolean {
+    return this.halted;
+  }
+
+  set paused(on: boolean) {
+    this.halted = on && !this.net;
+  }
+
   /** The match can be saved until it is decided. */
   get saveable(): boolean {
-    return !this.finished && this.world.winningTeam === null;
+    return !this.net && !this.finished && this.world.winningTeam === null;
   }
 
   /** The match right now; shares its objects with it, so it must be copied or stored before the next tick. */
@@ -321,20 +347,89 @@ export class GameController {
   /** Advances the fixed-timestep simulation. Returns interpolation alpha in [0, 1). */
   update(dtMs: number): number {
     if (this.paused || this.finished) return 0;
+    if (this.net) return this.updateOnline(this.net, dtMs);
     this.accumulator += Math.min(dtMs, 250) * this.speed;
     let steps = 0;
     const maxSteps = 8 * Math.ceil(this.speed);
     while (this.accumulator >= TICK_MS && steps < maxSteps) {
-      this.beforeTick?.();
-      for (const ai of this.ais) ai.update();
-      this.world.step();
-      if (this.world.winningTeam === null) this.campaign?.script?.(this.world, this.humanId);
+      this.tick();
       this.accumulator -= TICK_MS;
       steps++;
-      this.handleEvents(this.world.drainEvents());
     }
     if (steps) this.updateObjectives();
     return this.accumulator / TICK_MS;
+  }
+
+  private tick(): void {
+    this.beforeTick?.();
+    for (const ai of this.ais) ai.update();
+    this.world.step();
+    if (this.world.winningTeam === null) this.campaign?.script?.(this.world, this.humanId);
+    this.handleEvents(this.world.drainEvents());
+  }
+
+  /** Ticks still to play before the online match is up to date (0 while it runs normally). */
+  behind = 0;
+
+  /**
+   * Plays the turns that have arrived. The clock runs a little faster or slower so that about one turn is always
+   * waiting (it hides an uneven network); after a lost connection everything missed is played at full speed.
+   */
+  private updateOnline(net: OnlineMatch, dtMs: number): number {
+    net.setLoaded();
+    let ready = net.ready(this.world.tick);
+    if (ready > 30 || document.hidden) {
+      this.behind = ready > 100 ? ready : 0;
+      this.catchingUp = ready > 30;
+      const until = performance.now() + 25;
+      while (ready > 2 && !this.finished && performance.now() < until) {
+        this.onlineTick(net);
+        ready--;
+      }
+      if (this.catchingUp || document.hidden) this.renderEvents = [];
+      if (ready <= 30) this.behind = 0;
+      this.catchingUp = false;
+      this.accumulator = 0;
+      return 0;
+    }
+    this.behind = 0;
+    this.accumulator += Math.min(dtMs, 250) * (1 + Math.max(-0.1, Math.min(0.5, (ready - 3) * 0.04)));
+    while (this.accumulator >= TICK_MS && ready > 0 && !this.finished) {
+      this.onlineTick(net);
+      this.accumulator -= TICK_MS;
+      ready--;
+    }
+    // Nothing to play: stand still at the end of the last tick.
+    this.accumulator = Math.min(this.accumulator, TICK_MS * 0.999);
+    return this.accumulator / TICK_MS;
+  }
+
+  /** Playing missed turns: nothing of it is announced. */
+  private catchingUp = false;
+
+  private onlineTick(net: OnlineMatch): void {
+    if (this.world.tick % TICKS_PER_TURN === 0) {
+      const n = this.world.tick / TICKS_PER_TURN;
+      if (n % HASH_EVERY === 0) net.sendHash(n, worldHash(this.world));
+      applyTurn(this.world, this.ais, net.turn(n), (o, r) => {
+        if (o.type === 'seat' && o.player !== this.humanId) {
+          const name = this.world.players[o.player].name;
+          this.message(o.ai ? `${name} is gone: the computer takes command` : `${name} is back in command`, o.ai ? 'warn' : 'info');
+        } else if (!r.ok && o.player === this.humanId && o.type !== 'seat') this.refused(r.reason);
+      });
+    }
+    this.tick();
+  }
+
+  private lastRefusal = { text: '', time: 0 };
+
+  /** An order was not carried out; the same reason is told once, not for every section of a wall. */
+  private refused(reason: string): void {
+    const now = performance.now();
+    if (reason === this.lastRefusal.text && now - this.lastRefusal.time < 1000) return;
+    this.lastRefusal = { text: reason, time: now };
+    this.message(reason, 'warn');
+    if (!this.catchingUp) this.sfx.play('error');
   }
 
   private updateObjectives(): void {
@@ -365,6 +460,7 @@ export class GameController {
 
   private handleEvents(events: GameEvent[]): void {
     for (const e of events) {
+      if (this.catchingUp && e.type !== 'gameOver' && e.type !== 'promoted') continue;
       this.renderEvents.push(e);
       switch (e.type) {
         case 'underAttack':
@@ -588,6 +684,7 @@ export class GameController {
           break;
         case 'gameOver':
           this.finished = true;
+          this.net?.over();
           this.events.emit('gameOver', this.result());
           break;
       }
@@ -647,6 +744,7 @@ export class GameController {
       mapName: this.world.map.name,
       mission: this.world.mission,
       campaignMission: this.config.campaignMission ?? null,
+      online: !!this.net,
       waves,
       players: this.world.players.map((p) => ({
         name: p.name,
@@ -673,11 +771,13 @@ export class GameController {
   }
 
   surrender(): void {
+    if (this.net) return this.net.send({ type: 'surrender', player: this.humanId });
     for (const e of [...this.world.playerBuildings(this.humanId), ...this.world.playerUnits(this.humanId)])
       this.world.destroy(e);
   }
 
   message(text: string, tone: 'info' | 'warn' | 'alert' = 'info'): void {
+    if (this.catchingUp) return;
     this.voices.announce(text);
     this.events.emit('message', { text, tone });
   }
@@ -709,8 +809,22 @@ export class GameController {
     this.sfx.setEngines(heard);
   }
 
+  /** Online the order goes to the server and comes back in a turn; here only what is certain to fail is refused at once. */
+  private give(cmd: Command): CommandResult {
+    if (!this.net) return this.world.issue(cmd);
+    if (cmd.type === 'build') {
+      const reason =
+        this.human.credits < BUILDINGS[cmd.building].cost
+          ? 'Insufficient credits'
+          : this.world.placementError(this.humanId, cmd.building, cmd.tx, cmd.ty);
+      if (reason) return { ok: false, reason };
+    }
+    this.net.send(cmd);
+    return { ok: true };
+  }
+
   private issue(cmd: Command): boolean {
-    const r = this.world.issue(cmd);
+    const r = this.give(cmd);
     if (!r.ok) {
       this.message(r.reason, 'warn');
       this.sfx.play('error');
@@ -1166,7 +1280,7 @@ export class GameController {
     const plan = this.wallPlan(tx, ty);
     let built = 0;
     for (const t of plan)
-      if (!t.error && this.world.issue({ type: 'build', player: this.humanId, building: 'wall', tx: t.tx, ty: t.ty }).ok)
+      if (!t.error && this.give({ type: 'build', player: this.humanId, building: 'wall', tx: t.tx, ty: t.ty }).ok)
         built++;
     if (!built) {
       const err = plan.find((t) => t.error)?.error;
@@ -1227,11 +1341,13 @@ export class GameController {
   }
 
   setSpeed(speed: number): void {
+    if (this.net) return;
     this.speed = speed;
   }
 
   /** Cycles through GAME_SPEEDS (dir = +1 faster, -1 slower). */
   stepSpeed(dir: 1 | -1): void {
+    if (this.net) return;
     const i = GAME_SPEEDS.indexOf(this.speed as (typeof GAME_SPEEDS)[number]);
     const next = GAME_SPEEDS[Math.max(0, Math.min(GAME_SPEEDS.length - 1, (i < 0 ? 1 : i) + dir))];
     this.speed = next;

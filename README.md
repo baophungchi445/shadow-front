@@ -17,7 +17,8 @@ economy, hybrid combat and a custom AI Commander. Design source of truth: [`docs
 ```bash
 pnpm install
 pnpm dev            # web client → http://localhost:5173
-pnpm dev:server     # optional: lobby server → http://localhost:3000/api/health
+pnpm dev:server     # with pnpm dev: server for online play (port 3000)
+pnpm online         # play with friends: builds the game and serves it on port 3000
 ```
 
 Quality gates:
@@ -29,6 +30,12 @@ pnpm test           # Vitest: game-data, game-core, game-ai, server
 pnpm build          # web (Vite) + server (tsc)
 pnpm check          # all of the above
 ```
+
+## Playing with friends
+
+One of you runs `pnpm online`. It prints an address such as `http://192.168.1.20:3000`: open it, choose **Play online**, open a room
+and send the link. Everyone in the same network can join (allow Node.js in the Windows firewall if it asks). Over the internet the
+server needs a public address: a rented server, port forwarding or a tunnel to port 3000. Details: `docs/MULTIPLAYER_DESIGN.md`.
 
 ## How to play
 

@@ -491,6 +491,7 @@ export function CommandPanel({
 }
 
 export function TeamStatus({ hud, controller }: { hud: HudSnapshot; controller?: GameController }) {
+  const t = useT();
   return (
     <div className="mt-1.5 space-y-0.5">
       {hud.players.map((p, i) => (
@@ -504,7 +505,7 @@ export function TeamStatus({ hud, controller }: { hud: HudSnapshot; controller?:
           />
           <span className="truncate">
             {p.name}
-            {p.you ? ' (you)' : ''}
+            {p.you ? ` (${t('you')})` : ''}
           </span>
           {p.ally && controller && (
             <button

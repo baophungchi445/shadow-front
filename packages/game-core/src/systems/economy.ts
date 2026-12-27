@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { BALANCE, BUILDINGS, HAUL, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { World } from '../world';
@@ -102,7 +103,7 @@ export function updateProduction(world: World): void {
     world.unitStat(b.owner, type).built++;
     world.emit({ type: 'produced', id: u.id, player: b.owner });
     // Jets only take off for a rally point away from the airfield; otherwise they taxi straight to a stand.
-    if (!isPlane(def) || Math.hypot(b.rallyX - b.x, b.rallyY - b.y) > 6) {
+    if (!isPlane(def) || hypot(b.rallyX - b.x, b.rallyY - b.y) > 6) {
       const at = def.category === 'air' ? { x: b.rallyX, y: b.rallyY } : freeSpot(world, u, b.rallyX, b.rallyY);
       orderMove(world, [u], at.x, at.y, true);
     }
@@ -116,7 +117,7 @@ function freeSpot(world: World, u: Unit, x: number, y: number): { x: number; y: 
     .playerUnits(u.owner)
     .filter((o) => o !== u && !o.air)
     .map((o) => (o.moving && o.pathGoal ? o.pathGoal : o));
-  const free = (p: { x: number; y: number }) => others.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > 0.8);
+  const free = (p: { x: number; y: number }) => others.every((o) => hypot(o.x - p.x, o.y - p.y) > 0.8);
   if (free({ x, y })) return { x, y };
   const spots = world.navFor(u).spreadTiles(Math.floor(x), Math.floor(y), 40);
   const t = spots.find((s) => free({ x: s.x + 0.5, y: s.y + 0.5 }));

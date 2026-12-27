@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { ArmorClass, WeaponDef } from '@shadow-front/shared-types';
 import { DAMAGE_TABLE } from '@shadow-front/game-data';
 import type { Entity } from './types';
@@ -47,7 +48,7 @@ export function canTarget(weapon: WeaponDef, target: Entity): boolean {
 
 /** Edge distance: centre distance minus target footprint radius (buildings are large). */
 export function edgeDistance(fromX: number, fromY: number, target: Entity): number {
-  const d = Math.hypot(target.x - fromX, target.y - fromY);
+  const d = hypot(target.x - fromX, target.y - fromY);
   const r = target.kind === 'building' ? Math.min(target.w, target.h) / 2 : target.radius;
   return Math.max(0, d - r);
 }
@@ -61,7 +62,7 @@ export function inWeaponRange(
 ): boolean {
   const d = edgeDistance(fromX, fromY, target);
   if (d > weapon.range + bonus) return false;
-  if (weapon.minRange && Math.hypot(target.x - fromX, target.y - fromY) < weapon.minRange) return false;
+  if (weapon.minRange && hypot(target.x - fromX, target.y - fromY) < weapon.minRange) return false;
   return true;
 }
 

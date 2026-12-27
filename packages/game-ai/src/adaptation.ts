@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { AiTactic, Difficulty, PlayStyle } from '@shadow-front/shared-types';
 
 /**
@@ -123,7 +124,7 @@ export class Adaptation {
       this.cooldownFactor = 1;
       out.push('patience');
       this.failures = this.failures.filter((f) => o.tick - f.tick < 8 * MINUTE);
-      const again = this.failures.some((f) => Math.hypot(f.x - o.x, f.y - o.y) < 10);
+      const again = this.failures.some((f) => hypot(f.x - o.x, f.y - o.y) < 10);
       this.failures.push({ x: o.x, y: o.y, tick: o.tick });
       if (again) {
         this.avoid.push({ x: o.x, y: o.y, until: o.tick + 5 * MINUTE });
@@ -180,7 +181,7 @@ export class Adaptation {
   /** Extra "distance" for a target near a place where attacks keep failing (0 elsewhere). */
   targetPenalty(x: number, y: number, tick: number): number {
     this.avoid = this.avoid.filter((a) => a.until > tick);
-    return this.avoid.some((a) => Math.hypot(a.x - x, a.y - y) < 10) ? 30 : 0;
+    return this.avoid.some((a) => hypot(a.x - x, a.y - y) < 10) ? 30 : 0;
   }
 
   has(style: PlayStyle): boolean {

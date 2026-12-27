@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type {
   AbilityBuff,
   BuildingTypeId,
@@ -513,7 +514,7 @@ export class World {
         const tx = Math.floor(x) + i;
         const ty = Math.floor(y) + j;
         if (!this.grid.inBounds(tx, ty)) continue;
-        if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) > r) continue;
+        if (hypot(tx + 0.5 - x, ty + 0.5 - y) > r) continue;
         const idx = this.grid.index(tx, ty);
         if (this.map.tiles[idx] === 'ore') out.push(idx);
       }
@@ -671,7 +672,7 @@ export class World {
       let spotted = false;
       this.spatial.query(e.x, e.y, BALANCE.smokeSpotRange + 1, (o) => {
         if (!spotted && !o.dead && o.team === team && o.kind === 'unit')
-          spotted = Math.hypot(o.x - e.x, o.y - e.y) <= BALANCE.smokeSpotRange;
+          spotted = hypot(o.x - e.x, o.y - e.y) <= BALANCE.smokeSpotRange;
       });
       if (!spotted) return false;
     }
@@ -691,7 +692,7 @@ export class World {
     let found = false;
     this.spatial.query(sub.x, sub.y, BALANCE.sonarRange + 1, (o) => {
       if (found || o.dead || o.team !== team) return;
-      const d = Math.hypot(o.x - sub.x, o.y - sub.y);
+      const d = hypot(o.x - sub.x, o.y - sub.y);
       const sonar = o.kind === 'unit' && !!o.def.weapon?.antiSub;
       found = d <= (sonar ? BALANCE.sonarRange : BALANCE.subSpotRange);
     });
@@ -737,7 +738,7 @@ export class World {
     const cy = ty + def.h / 2;
     let near = anywhere;
     for (const b of this.playerBuildings(pid)) {
-      if (Math.hypot(b.x - cx, b.y - cy) <= BALANCE.buildRadius + Math.max(b.w, b.h) / 2) {
+      if (hypot(b.x - cx, b.y - cy) <= BALANCE.buildRadius + Math.max(b.w, b.h) / 2) {
         near = true;
         break;
       }
@@ -905,7 +906,7 @@ export class World {
     target.calledTick = this.tick;
     this.spatial.query(target.x, target.y, BALANCE.helpRadius, (u) => {
       if (u.kind !== 'unit' || u.dead || u.owner !== target.owner || u.air || u.guard || u.order.type !== 'idle') return;
-      if (!u.def.weapon || !canTarget(u.def.weapon, foe) || Math.hypot(u.x - target.x, u.y - target.y) > BALANCE.helpRadius) return;
+      if (!u.def.weapon || !canTarget(u.def.weapon, foe) || hypot(u.x - target.x, u.y - target.y) > BALANCE.helpRadius) return;
       u.alarm = { id: foe.id, until: this.tick + BALANCE.helpTicks };
     });
   }
@@ -1061,7 +1062,7 @@ export class World {
   }
 
   inSmoke(x: number, y: number): boolean {
-    for (const s of this.smokes) if (Math.hypot(s.x - x, s.y - y) <= s.radius) return true;
+    for (const s of this.smokes) if (hypot(s.x - x, s.y - y) <= s.radius) return true;
     return false;
   }
 
@@ -1069,7 +1070,7 @@ export class World {
   throwSmoke(u: Unit, x: number, y: number): string | null {
     if (!u.def.smoke) return `${u.def.name} has no smoke grenades`;
     if (this.tick < u.smokeReadyTick) return 'Smoke grenade not ready';
-    if (Math.hypot(x - u.x, y - u.y) > BALANCE.smokeRange)
+    if (hypot(x - u.x, y - u.y) > BALANCE.smokeRange)
       return `Out of throwing range (${BALANCE.smokeRange} tiles)`;
     u.smokeReadyTick = this.tick + BALANCE.smokeCooldown;
     this.addSmoke(x, y, u.owner);
@@ -1174,7 +1175,7 @@ export class World {
         if (!this.grid.inBounds(tx, ty)) continue;
         const idx = this.grid.index(tx, ty);
         if (this.terrainHp[idx] <= 0) continue;
-        const d = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
+        const d = hypot(tx + 0.5 - x, ty + 0.5 - y);
         if (d > radius + 0.5) continue;
         this.terrainHp[idx] -= amount * (1 - 0.5 * Math.min(1, d / (radius + 0.5)));
         if (this.terrainHp[idx] > 0) continue;

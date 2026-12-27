@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { World } from '../world';
 import { pathTo } from './movement';
 
@@ -18,12 +19,12 @@ export function updateBoarding(world: World): void {
     }
     // Ships lie off the beach: troops board from the nearest shore tile (v0.14).
     const reach = c.kind === 'building' ? Math.max(c.w, c.h) / 2 + 1.2 : c.kind === 'unit' && c.naval ? 2.6 : 1.4;
-    if (Math.hypot(c.x - u.x, c.y - u.y) <= reach) {
+    if (hypot(c.x - u.x, c.y - u.y) <= reach) {
       world.board(u, c);
       continue;
     }
     const goal = u.pathGoal;
-    const drifted = !goal || Math.hypot(goal.x - c.x, goal.y - c.y) > 1.5;
+    const drifted = !goal || hypot(goal.x - c.x, goal.y - c.y) > 1.5;
     if ((!u.moving || drifted) && world.tick - u.pathTick >= 15) pathTo(world, u, c.x, c.y);
   }
 }

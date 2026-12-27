@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 /** Isometric 2:1 projection constants (pixels). */
 export const TILE_W = 64;
 export const TILE_H = 32;
@@ -23,9 +24,9 @@ export function screenToWorld(sx: number, sy: number): Vec2 {
 
 /** Converts a world-space direction angle into the angle it appears at on screen. */
 export function worldAngleToScreen(angle: number): number {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  return Math.atan2((dx + dy) * HH, (dx - dy) * HW);
+  const dx = cos(angle);
+  const dy = sin(angle);
+  return atan2((dx + dy) * HH, (dx - dy) * HW);
 }
 
 /** Pixel bounds of a width×height map in screen space. */
@@ -40,5 +41,5 @@ export function mapScreenBounds(
 }
 
 export function dist(ax: number, ay: number, bx: number, by: number): number {
-  return Math.hypot(ax - bx, ay - by);
+  return hypot(ax - bx, ay - by);
 }

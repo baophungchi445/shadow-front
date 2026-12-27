@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { WeaponDef } from '@shadow-front/shared-types';
 import { BALANCE } from '@shadow-front/game-data';
 import { canTarget, computeDamage, damageFactor, edgeDistance, inWeaponRange, isAir, targetScore } from '../combat';
@@ -17,7 +18,7 @@ export function acquireTarget(world: World, s: Shooter, weapon: WeaponDef, radiu
   world.spatial.query(s.x, s.y, radius + 2, (e) => {
     if (e.dead || !world.areEnemies(s.team, e.team)) return;
     if (!canTarget(weapon, e)) return;
-    if (Math.hypot(e.x - s.x, e.y - s.y) > radius + (e.kind === 'building' ? e.w / 2 : 0)) return;
+    if (hypot(e.x - s.x, e.y - s.y) > radius + (e.kind === 'building' ? e.w / 2 : 0)) return;
     if (!world.isVisibleTo(s.team, e)) return;
     if (s.kind === 'unit' && s.def.kamikaze && doomed(world, s, weapon, e)) return;
     const sc = targetScore(weapon, s.damageMul, s.x, s.y, e);
@@ -56,7 +57,7 @@ export function leadPoint(s: { x: number; y: number }, t: Entity, speed: number)
   let px = t.x;
   let py = t.y;
   for (let i = 0; i < 2; i++) {
-    const flight = Math.hypot(px - s.x, py - s.y) / speed;
+    const flight = hypot(px - s.x, py - s.y) / speed;
     px = t.x + vx * flight;
     py = t.y + vy * flight;
   }
@@ -91,13 +92,13 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
     homing = false;
     const a = world.rng() * Math.PI * 2;
     const off = (t.kind === 'building' ? Math.max(t.w, t.h) / 2 + 0.6 : t.radius + 0.8) + 0.2;
-    tx = t.x + Math.cos(a) * off;
-    ty = t.y + Math.sin(a) * off;
+    tx = t.x + cos(a) * off;
+    ty = t.y + sin(a) * off;
   }
   if (!homing) {
     // Ballistic: lead the target, then scatter around the aim point (wider at long range).
     const aim = leadPoint(s, t, weapon.projectileSpeed);
-    const dist = Math.hypot(aim.x - s.x, aim.y - s.y);
+    const dist = hypot(aim.x - s.x, aim.y - s.y);
     const spread = BALANCE.artilleryScatterBase + dist * BALANCE.artilleryScatterPerTile;
     tx = aim.x + (world.rng() - 0.5) * 2 * spread;
     ty = aim.y + (world.rng() - 0.5) * 2 * spread;
@@ -113,7 +114,7 @@ function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: nu
   if (u.def.kamikaze) return detonate(world, u, weapon, x, y, null);
   if (u.def.wing) return sendJet(world, u, weapon, null, x, y);
   if (weapon.volley) return startVolley(world, u, weapon, x, y, null);
-  const dist = Math.hypot(x - u.x, y - u.y);
+  const dist = hypot(x - u.x, y - u.y);
   const lobbed = weapon.type === 'artillery';
   const spread = lobbed
     ? BALANCE.artilleryScatterBase + dist * BALANCE.artilleryScatterPerTile
@@ -148,7 +149,7 @@ function updateVolley(world: World, u: Unit, weapon: WeaponDef): void {
   const a = world.rng() * Math.PI * 2;
   const r = Math.sqrt(world.rng()) * weapon.volley!.spread;
   const reload = v.left === weapon.volley!.shots ? weapon.cooldown : u.cooldown;
-  fireSalvo(world, u, weapon, { x: v.x + Math.cos(a) * r, y: v.y + Math.sin(a) * r }, null);
+  fireSalvo(world, u, weapon, { x: v.x + cos(a) * r, y: v.y + sin(a) * r }, null);
   u.cooldown = reload;
   v.next = world.tick + weapon.volley!.interval;
   if (--v.left <= 0) u.volley = null;
@@ -162,7 +163,7 @@ export function fireSalvo(
   at: { x: number; y: number },
   t: Entity | null,
 ): void {
-  const dist = Math.hypot(at.x - u.x, at.y - u.y);
+  const dist = hypot(at.x - u.x, at.y - u.y);
   launch(world, u, weapon, {
     tx: at.x,
     ty: at.y,
@@ -210,7 +211,7 @@ const ahead = (u: Unit, weapon: WeaponDef, desired: number): boolean =>
 function tryShoot(world: World, s: Shooter, weapon: WeaponDef, t: Entity): boolean {
   // Aircraft have to take off first.
   if (s.kind === 'unit' && !canFight(s)) return false;
-  const desired = Math.atan2(t.y - s.y, t.x - s.x);
+  const desired = atan2(t.y - s.y, t.x - s.x);
   if (s.kind === 'unit' && s.flight && isPlane(s.def)) {
     // Jets keep flying: they shoot at what lies ahead, and bomb what is below.
     if (!inWeaponRange(weapon, s.x, s.y, t, world.rangeBonus(s))) return false;
@@ -228,7 +229,7 @@ function tryShoot(world: World, s: Shooter, weapon: WeaponDef, t: Entity): boole
 /** Moves a unit toward its target, re-pathing at most every 15 ticks. */
 function chase(world: World, u: Unit, t: Entity): void {
   const goal = u.pathGoal;
-  const moved = !goal || Math.hypot(goal.x - t.x, goal.y - t.y) > 1.5;
+  const moved = !goal || hypot(goal.x - t.x, goal.y - t.y) > 1.5;
   if ((!u.moving || moved) && world.tick - u.pathTick >= 15) pathTo(world, u, t.x, t.y);
 }
 
@@ -237,8 +238,8 @@ function shootGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: num
   if (!canFight(u)) return;
   const dx = x - u.x;
   const dy = y - u.y;
-  const dist = Math.hypot(dx, dy);
-  const desired = Math.atan2(dy, dx);
+  const dist = hypot(dx, dy);
+  const desired = atan2(dy, dx);
   if (u.flight && isPlane(u.def)) {
     if (dist <= weapon.range + world.rangeBonus(u) && u.cooldown <= 0 && ahead(u, weapon, desired)) fireAtGround(world, u, weapon, x, y);
     return;
@@ -250,7 +251,7 @@ function shootGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: num
     if (dist >= min) pathTo(world, u, x, y);
     else {
       const away = dist > 1e-3 ? desired + Math.PI : u.facing + Math.PI;
-      pathTo(world, u, x + Math.cos(away) * (min + 0.7), y + Math.sin(away) * (min + 0.7));
+      pathTo(world, u, x + cos(away) * (min + 0.7), y + sin(away) * (min + 0.7));
     }
     return;
   }
@@ -283,11 +284,11 @@ function alarmTarget(world: World, u: Unit, weapon: WeaponDef): Entity | null {
     foe &&
     world.tick < u.alarm.until &&
     canTarget(weapon, foe) &&
-    Math.hypot(foe.x - u.anchorX, foe.y - u.anchorY) <= BALANCE.helpLeash
+    hypot(foe.x - u.anchorX, foe.y - u.anchorY) <= BALANCE.helpLeash
   )
     return foe;
   u.alarm = null;
-  if (u.targetId === null && Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 2) pathTo(world, u, u.anchorX, u.anchorY);
+  if (u.targetId === null && hypot(u.anchorX - u.x, u.anchorY - u.y) > 2) pathTo(world, u, u.anchorX, u.anchorY);
   return null;
 }
 
@@ -392,7 +393,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   if (!t && idle && u.hunt) {
     const { x, y } = u.hunt;
     u.targetId = null;
-    if (weapon.minRange || u.def.wing || Math.hypot(x - u.x, y - u.y) < 1) u.hunt = null;
+    if (weapon.minRange || u.def.wing || hypot(x - u.x, y - u.y) < 1) u.hunt = null;
     else if (!u.moving && world.tick - u.pathTick >= 15) {
       u.anchorX = x;
       u.anchorY = y;
@@ -410,7 +411,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
       u.targetId = null;
       // Target lost: attack-movers resume their route; idle units return to their post.
       if (order.type === 'move') pathTo(world, u, order.x, order.y);
-      else if (order.type === 'idle' && Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 2)
+      else if (order.type === 'idle' && hypot(u.anchorX - u.x, u.anchorY - u.y) > 2)
         pathTo(world, u, u.anchorX, u.anchorY);
     }
     if (!u.moving) u.turretFacing = turnToward(u.turretFacing, u.facing, 0.1);
@@ -419,9 +420,9 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
 
   // Leash: idle units do not chase forever.
   const leash = u.def.wing ? weapon.range + 2 : foe ? BALANCE.helpLeash : u.hunt ? BALANCE.huntRadius + 4 : BALANCE.chaseLeash;
-  if (order.type === 'idle' && Math.hypot(t.x - u.anchorX, t.y - u.anchorY) > leash) {
+  if (order.type === 'idle' && hypot(t.x - u.anchorX, t.y - u.anchorY) > leash) {
     u.targetId = null;
-    if (Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 1) pathTo(world, u, u.anchorX, u.anchorY);
+    if (hypot(u.anchorX - u.x, u.anchorY - u.y) > 1) pathTo(world, u, u.anchorX, u.anchorY);
     return;
   }
   u.targetId = t.id;
@@ -482,7 +483,7 @@ export function updateProjectiles(world: World): void {
     }
     const dx = p.tx - p.x;
     const dy = p.ty - p.y;
-    const d = Math.hypot(dx, dy);
+    const d = hypot(dx, dy);
     if (d > p.weapon.projectileSpeed) {
       p.x += (dx / d) * p.weapon.projectileSpeed;
       p.y += (dy / d) * p.weapon.projectileSpeed;
@@ -546,14 +547,14 @@ export function impact(
     world.spatial.query(x, y, splash + 2, (e) => {
       if (e.dead || !world.areEnemies(team, e.team) || !canTarget(weapon, e)) return;
       const r = e.kind === 'building' ? Math.min(e.w, e.h) / 2 : e.radius;
-      if (Math.hypot(e.x - x, e.y - y) <= splash + r) victims.push(e);
+      if (hypot(e.x - x, e.y - y) <= splash + r) victims.push(e);
     });
     // v0.30: a tank shell strikes its target in full; the blast around it is weaker.
     const aimed = targetId === null ? enemyAt(world, team, weapon, x, y) : world.get(targetId);
     const reach = !aimed ? 0 : aimed.kind === 'building' ? Math.max(aimed.w, aimed.h) / 2 + 0.5 : aimed.radius + 0.5;
-    const direct = weapon.type === 'shell' && aimed && Math.hypot(aimed.x - x, aimed.y - y) <= reach ? aimed.id : null;
+    const direct = weapon.type === 'shell' && aimed && hypot(aimed.x - x, aimed.y - y) <= reach ? aimed.id : null;
     for (const e of victims) {
-      const falloff = e.id === direct ? 1 : 1 - 0.5 * Math.min(1, Math.hypot(e.x - x, e.y - y) / (splash + 0.01));
+      const falloff = e.id === direct ? 1 : 1 - 0.5 * Math.min(1, hypot(e.x - x, e.y - y) / (splash + 0.01));
       const dmg = computeDamage(weapon, damageMul, e) * falloff;
       world.damage(e, dmg, owner, sourceId);
       world.applyHitEffects(e, weapon, dmg, owner);
@@ -566,7 +567,7 @@ export function impact(
   const t = targetId === null ? enemyAt(world, team, weapon, x, y) : world.get(targetId);
   if (!t) return;
   const r = t.kind === 'building' ? Math.max(t.w, t.h) / 2 + 0.5 : t.radius + 0.5;
-  if (Math.hypot(t.x - x, t.y - y) <= r) {
+  if (hypot(t.x - x, t.y - y) <= r) {
     const dmg = computeDamage(weapon, damageMul, t);
     world.damage(t, dmg, owner, sourceId);
     world.applyHitEffects(t, weapon, dmg, owner);

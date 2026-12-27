@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { Formation } from '@shadow-front/shared-types';
 import { BALANCE } from '@shadow-front/game-data';
 import { findPath } from '../pathfinding';
@@ -48,13 +49,13 @@ export function orderMove(
     if (!ground.length) continue;
     const slots = (ground[0].naval ? world.water : world.grid).spreadTiles(Math.floor(x), Math.floor(y), ground.length);
     // Greedy assignment: the unit farthest from the target picks first, taking the slot nearest to itself.
-    const sorted = [...ground].sort((a, b) => Math.hypot(b.x - x, b.y - y) - Math.hypot(a.x - x, a.y - y));
+    const sorted = [...ground].sort((a, b) => hypot(b.x - x, b.y - y) - hypot(a.x - x, a.y - y));
     const free = slots.slice();
     for (const u of sorted) {
       let bestI = 0;
       let bestD = Infinity;
       free.forEach((s, i) => {
-        const d = Math.hypot(s.x + 0.5 - u.x, s.y + 0.5 - u.y);
+        const d = hypot(s.x + 0.5 - u.x, s.y + 0.5 - u.y);
         if (d < bestD) {
           bestD = d;
           bestI = i;
@@ -68,8 +69,8 @@ export function orderMove(
     // Simple ring formation for aircraft.
     const ring = i === 0 ? 0 : 1 + Math.floor((i - 1) / 6);
     const ang = (i * Math.PI) / 3;
-    const tx = Math.max(0.5, Math.min(world.map.width - 0.5, x + Math.cos(ang) * ring));
-    const ty = Math.max(0.5, Math.min(world.map.height - 0.5, y + Math.sin(ang) * ring));
+    const tx = Math.max(0.5, Math.min(world.map.width - 0.5, x + cos(ang) * ring));
+    const ty = Math.max(0.5, Math.min(world.map.height - 0.5, y + sin(ang) * ring));
     assignMove(world, u, tx, ty, attackMove, retreat);
   });
 }
@@ -135,7 +136,7 @@ export function orderFormation(
   const cy = ground.reduce((s, u) => s + u.y, 0) / ground.length;
   let fx = x - cx;
   let fy = y - cy;
-  const d = Math.hypot(fx, fy);
+  const d = hypot(fx, fy);
   if (d < 0.5) {
     fx = 1;
     fy = 0;
@@ -183,7 +184,7 @@ export function orderFormation(
     free.sort((a, b) => a.i - b.i);
     const front = free[0].i;
     const rank = free.filter((s) => offsets[s.i].x === offsets[front].x);
-    rank.sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
+    rank.sort((a, b) => hypot(a.x - u.x, a.y - u.y) - hypot(b.x - u.x, b.y - u.y));
     const s = rank[0];
     free.splice(free.indexOf(s), 1);
     assignMove(world, u, s.x, s.y, attackMove, false);
@@ -278,7 +279,7 @@ export function turnToward(from: number, to: number, maxStep: number): number {
 function diving(world: World, u: Unit): boolean {
   if (!u.def.kamikaze) return false;
   const at = u.order.type === 'attackGround' ? u.order : world.get(u.targetId);
-  return !!at && Math.hypot(at.x - u.x, at.y - u.y) < BALANCE.diveDistance;
+  return !!at && hypot(at.x - u.x, at.y - u.y) < BALANCE.diveDistance;
 }
 
 export function updateMovement(world: World): void {
@@ -310,10 +311,10 @@ export function updateMovement(world: World): void {
     const wp = u.path[u.pathIndex];
     const dx = wp.x - u.x;
     const dy = wp.y - u.y;
-    const d = Math.hypot(dx, dy);
+    const d = hypot(dx, dy);
     const jet = u.air && isPlane(u.def);
     const turnRate = jet ? JET_TURN : u.def.category === 'infantry' || u.air ? 0.5 : 0.18;
-    if (d > 1e-6) u.facing = turnToward(u.facing, Math.atan2(dy, dx), turnRate);
+    if (d > 1e-6) u.facing = turnToward(u.facing, atan2(dy, dx), turnRate);
 
     const boost = world.buffOf(u)?.speed ?? 1;
     // Whoever has a speed boost leaves the formation behind.
@@ -343,7 +344,7 @@ export function updateMovement(world: World): void {
 
     // Stuck detection: crowds around the destination or units blocking a corridor.
     const goal = u.path[u.path.length - 1];
-    const gd = Math.hypot(goal.x - u.x, goal.y - u.y);
+    const gd = hypot(goal.x - u.x, goal.y - u.y);
     if (gd < u.lastDist - 0.01) {
       u.lastDist = gd;
       u.stuckTicks = 0;
@@ -370,7 +371,7 @@ function crush(world: World, units: Unit[]): void {
     if (!u.moving || u.dead || u.def.armor !== 'heavy' || world.isStunned(u)) continue;
     world.spatial.query(u.x, u.y, 1.2, (e) => {
       if (e.kind !== 'unit' || e.dead || !canCrush(u, e)) return;
-      if (Math.hypot(e.x - u.x, e.y - u.y) < u.radius * 0.8) world.damage(e, e.hp, u.owner, u.id);
+      if (hypot(e.x - u.x, e.y - u.y) < u.radius * 0.8) world.damage(e, e.hp, u.owner, u.id);
     });
   }
 }
@@ -390,23 +391,23 @@ function separate(world: World, units: Unit[]): void {
       if ((e.moving && canCrush(e, u)) || (u.moving && canCrush(u, e))) return;
       let dx = u.x - e.x;
       let dy = u.y - e.y;
-      let d = Math.hypot(dx, dy);
+      let d = hypot(dx, dy);
       const min = u.radius + e.radius;
       if (d >= min) return;
       if (d < 1e-4) {
         // Deterministic tie-break for perfectly stacked units.
         const a = (u.id * 2.399) % (Math.PI * 2);
-        dx = Math.cos(a);
-        dy = Math.sin(a);
+        dx = cos(a);
+        dy = sin(a);
         d = 1;
       }
-      const push = (min - (d < 1 ? Math.hypot(u.x - e.x, u.y - e.y) : d)) * 0.5;
+      const push = (min - (d < 1 ? hypot(u.x - e.x, u.y - e.y) : d)) * 0.5;
       px += (dx / d) * push;
       py += (dy / d) * push;
     });
     if (px === 0 && py === 0) continue;
     const scale = u.moving ? 0.3 : 0.6;
-    const mag = Math.hypot(px, py);
+    const mag = hypot(px, py);
     const lim = Math.min(mag * scale, 0.06);
     const nx = u.x + (px / mag) * lim;
     const ny = u.y + (py / mag) * lim;

@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { WeaponDef } from '@shadow-front/shared-types';
 import { computeDamage } from '../combat';
 import type { Entity, Flight, Unit } from '../types';
@@ -57,9 +58,9 @@ export const escortsOf = (world: World, carrier: Unit): Unit[] => world.units().
 export const canEscort = (u: Unit): boolean => u.naval && !!u.def.weapon && !u.def.wing;
 
 function toWorld(c: Unit, x: number, y: number): { x: number; y: number } {
-  const cos = Math.cos(c.facing);
-  const sin = Math.sin(c.facing);
-  return { x: c.x + cos * x - sin * y, y: c.y + sin * x + cos * y };
+  const c1 = cos(c.facing);
+  const s1 = sin(c.facing);
+  return { x: c.x + c1 * x - s1 * y, y: c.y + s1 * x + c1 * y };
 }
 
 const inside = (world: World, p: { x: number; y: number }) => ({
@@ -71,13 +72,13 @@ const inside = (world: World, p: { x: number; y: number }) => ({
 function roll(spot: NonNullable<Flight['spot']>, x: number, y: number): boolean {
   const dx = x - spot.x;
   const dy = y - spot.y;
-  const d = Math.hypot(dx, dy);
+  const d = hypot(dx, dy);
   if (d <= TAXI) {
     spot.x = x;
     spot.y = y;
     return true;
   }
-  spot.turn = turnToward(spot.turn, Math.atan2(dy, dx), 0.14);
+  spot.turn = turnToward(spot.turn, atan2(dy, dx), 0.14);
   spot.x += (dx / d) * TAXI;
   spot.y += (dy / d) * TAXI;
   return false;
@@ -122,7 +123,7 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
       f.alt = Math.min(1, f.alt + CLIMB);
       const o = u.order;
       const t = o.type === 'attackGround' ? o : o.type === 'attack' ? world.get(o.target) : null;
-      if (t && Math.hypot(u.x - c.x, u.y - c.y) < REACH && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
+      if (t && hypot(u.x - c.x, u.y - c.y) < REACH && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
         attackRun(world, u, f, t);
         return;
       }
@@ -136,20 +137,20 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
       const gate = inside(world, toWorld(c, TOUCH - GLIDE, LANE));
       if (steer(world, u, gate.x, gate.y, u.speed) > 1.3 || !laneFree()) return;
       const p = toWorld(c, TOUCH, LANE);
-      Object.assign(f, { phase: 'final', hot: true, run: Math.max(1, Math.hypot(p.x - u.x, p.y - u.y)) });
+      Object.assign(f, { phase: 'final', hot: true, run: Math.max(1, hypot(p.x - u.x, p.y - u.y)) });
       return;
     }
     case 'final': {
       const p = toWorld(c, TOUCH, LANE);
-      const d = Math.hypot(p.x - u.x, p.y - u.y);
+      const d = hypot(p.x - u.x, p.y - u.y);
       if (d <= FINAL) {
         Object.assign(f, { phase: 'rollout', alt: 0, speed: 0.13, spot: { x: TOUCH, y: LANE, turn: 0 } });
         return;
       }
-      const a = Math.atan2(p.y - u.y, p.x - u.x);
+      const a = atan2(p.y - u.y, p.x - u.x);
       u.facing = turnToward(u.facing, d < 2 ? c.facing : a, 0.175);
-      u.x += Math.cos(a) * FINAL;
-      u.y += Math.sin(a) * FINAL;
+      u.x += cos(a) * FINAL;
+      u.y += sin(a) * FINAL;
       f.alt = Math.min(f.alt, d / f.run);
       return;
     }
@@ -248,12 +249,12 @@ export function updateEscorts(world: World): void {
     u.anchorX = p.x;
     u.anchorY = p.y;
     u.hunt = null;
-    const d = Math.hypot(p.x - u.x, p.y - u.y);
+    const d = hypot(p.x - u.x, p.y - u.y);
     // Fights near its place; left behind it breaks off and catches up.
     if (u.targetId !== null && d < 6) continue;
     if (d < 1) continue;
     u.targetId = null;
     const g = u.pathGoal;
-    if (!u.moving || !g || Math.hypot(g.x - p.x, g.y - p.y) > 0.8) pathTo(world, u, p.x, p.y);
+    if (!u.moving || !g || hypot(g.x - p.x, g.y - p.y) > 0.8) pathTo(world, u, p.x, p.y);
   }
 }

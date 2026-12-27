@@ -1,3 +1,4 @@
+import { cos, halved, hypot, sin } from '@shadow-front/game-data';
 import type {
   AbilityDef,
   AiTactic,
@@ -250,7 +251,7 @@ export class AICommander {
       .map((s) => ({ x: s.tx + 1.5, y: s.ty + 1.5 }))
       .sort(
         (a, b) =>
-          Math.hypot(a.x - own.tx, a.y - own.ty) - Math.hypot(b.x - own.tx, b.y - own.ty) ||
+          hypot(a.x - own.tx, a.y - own.ty) - hypot(b.x - own.tx, b.y - own.ty) ||
           // Equally far spawns: prefer the one along our corner's x direction (mirrored per corner, v0.18).
           (b.x - a.x) * (own.tx < world.map.width / 2 ? 1 : -1),
       );
@@ -317,7 +318,7 @@ export class AICommander {
     const blds = w.playerBuildings(this.playerId);
     for (const fwd of blds.filter((b) => b.type === 'headquarters' && b.complete).slice(1)) {
       const near = blds.filter(
-        (b) => b.type === 'resource-extractor' && Math.hypot(b.x - fwd.x, b.y - fwd.y) < 12,
+        (b) => b.type === 'resource-extractor' && hypot(b.x - fwd.x, b.y - fwd.y) < 12,
       );
       if (near.length < 2 && findExtractorSite(w, this.playerId, fwd)) return fwd;
     }
@@ -366,7 +367,7 @@ export class AICommander {
     if (!this.expansionTarget) this.expansionTarget = this.pickExpansionSite(hqs[0]);
     const t = this.expansionTarget;
     if (!t) return;
-    const d = Math.hypot(mcv.x - t.x, mcv.y - t.y);
+    const d = hypot(mcv.x - t.x, mcv.y - t.y);
     if (d < 1.2 || (!mcv.moving && d < 4)) {
       if (w.issue({ type: 'deploy', player: this.playerId, unit: mcv.id }).ok) {
         this.lastDecision = 'deploy forward base';
@@ -396,11 +397,11 @@ export class AICommander {
       if (w.oreRemaining[i] <= 0) continue;
       const x = (i % W) + 0.5;
       const y = Math.floor(i / W) + 0.5;
-      const d = Math.hypot(x - main.x, y - main.y);
+      const d = hypot(x - main.x, y - main.y);
       if (d < 20) continue;
-      if (claimed.some((b) => Math.hypot(b.x - x, b.y - y) < 10)) continue;
-      if ([...this.known.values()].some((k) => Math.hypot(k.x - x, k.y - y) < 16)) continue;
-      if (avoid && Math.hypot(avoid.x - x, avoid.y - y) < 4) continue;
+      if (claimed.some((b) => hypot(b.x - x, b.y - y) < 10)) continue;
+      if ([...this.known.values()].some((k) => hypot(k.x - x, k.y - y) < 16)) continue;
+      if (avoid && hypot(avoid.x - x, avoid.y - y) < 4) continue;
       candidates.push({ x, y, d });
     }
     candidates.sort((a, b) => a.d - b.d);
@@ -408,8 +409,8 @@ export class AICommander {
       for (let r = 3; r <= 6; r++)
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2;
-          const cx = Math.floor(c.x + Math.cos(a) * r) + 0.5;
-          const cy = Math.floor(c.y + Math.sin(a) * r) + 0.5;
+          const cx = Math.floor(c.x + cos(a) * r) + 0.5;
+          const cy = Math.floor(c.y + sin(a) * r) + 0.5;
           const tx = Math.round(cx - 1.5);
           const ty = Math.round(cy - 1.5);
           if (w.placementError(this.playerId, 'headquarters', tx, ty, true) === null) return { x: cx, y: cy };
@@ -481,8 +482,8 @@ export class AICommander {
   private perceive(): void {
     const team = this.player.team;
     // The estimate halves in about 2 minutes without new sightings.
-    this.enemyArmy *= Math.pow(0.5, this.diff.thinkInterval / 2400);
-    for (const [id, v] of this.foeArmy) this.foeArmy.set(id, v * Math.pow(0.5, this.diff.thinkInterval / 2400));
+    this.enemyArmy *= halved(this.diff.thinkInterval / 2400);
+    for (const [id, v] of this.foeArmy) this.foeArmy.set(id, v * halved(this.diff.thinkInterval / 2400));
     const byFoe = new Map<PlayerId, number>();
     let seen = 0;
     for (const e of this.world.visibleEnemies(team)) {
@@ -903,7 +904,7 @@ export class AICommander {
       if (hq && b.type !== 'naval-yard') {
         const gx = hq.x + Math.sign(w.map.width / 2 - hq.x) * 6;
         const gy = hq.y + Math.sign(w.map.height / 2 - hq.y) * 6;
-        if (Math.hypot(b.rallyX - gx, b.rallyY - gy) > 0.5)
+        if (hypot(b.rallyX - gx, b.rallyY - gy) > 0.5)
           w.issue({ type: 'rally', player: this.playerId, producer: b.id, x: gx, y: gy });
       }
     }
@@ -957,7 +958,7 @@ export class AICommander {
     const blds = w.playerBuildings(this.playerId);
     const threats = w
       .visibleEnemies(team)
-      .filter((e) => blds.some((b) => Math.hypot(b.x - e.x, b.y - e.y) < 14));
+      .filter((e) => blds.some((b) => hypot(b.x - e.x, b.y - e.y) < 14));
     const armored = threats.filter(
       (e) => e.kind === 'unit' && (e.def.armor === 'heavy' || e.def.armor === 'light'),
     );
@@ -972,7 +973,7 @@ export class AICommander {
       const cy = threats.reduce((s, e) => s + e.y, 0) / threats.length;
       let defenders = home.filter((u) => u.order.type !== 'attack' && u.targetId === null);
       if (raid) {
-        const d = (u: Unit) => Math.hypot(u.x - cx, u.y - cy);
+        const d = (u: Unit) => hypot(u.x - cx, u.y - cy);
         const near = [...home].sort((a, b) => d(a) - d(b));
         const guard = new Set<number>();
         let value = 0;
@@ -1073,7 +1074,7 @@ export class AICommander {
           .visibleEnemies(team)
           .filter(
             (e) =>
-              e.kind === 'building' && e.def.weapon && hurt.some((u) => Math.hypot(u.x - e.x, u.y - e.y) < 9),
+              e.kind === 'building' && e.def.weapon && hurt.some((u) => hypot(u.x - e.x, u.y - e.y) < 9),
           );
         if (hurt.length >= 2 && guns.length) {
           const cx = hurt.reduce((s, u) => s + u.x, 0) / hurt.length;
@@ -1090,14 +1091,14 @@ export class AICommander {
       for (const u of units) {
         if (!u.passengers.length) continue;
         const close =
-          Math.hypot(u.x - target.x, u.y - target.y) < 7 ||
-          w.visibleEnemies(team).some((e) => Math.hypot(e.x - u.x, e.y - u.y) < 7);
+          hypot(u.x - target.x, u.y - target.y) < 7 ||
+          w.visibleEnemies(team).some((e) => hypot(e.x - u.x, e.y - u.y) < 7);
         if (close && w.issue({ type: 'unload', player: this.playerId, carrier: u.id }).ok)
           this.lastDecision = 'unload APC';
       }
       if (this.regroup(sq, units, target)) return true;
       const idle = units.filter((u) => u.order.type === 'idle' && u.targetId === null);
-      if (idle.length || !sq.target || Math.hypot(sq.target.x - target.x, sq.target.y - target.y) > 3) {
+      if (idle.length || !sq.target || hypot(sq.target.x - target.x, sq.target.y - target.y) > 3) {
         const ids = (idle.length && sq.target ? idle : units).map((u) => u.id);
         sq.target = target;
         w.issue({
@@ -1173,8 +1174,8 @@ export class AICommander {
         const free = apc.def.transport!.capacity - apc.passengers.length;
         const riders = g
           .filter((u) => u.def.category === 'infantry' && !waiting.has(u.id))
-          .filter((u) => Math.hypot(u.x - apc.x, u.y - apc.y) < 16)
-          .sort((a, b) => Math.hypot(a.x - apc.x, a.y - apc.y) - Math.hypot(b.x - apc.x, b.y - apc.y))
+          .filter((u) => hypot(u.x - apc.x, u.y - apc.y) < 16)
+          .sort((a, b) => hypot(a.x - apc.x, a.y - apc.y) - hypot(b.x - apc.x, b.y - apc.y))
           .slice(0, free);
         if (!riders.length) continue;
         if (
@@ -1206,10 +1207,10 @@ export class AICommander {
       return false;
     }
     const enemies = w.visibleEnemies(this.player.team);
-    const fighting = party.some((u) => u.targetId !== null) || enemies.some((e) => party.some((u) => Math.hypot(u.x - e.x, u.y - e.y) < 9));
+    const fighting = party.some((u) => u.targetId !== null) || enemies.some((e) => party.some((u) => hypot(u.x - e.x, u.y - e.y) < 9));
     const g = sq.gather;
     if (g) {
-      const there = party.filter((u) => Math.hypot(u.x - g.x, u.y - g.y) < 6).length;
+      const there = party.filter((u) => hypot(u.x - g.x, u.y - g.y) < 6).length;
       if (!fighting && there < party.length * 0.8 && w.tick < g.until) return true;
       sq.gather = undefined;
       sq.marchUntil = w.tick + 200;
@@ -1218,7 +1219,7 @@ export class AICommander {
     }
     if (fighting || w.tick < (sq.marchUntil ?? 0)) return false;
     const byDist = party
-      .map((u) => ({ u, d: Math.hypot(u.x - target.x, u.y - target.y) }))
+      .map((u) => ({ u, d: hypot(u.x - target.x, u.y - target.y) }))
       .sort((a, b) => a.d - b.d);
     const front = byDist[Math.floor(party.length / 5)];
     const rear = byDist[Math.floor(party.length * 0.8)];
@@ -1238,7 +1239,7 @@ export class AICommander {
     if (!call || call.from === this.playerId || w.tick - call.tick > 100) return;
     if (this.state === 'defend' || w.tick - this.lastHelpTick < 600) return;
     const hq = this.hq();
-    if (!hq || Math.hypot(hq.x - call.x, hq.y - call.y) > 50) return;
+    if (!hq || hypot(hq.x - call.x, hq.y - call.y) > 50) return;
     const free = home.filter((u) => u.order.type === 'idle' && u.targetId === null);
     const helpers = free.slice(0, Math.floor(free.length / 2));
     if (helpers.length < 2) return;
@@ -1263,7 +1264,7 @@ export class AICommander {
       const free = b.def.garrison.capacity - b.passengers.length - this.boardingInto(b.id).length;
       if (free <= 0 || homeInf.length <= 4) continue;
       const inf = homeInf
-        .filter((u) => Math.hypot(u.x - b.x, u.y - b.y) < 16)
+        .filter((u) => hypot(u.x - b.x, u.y - b.y) < 16)
         .sort((a, c) => a.def.cost - c.def.cost)
         .slice(0, Math.min(free, homeInf.length - 4));
       if (
@@ -1293,7 +1294,7 @@ export class AICommander {
     if (!heli.passengers.length) {
       d.target = null;
       if (!hq || this.state === 'defend' || w.tick < this.firstAttackTick() || this.known.size === 0) return;
-      if (Math.hypot(heli.x - hq.x, heli.y - hq.y) > 12) {
+      if (hypot(heli.x - hq.x, heli.y - hq.y) > 12) {
         if (!heli.moving) w.issue({ type: 'retreat', player: this.playerId, units: [heli.id] });
         return;
       }
@@ -1301,7 +1302,7 @@ export class AICommander {
       const inf = home.filter((u) => u.def.category === 'infantry' && !u.def.support);
       if (inf.length < 6) return;
       const riders = inf
-        .sort((a, b) => Math.hypot(a.x - heli.x, a.y - heli.y) - Math.hypot(b.x - heli.x, b.y - heli.y))
+        .sort((a, b) => hypot(a.x - heli.x, a.y - heli.y) - hypot(b.x - heli.x, b.y - heli.y))
         .slice(0, cap);
       if (
         w.issue({ type: 'load', player: this.playerId, units: riders.map((u) => u.id), carrier: heli.id }).ok
@@ -1319,18 +1320,18 @@ export class AICommander {
         (k) => k.type === 'resource-extractor' || k.type === 'power-plant',
       );
       const pick = eco.sort(
-        (a, b) => Math.hypot(a.x - heli.x, a.y - heli.y) - Math.hypot(b.x - heli.x, b.y - heli.y),
+        (a, b) => hypot(a.x - heli.x, a.y - heli.y) - hypot(b.x - heli.x, b.y - heli.y),
       )[0];
       const t = pick ? { x: pick.x, y: pick.y } : this.pickTarget(heli);
       if (!t) return;
       // Land a little short of the target, on our side of it.
-      const dist = Math.max(1, Math.hypot(t.x - heli.x, t.y - heli.y));
+      const dist = Math.max(1, hypot(t.x - heli.x, t.y - heli.y));
       d.target = { x: t.x - ((t.x - heli.x) / dist) * 3, y: t.y - ((t.y - heli.y) / dist) * 3 };
       w.issue({ type: 'move', player: this.playerId, units: [heli.id], x: d.target.x, y: d.target.y });
       this.lastDecision = 'drop raid';
       return;
     }
-    const arrived = Math.hypot(heli.x - d.target.x, heli.y - d.target.y) < 1.5 || !heli.moving;
+    const arrived = hypot(heli.x - d.target.x, heli.y - d.target.y) < 1.5 || !heli.moving;
     const hurt = heli.hp < heli.maxHp * 0.4;
     if (!arrived && !hurt) return;
     const ids = heli.passengers.map((p) => p.id);
@@ -1367,7 +1368,7 @@ export class AICommander {
     // 1. Enemy ships in sight.
     const ships = visible
       .filter((e): e is Unit => e.kind === 'unit' && e.naval)
-      .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      .sort((a, b) => hypot(a.x - cx, a.y - cy) - hypot(b.x - cx, b.y - cy));
     if (ships.length) {
       goal = { x: ships[0].x, y: ships[0].y };
       why = 'fleet engages ships';
@@ -1377,7 +1378,7 @@ export class AICommander {
       const blds = w.playerBuildings(this.playerId);
       const threat = visible.find(
         (e) =>
-          blds.some((b) => Math.hypot(b.x - e.x, b.y - e.y) < 12) && this.beachNear(e.x, e.y, 0, 8) !== null,
+          blds.some((b) => hypot(b.x - e.x, b.y - e.y) < 12) && this.beachNear(e.x, e.y, 0, 8) !== null,
       );
       if (threat) {
         goal = this.beachNear(threat.x, threat.y, 0, 8);
@@ -1392,7 +1393,7 @@ export class AICommander {
         // Destroyer guns reach 13 tiles: any water within 12 of the building will do.
         const b = this.beachNear(k.x, k.y, 0, 12);
         if (!b) continue;
-        const d = Math.hypot(b.x - k.x, b.y - k.y);
+        const d = hypot(b.x - k.x, b.y - k.y);
         if (d < bd) {
           bd = d;
           best = b;
@@ -1408,7 +1409,7 @@ export class AICommander {
       const yard = w.playerBuildings(this.playerId).find((b) => b.type === 'naval-yard');
       const home = yard ?? this.hq();
       const bay = home ? w.water.nearestWalkable(Math.floor(home.x), Math.floor(home.y), 10) : null;
-      if (bay && Math.hypot(cx - bay.x, cy - bay.y) > 6) {
+      if (bay && hypot(cx - bay.x, cy - bay.y) > 6) {
         goal = { x: bay.x + 0.5, y: bay.y + 0.5 };
         why = 'fleet returns to the home bay';
       }
@@ -1422,7 +1423,7 @@ export class AICommander {
     if (!goal) return;
     const movers = carrier ? [carrier] : fleet;
     const idle = movers.filter((u) => u.order.type === 'idle' && u.targetId === null);
-    const moved = !this.fleetGoal || Math.hypot(this.fleetGoal.x - goal.x, this.fleetGoal.y - goal.y) > 3;
+    const moved = !this.fleetGoal || hypot(this.fleetGoal.x - goal.x, this.fleetGoal.y - goal.y) > 3;
     if (!moved && !idle.length) return;
     this.fleetGoal = goal;
     w.issue({
@@ -1455,7 +1456,7 @@ export class AICommander {
     let best: { x: number; y: number } | null = null;
     let bd = Infinity;
     for (const b of this.beachTiles()) {
-      const d = Math.hypot(b.x - x, b.y - y);
+      const d = hypot(b.x - x, b.y - y);
       if (d < minD || d > maxD || d >= bd) continue;
       bd = d;
       best = b;
@@ -1488,7 +1489,7 @@ export class AICommander {
         L.phase = 'load';
         return;
       }
-      if (Math.hypot(craft.x - L.home.x, craft.y - L.home.y) > 2) {
+      if (hypot(craft.x - L.home.x, craft.y - L.home.y) > 2) {
         if (!craft.moving)
           w.issue({ type: 'move', player: this.playerId, units: [craft.id], x: L.home.x, y: L.home.y, attackMove: false });
         return;
@@ -1511,7 +1512,7 @@ export class AICommander {
       const ground = home.filter((u) => !u.air && !u.naval && w.canCarry(craft, u));
       if (ground.length < 8) return;
       const riders = ground.sort(
-        (a, b) => Math.hypot(a.x - craft.x, a.y - craft.y) - Math.hypot(b.x - craft.x, b.y - craft.y),
+        (a, b) => hypot(a.x - craft.x, a.y - craft.y) - hypot(b.x - craft.x, b.y - craft.y),
       );
       if (w.issue({ type: 'load', player: this.playerId, units: riders.map((u) => u.id), carrier: craft.id }).ok) {
         L.phase = 'load';
@@ -1537,7 +1538,7 @@ export class AICommander {
       return;
     }
     // Sailing: land on arrival (or when badly hurt, wherever there is a beach).
-    const arrived = !!L.beach && (Math.hypot(craft.x - L.beach.x, craft.y - L.beach.y) < 1.5 || !craft.moving);
+    const arrived = !!L.beach && (hypot(craft.x - L.beach.x, craft.y - L.beach.y) < 1.5 || !craft.moving);
     const hurt = craft.hp < craft.maxHp * 0.4;
     if (!arrived && !hurt) return;
     const ids = craft.passengers.map((p) => p.id);
@@ -1569,7 +1570,7 @@ export class AICommander {
       const c = w.get(f.carrier);
       if (c && c.owner === this.playerId && c.kind === 'unit') {
         const o = c.order;
-        if (o.type !== 'move' || Math.hypot(o.x - own.homeX, o.y - own.homeY) > 1)
+        if (o.type !== 'move' || hypot(o.x - own.homeX, o.y - own.homeY) > 1)
           w.issue({ type: 'move', player: this.playerId, units: [c.id], x: own.homeX, y: own.homeY });
       }
     }
@@ -1592,7 +1593,7 @@ export class AICommander {
     const target = w.flags
       .filter((f) => f.team !== team && f.carrier === null)
       .sort((a, b) =>
-        own ? Math.hypot(a.x - own.homeX, a.y - own.homeY) - Math.hypot(b.x - own.homeX, b.y - own.homeY) : 0,
+        own ? hypot(a.x - own.homeX, a.y - own.homeY) - hypot(b.x - own.homeX, b.y - own.homeY) : 0,
       )[0];
     if (!target) return;
     if (this.flagRaid.length < 2) {
@@ -1606,7 +1607,7 @@ export class AICommander {
       const u = w.get(id) as Unit;
       return (
         u.order.type === 'idle' ||
-        (u.order.type === 'move' && Math.hypot(u.order.x - target.x, u.order.y - target.y) > 3)
+        (u.order.type === 'move' && hypot(u.order.x - target.x, u.order.y - target.y) > 3)
       );
     });
     if (idle.length)
@@ -1655,10 +1656,10 @@ export class AICommander {
       return;
     const target = w.points
       .filter((p) => p.team !== team && (this.lostPoints.get(p.index) ?? 0) <= w.tick)
-      .sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0];
+      .sort((a, b) => hypot(a.x - hq.x, a.y - hq.y) - hypot(b.x - hq.x, b.y - hq.y))[0];
     if (!target) return;
     const squad = ground
-      .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
+      .sort((a, b) => hypot(a.x - target.x, a.y - target.y) - hypot(b.x - target.x, b.y - target.y))
       .slice(0, 3);
     this.captureTarget = target.index;
     this.captureIds = squad.map((u) => u.id);
@@ -1702,7 +1703,7 @@ export class AICommander {
       size++;
       const x = c % W;
       const y = (c / W) | 0;
-      if (!reachesEnemy && enemies.some((s) => Math.hypot(s.tx - x, s.ty - y) < 16)) reachesEnemy = true;
+      if (!reachesEnemy && enemies.some((s) => hypot(s.tx - x, s.ty - y) < 16)) reachesEnemy = true;
       for (const [nx, ny] of [
         [x + 1, y],
         [x - 1, y],
@@ -1751,7 +1752,7 @@ export class AICommander {
         if (tiles.length < 3) continue;
         const mx = tiles.reduce((s, t) => s + t.x, 0) / tiles.length;
         const my = tiles.reduce((s, t) => s + t.y, 0) / tiles.length;
-        tiles.sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my));
+        tiles.sort((a, b) => hypot(a.x - mx, a.y - my) - hypot(b.x - mx, b.y - my));
         out.push(tiles);
       }
     return out;
@@ -1774,14 +1775,14 @@ export class AICommander {
       const d = (c: { x: number; y: number }[]) => {
         const mx = c.reduce((s, t) => s + t.x, 0) / c.length;
         const my = c.reduce((s, t) => s + t.y, 0) / c.length;
-        return Math.hypot(mx - hq.x, my - hq.y);
+        return hypot(mx - hq.x, my - hq.y);
       };
       const near = this.hillClusters()
         .filter((c) => d(c) < 36)
         .sort((a, b) => d(a) - d(b));
       this.hillPost = (near[0] ?? [])
         .slice()
-        .sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))
+        .sort((a, b) => hypot(a.x - hq.x, a.y - hq.y) - hypot(b.x - hq.x, b.y - hq.y))
         .slice(0, 6);
     }
     const post = this.hillPost;
@@ -1839,8 +1840,8 @@ export class AICommander {
     if (drop) {
       const s = this.squads.find((q) => q.target && this.state === 'attack');
       const lead = s && w.get([...s.ids].find((i) => w.get(i)));
-      if (s?.target && lead && Math.hypot(lead.x - s.target.x, lead.y - s.target.y) < 16) {
-        const d = Math.hypot(lead.x - s.target.x, lead.y - s.target.y) || 1;
+      if (s?.target && lead && hypot(lead.x - s.target.x, lead.y - s.target.y) < 16) {
+        const d = hypot(lead.x - s.target.x, lead.y - s.target.y) || 1;
         use(drop, { x: s.target.x + ((lead.x - s.target.x) / d) * 6, y: s.target.y + ((lead.y - s.target.y) / d) * 6 });
       }
     }
@@ -1856,7 +1857,7 @@ export class AICommander {
       let best: { x: number; y: number } | null = null;
       let bestValue: number = STRIKE_VALUE[id];
       for (const t of targets) {
-        const value = targets.reduce((s, o) => (Math.hypot(o.x - t.x, o.y - t.y) <= r ? s + o.value : s), 0);
+        const value = targets.reduce((s, o) => (hypot(o.x - t.x, o.y - t.y) <= r ? s + o.value : s), 0);
         if (value > bestValue) {
           bestValue = value;
           best = t;
@@ -1901,7 +1902,7 @@ export class AICommander {
     enemies: Entity[],
   ): 'self' | { x: number; y: number; target?: number } | null {
     const w = this.world;
-    const near = (r: number) => enemies.some((e) => Math.hypot(e.x - u.x, e.y - u.y) < r);
+    const near = (r: number) => enemies.some((e) => hypot(e.x - u.x, e.y - u.y) < r);
     const shooting = w.tick - u.lastFiredTick < 40;
     switch (def.ai) {
       case 'fight':
@@ -1917,12 +1918,12 @@ export class AICommander {
         return lost >= def.heal!.amount * 1.5 ? 'self' : null;
       }
       case 'subs':
-        return enemies.some((e) => e.kind === 'unit' && e.def.submarine && Math.hypot(e.x - u.x, e.y - u.y) < def.radius!)
+        return enemies.some((e) => e.kind === 'unit' && e.def.submarine && hypot(e.x - u.x, e.y - u.y) < def.radius!)
           ? 'self'
           : null;
       case 'scout': {
         const t = this.squads.find((s) => s.target)?.target;
-        return t && Math.hypot(t.x - u.x, t.y - u.y) < def.range! ? { x: t.x, y: t.y } : null;
+        return t && hypot(t.x - u.x, t.y - u.y) < def.range! ? { x: t.x, y: t.y } : null;
       }
       default:
         break;
@@ -1935,14 +1936,14 @@ export class AICommander {
       return e.type !== 'wall' && !(def.mark && w.tick < e.markedUntil);
     };
     const inRange = enemies.filter((e) => {
-      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      const d = hypot(e.x - u.x, e.y - u.y);
       return d <= def.range! && d >= (def.minRange ?? 0) && suits(e);
     });
     let best: Entity | null = null;
     let bestValue = def.ai === 'infantry' ? 299 : def.ai === 'armor' ? 399 : 799;
     for (const e of inRange) {
       let value = 0;
-      for (const o of inRange) if (Math.hypot(o.x - e.x, o.y - e.y) <= def.radius!) value += o.def.cost;
+      for (const o of inRange) if (hypot(o.x - e.x, o.y - e.y) <= def.radius!) value += o.def.cost;
       if (value > bestValue) {
         bestValue = value;
         best = e;
@@ -1964,7 +1965,7 @@ export class AICommander {
       if (!u.def.captures || u.order.type !== 'idle') continue;
       const b = w
         .visibleEnemies(this.player.team)
-        .find((e) => Math.hypot(e.x - u.x, e.y - u.y) < 12 && !captureError(w, this.playerId, e));
+        .find((e) => hypot(e.x - u.x, e.y - u.y) < 12 && !captureError(w, this.playerId, e));
       if (b) w.issue({ type: 'capture', player: this.playerId, units: [u.id], target: b.id });
     }
   }
@@ -2020,7 +2021,7 @@ export class AICommander {
     const enemies = w.visibleEnemies(p.team);
     for (const b of w.playerBuildings(this.playerId)) {
       if (!b.complete || b.repairing || b.hp > b.maxHp * 0.7) continue;
-      if (enemies.some((e) => Math.hypot(e.x - b.x, e.y - b.y) < 9)) continue;
+      if (enemies.some((e) => hypot(e.x - b.x, e.y - b.y) < 9)) continue;
       w.issue({ type: 'repair', player: this.playerId, building: b.id, on: true });
     }
   }
@@ -2069,7 +2070,7 @@ export class AICommander {
     for (const p of foes) {
       const own = [...this.known.values()].filter((k) => k.owner === p.id);
       if (!own.length) continue;
-      const near = Math.min(...own.map((k) => Math.hypot(k.x - hq.x, k.y - hq.y)));
+      const near = Math.min(...own.map((k) => hypot(k.x - hq.x, k.y - hq.y)));
       const guns = own.filter((k) => BUILDINGS[k.type].weapon || k.type === 'bunker').length;
       const s =
         (near * 64) / w.map.width +
@@ -2090,11 +2091,11 @@ export class AICommander {
     let best: KnownBuilding | null = null;
     let bestD = Infinity;
     for (const k of this.known.values()) {
-      if (exclude && Math.hypot(k.x - exclude.x, k.y - exclude.y) < 6) continue;
+      if (exclude && hypot(k.x - exclude.x, k.y - exclude.y) < 6) continue;
       // Prefer production and economy targets slightly.
       const bias = k.type === 'resource-extractor' || k.type === 'war-factory' ? -4 : 0;
       // v0.17: places where attacks failed twice are avoided for a while.
-      const far = Math.hypot(k.x - from.x, k.y - from.y);
+      const far = hypot(k.x - from.x, k.y - from.y);
       // Others are only attacked when they stand in the way.
       const other = this.foe !== null && k.owner !== undefined && k.owner !== this.foe && far > 12 ? 40 : 0;
       const d = far + bias + other + this.adapt.targetPenalty(k.x, k.y, this.world.tick);

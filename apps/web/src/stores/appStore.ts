@@ -32,7 +32,7 @@ export type Screen =
   | 'profile'
   | 'army'
   | 'settings'
-  | 'multiplayer'
+  | 'online'
   | 'editor'
   | 'game'
   | 'results';
@@ -211,6 +211,8 @@ interface AppState {
   forgetHabits: () => void;
   go: (screen: Screen) => void;
   startMatch: (match: MatchConfig) => void;
+  /** v0.30: enters an online match; every player's config is the same, nothing of this player is added. */
+  startOnline: (match: MatchConfig) => void;
   /** Carries on with a saved game; false when it cannot be read. */
   resumeMatch: (id: string) => Promise<boolean>;
   finishMatch: (result: MatchResult) => void;
@@ -260,6 +262,7 @@ export const useApp = create<AppState>((set, get) => ({
         : { ...match, aiMemory: undefined };
     set({ match: withMemory, saved: null, result: null, screen: 'game' });
   },
+  startOnline: (match) => set({ match, saved: null, result: null, screen: 'game' }),
   resumeMatch: async (id) => {
     try {
       const save = await readSave(id);
@@ -280,7 +283,7 @@ export const useApp = create<AppState>((set, get) => ({
     const progress = applyMatch(get().profile, { ...result.summary, campaignComplete }, Date.now());
     saveProfile(progress.profile);
     let habits = get().habits;
-    if (result.detectedStyles && !result.campaignMission) {
+    if (result.detectedStyles && !result.campaignMission && !result.online) {
       habits = updateHabits(habits, result.detectedStyles);
       saveHabits(habits);
     }

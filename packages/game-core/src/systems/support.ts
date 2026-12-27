@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import { TICK_RATE } from '@shadow-front/game-data';
 import type { Entity } from '../types';
 import type { World } from '../world';
@@ -25,7 +26,7 @@ export function updateSupport(world: World): void {
           : (e.kind === 'unit' && e.def.category !== 'infantry') || (e.kind === 'building' && e.complete);
       if (!eligible) return;
       const reach = s.range + Math.max(b.w, b.h) / 2 + (e.kind === 'building' ? Math.max(e.w, e.h) / 2 : 0);
-      if (Math.hypot(e.x - b.x, e.y - b.y) > reach) return;
+      if (hypot(e.x - b.x, e.y - b.y) > reach) return;
       e.hp = Math.min(e.maxHp, e.hp + (s.rate * SUPPORT_INTERVAL) / TICK_RATE);
       worked = true;
     });
@@ -44,7 +45,7 @@ export function updateSupport(world: World): void {
           : (e.kind === 'unit' && e.def.category !== 'infantry') || (e.kind === 'building' && e.complete);
       if (!eligible) return;
       const reach = s.range + (e.kind === 'building' ? Math.max(e.w, e.h) / 2 : 0);
-      if (Math.hypot(e.x - u.x, e.y - u.y) > reach) return;
+      if (hypot(e.x - u.x, e.y - u.y) > reach) return;
       const ratio = e.hp / e.maxHp;
       if (ratio < bestRatio) {
         bestRatio = ratio;

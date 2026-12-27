@@ -309,22 +309,3 @@ export function SettingsPage() {
     </Shell>
   );
 }
-
-export function MultiplayerPage() {
-  return (
-    <Shell title="Multiplayer">
-      <div className="max-w-2xl space-y-3 text-sm text-gray-300">
-        <p>
-          Online Co-op (1–5 players vs AI) is scheduled for <b>Phase 6–7</b> of the roadmap. The NestJS +
-          Socket.IO lobby server (<code>apps/server</code>) already supports rooms, ready state, faction
-          selection and bot slots, but the authoritative match simulation and the in-game network sync are not
-          implemented yet.
-        </p>
-        <p className="text-gray-500">
-          This screen intentionally does not fake an online match. Use <b>Play</b> for a full offline skirmish
-          against AI commanders, including AI allies on your team.
-        </p>
-      </div>
-    </Shell>
-  );
-}

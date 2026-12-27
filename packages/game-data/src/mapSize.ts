@@ -1,3 +1,4 @@
+import { hypot } from './det';
 import type { MapDef, TileKind } from '@shadow-front/shared-types';
 import { mulberry32 } from './rng';
 
@@ -26,12 +27,12 @@ export function enlargeMap(m: MapDef, size: number): MapDef {
     m.tiles[Math.min(m.height - 1, Math.max(0, y)) * m.width + Math.min(m.width - 1, Math.max(0, x))];
   // From HOME to `far` tiles the scale goes from that of the base to that of the country.
   const homes = spawns.map((s, i) => {
-    const gap = Math.min(...spawns.map((o, j) => (i === j ? Infinity : Math.hypot(s.tx - o.tx, s.ty - o.ty))));
+    const gap = Math.min(...spawns.map((o, j) => (i === j ? Infinity : hypot(s.tx - o.tx, s.ty - o.ty))));
     return { x: s.tx + 1.5, y: s.ty + 1.5, sx: m.spawns[i].tx + 1.5, sy: m.spawns[i].ty + 1.5, far: Math.max(HOME * f + 1, Math.min(HOME * f * 1.55, gap / 2)) };
   });
   const source = (x: number, y: number): [number, number] => {
     for (const h of homes) {
-      const d = Math.hypot(x - h.x, y - h.y);
+      const d = hypot(x - h.x, y - h.y);
       if (d >= h.far) continue;
       const near = d <= HOME ? d : HOME + ((d - HOME) * (h.far / f - HOME)) / (h.far - HOME);
       const k = d ? near / d : 1;
@@ -59,7 +60,7 @@ export function enlargeMap(m: MapDef, size: number): MapDef {
   // The way back of `source`: where a place of the original lies now.
   const place = (x: number, y: number): [number, number] => {
     for (const h of homes) {
-      const d = Math.hypot(x - h.sx, y - h.sy);
+      const d = hypot(x - h.sx, y - h.sy);
       if (d >= h.far / f) continue;
       const wide = d <= HOME ? d : HOME + ((d - HOME) * (h.far - HOME)) / (h.far / f - HOME);
       const k = d ? wide / d : 1;
@@ -81,7 +82,7 @@ export function enlargeMap(m: MapDef, size: number): MapDef {
   const clear = (x: number, y: number) => {
     const ground = original[y * W + x];
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (original[(y + j) * W + x + i] !== ground) return null;
-    if (homes.some((h) => Math.hypot(x - h.x, y - h.y) < HOME + 5) || points.some((p) => Math.hypot(x - p.x, y - p.y) < 6)) return null;
+    if (homes.some((h) => hypot(x - h.x, y - h.y) < HOME + 5) || points.some((p) => hypot(x - p.x, y - p.y) < 6)) return null;
     return SCATTER[ground] ?? null;
   };
   for (let n = Math.round((W * H) / 130); n > 0; n--) {

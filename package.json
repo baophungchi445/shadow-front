@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "pnpm --filter @shadow-front/web dev",
     "dev:server": "pnpm --filter @shadow-front/server start:dev",
+    "online": "pnpm --filter @shadow-front/web build && pnpm dev:server",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint .",

@@ -12,3 +12,4 @@ export * from './powers';
 export * from './abilities';
 export * from './tiled';
 export * from './customMap';
+export * from './det';

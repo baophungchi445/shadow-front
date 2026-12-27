@@ -1,25 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type {
   Difficulty,
   FactionId,
   LobbyBot,
   LobbyErrorCode,
-  MapId,
-  MissionType,
+  MatchStart,
+  OnlineTurn,
   Personality,
   RoomSettings,
   RoomState,
   RoomSummary,
 } from '@shadow-front/shared-types';
+import { MatchHost } from './match';
+import { DEFAULT_SETTINGS, DIFFICULTIES, FACTIONS, PERSONALITIES, SETTING_OK, TEAMS, slotsFor } from './options';
 
-const FACTIONS: FactionId[] = ['western', 'eastern', 'pacific', 'desert', 'iron', 'usa', 'russia', 'china', 'uk', 'france', 'vietnam'];
-const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'insane'];
-const PERSONALITIES: Personality[] = ['rush', 'fortress', 'eagle', 'shadow', 'warlord'];
-const MAPS: MapId[] = ['desert-storm', 'urban-conflict'];
-const MISSIONS: MissionType[] = ['annihilation', 'decapitation'];
-/** Map spawn count bounds the total of humans + bots. */
-const MAX_SLOTS = 4;
+/** A lost connection is forgiven this long: in the room, and in a match before the computer takes over. */
+export const LOBBY_GRACE = 15_000;
+export const MATCH_GRACE = 10_000;
+/** A room nobody is connected to closes after this. */
+export const EMPTY_ROOM = 120_000;
+/** Rooms at the same time (a small server for friends). */
+const MAX_ROOMS = 200;
 
 export class LobbyError extends Error {
   constructor(readonly code: LobbyErrorCode) {
@@ -30,15 +32,25 @@ export class LobbyError extends Error {
 interface RoomRecord {
   state: RoomState;
   password: string | null;
+  match: MatchHost | null;
+  /** The setup the running match started from. */
+  setup: MatchStart['room'] | null;
+  /** Since when a player's connection is lost. */
+  gone: Map<string, number>;
 }
 
-const isStr = (v: unknown, max = 32): v is string =>
-  typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+/** What has to be told to the players of a room after a sweep. */
+export interface RoomNews {
+  roomId: string;
+  turns: OnlineTurn[];
+  /** The room itself changed. */
+  changed: boolean;
+}
 
-/**
- * In-memory room registry (Phase 0/6 foundation). Persistence (PostgreSQL) and horizontal
- * scaling (Redis adapter) are planned for Phase 6.
- */
+const text = (v: unknown, max = 32): string | null =>
+  typeof v === 'string' && v.trim().length > 0 && v.length <= max ? v.trim() : null;
+
+/** In-memory room registry; rooms live as long as the server. `now` is a parameter so that tests set the clock. */
 @Injectable()
 export class RoomsService {
   private readonly logger = new Logger(RoomsService.name);
@@ -56,7 +68,7 @@ export class RoomsService {
       .map(({ state }) => ({
         id: state.id,
         name: state.name,
-        players: state.players.length,
+        players: state.players.length + state.bots.length,
         maxPlayers: state.settings.maxPlayers,
         mapId: state.settings.mapId,
         status: state.status,
@@ -70,78 +82,119 @@ export class RoomsService {
   }
 
   roomOf(playerId: string): RoomState | null {
+    return this.record(playerId)?.state ?? null;
+  }
+
+  private record(playerId: string): RoomRecord | null {
     const id = this.membership.get(playerId);
-    return id ? (this.rooms.get(id)?.state ?? null) : null;
+    return id ? (this.rooms.get(id) ?? null) : null;
   }
 
   create(
     playerId: string,
-    input: { name?: unknown; playerName?: unknown; isPrivate?: unknown; password?: unknown },
+    input: { name?: unknown; playerName?: unknown; faction?: unknown; isPrivate?: unknown; password?: unknown },
   ): RoomState {
-    if (!isStr(input.name, 40) || !isStr(input.playerName, 20)) throw new LobbyError('INVALID_PAYLOAD');
+    const name = text(input.name, 40);
+    const playerName = text(input.playerName, 20);
+    if (!name || !playerName || this.rooms.size >= MAX_ROOMS) throw new LobbyError('INVALID_PAYLOAD');
     this.leave(playerId);
+    // Short, because friends type it; without letters and digits that look alike.
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let id: string;
+    do id = Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('');
+    while (this.rooms.has(id));
     const isPrivate = input.isPrivate === true;
     const state: RoomState = {
-      id: randomUUID().slice(0, 8),
-      name: input.name.trim(),
+      id,
+      name,
       hostId: playerId,
       isPrivate,
       status: 'lobby',
-      settings: {
-        mapId: 'desert-storm',
-        mission: 'annihilation',
-        startingCredits: 5000,
-        maxPlayers: MAX_SLOTS,
-      },
-      players: [{ id: playerId, name: input.playerName.trim(), faction: 'western', ready: false, team: 0 }],
+      settings: { ...DEFAULT_SETTINGS, mapSeed: randomInt(1, 1_000_000) },
+      players: [this.newPlayer(playerId, playerName, input.faction)],
       bots: [],
     };
-    this.rooms.set(state.id, {
-      state,
-      password: isPrivate && isStr(input.password, 64) ? input.password : null,
-    });
-    this.membership.set(playerId, state.id);
-    this.logger.log(`room ${state.id} created by ${playerId}`);
+    this.rooms.set(id, { state, password: text(input.password, 64), match: null, setup: null, gone: new Map() });
+    this.membership.set(playerId, id);
+    this.logger.log(`room ${id} created`);
     return state;
   }
 
-  join(playerId: string, input: { roomId?: unknown; playerName?: unknown; password?: unknown }): RoomState {
-    if (!isStr(input.roomId, 64) || !isStr(input.playerName, 20)) throw new LobbyError('INVALID_PAYLOAD');
-    const rec = this.rooms.get(input.roomId);
-    if (!rec) throw new LobbyError('ROOM_NOT_FOUND');
-    if (rec.password !== null && rec.password !== input.password) throw new LobbyError('BAD_PASSWORD');
-    const s = rec.state;
-    if (s.players.some((p) => p.id === playerId)) return s;
-    if (s.players.length + s.bots.length >= s.settings.maxPlayers || s.status !== 'lobby')
-      throw new LobbyError('ROOM_FULL');
-    this.leave(playerId);
-    s.players.push({
-      id: playerId,
-      name: input.playerName.trim(),
-      faction: 'western',
+  private newPlayer(id: string, name: string, faction: unknown) {
+    return {
+      id,
+      name,
+      faction: FACTIONS.includes(faction as FactionId) ? (faction as FactionId) : 'western',
       ready: false,
       team: 0,
-    });
+      connected: true,
+    };
+  }
+
+  join(
+    playerId: string,
+    input: { roomId?: unknown; playerName?: unknown; faction?: unknown; password?: unknown },
+  ): RoomState {
+    const id = text(input.roomId, 64)?.toUpperCase();
+    const playerName = text(input.playerName, 20);
+    if (!id || !playerName) throw new LobbyError('INVALID_PAYLOAD');
+    const rec = this.rooms.get(id);
+    if (!rec) throw new LobbyError('ROOM_NOT_FOUND');
+    const s = rec.state;
+    if (s.players.some((p) => p.id === playerId)) return s;
+    if (rec.password !== null && rec.password !== input.password) throw new LobbyError('BAD_PASSWORD');
+    if (s.status !== 'lobby') throw new LobbyError('IN_MATCH');
+    if (s.players.length + s.bots.length >= s.settings.maxPlayers) throw new LobbyError('ROOM_FULL');
+    this.leave(playerId);
+    s.players.push(this.newPlayer(playerId, playerName, input.faction));
     this.membership.set(playerId, s.id);
     return s;
   }
 
   /** Removes the player; migrates host or deletes the room when empty. Returns the updated room, if any. */
   leave(playerId: string): RoomState | null {
-    const roomId = this.membership.get(playerId);
-    if (!roomId) return null;
+    const rec = this.record(playerId);
     this.membership.delete(playerId);
-    const rec = this.rooms.get(roomId);
     if (!rec) return null;
     const s = rec.state;
     s.players = s.players.filter((p) => p.id !== playerId);
+    rec.gone.delete(playerId);
+    // In a match the computer plays on for them.
+    rec.match?.setAi(rec.match.seatOf(playerId), true);
     if (s.players.length === 0) {
-      this.rooms.delete(roomId);
-      this.logger.log(`room ${roomId} closed`);
+      this.rooms.delete(s.id);
+      this.logger.log(`room ${s.id} closed`);
       return null;
     }
-    if (s.hostId === playerId) s.hostId = s.players[0].id;
+    if (s.hostId === playerId) s.hostId = (s.players.find((p) => p.connected) ?? s.players[0]).id;
     return s;
+  }
+
+  /** The host sends a player away. */
+  kick(playerId: string, target: unknown): RoomState {
+    const s = this.hosted(playerId);
+    if (typeof target !== 'string' || target === playerId || !s.players.some((p) => p.id === target))
+      throw new LobbyError('INVALID_PAYLOAD');
+    this.leave(target);
+    return s;
+  }
+
+  /** A player's connection was lost; they keep their place for a while. */
+  disconnect(playerId: string, now: number): RoomState | null {
+    const rec = this.record(playerId);
+    if (!rec) return null;
+    rec.state.players.find((p) => p.id === playerId)!.connected = false;
+    rec.gone.set(playerId, now);
+    return rec.state;
+  }
+
+  reconnect(playerId: string): RoomState | null {
+    const rec = this.record(playerId);
+    if (!rec) return null;
+    rec.state.players.find((p) => p.id === playerId)!.connected = true;
+    rec.gone.delete(playerId);
+    rec.match?.setAi(rec.match.seatOf(playerId), false);
+    return rec.state;
   }
 
   private mine(playerId: string): RoomState {
@@ -150,62 +203,84 @@ export class RoomsService {
     return s;
   }
 
-  private hosted(playerId: string): RoomState {
+  /** The player's room, as long as its match has not started. */
+  private open(playerId: string): RoomState {
     const s = this.mine(playerId);
+    if (s.status !== 'lobby') throw new LobbyError('IN_MATCH');
+    return s;
+  }
+
+  private hosted(playerId: string): RoomState {
+    const s = this.open(playerId);
     if (s.hostId !== playerId) throw new LobbyError('NOT_HOST');
     return s;
   }
 
   setReady(playerId: string, ready: unknown): RoomState {
-    const s = this.mine(playerId);
-    const p = s.players.find((x) => x.id === playerId)!;
-    p.ready = ready === true;
+    const s = this.open(playerId);
+    s.players.find((x) => x.id === playerId)!.ready = ready === true;
     return s;
   }
 
   setFaction(playerId: string, faction: unknown): RoomState {
     if (!FACTIONS.includes(faction as FactionId)) throw new LobbyError('INVALID_PAYLOAD');
-    const s = this.mine(playerId);
+    const s = this.open(playerId);
     s.players.find((x) => x.id === playerId)!.faction = faction as FactionId;
+    return s;
+  }
+
+  setTeam(playerId: string, team: unknown): RoomState {
+    if (!TEAMS.includes(team as number)) throw new LobbyError('INVALID_PAYLOAD');
+    const s = this.open(playerId);
+    s.players.find((x) => x.id === playerId)!.team = team as number;
     return s;
   }
 
   updateSettings(playerId: string, patch: Partial<Record<keyof RoomSettings, unknown>>): RoomState {
     const s = this.hosted(playerId);
-    if (patch.mapId !== undefined) {
-      if (!MAPS.includes(patch.mapId as MapId)) throw new LobbyError('INVALID_PAYLOAD');
-      s.settings.mapId = patch.mapId as MapId;
+    const next: Record<string, unknown> = { ...s.settings };
+    for (const [k, ok] of Object.entries(SETTING_OK)) {
+      const v = patch[k as keyof RoomSettings];
+      if (v === undefined) continue;
+      if (!ok(v)) throw new LobbyError('INVALID_PAYLOAD');
+      next[k] = v;
     }
-    if (patch.mission !== undefined) {
-      if (!MISSIONS.includes(patch.mission as MissionType)) throw new LobbyError('INVALID_PAYLOAD');
-      s.settings.mission = patch.mission as MissionType;
-    }
-    if (patch.startingCredits !== undefined) {
-      const c = Number(patch.startingCredits);
-      if (!Number.isInteger(c) || c < 1000 || c > 50000) throw new LobbyError('INVALID_PAYLOAD');
-      s.settings.startingCredits = c;
-    }
+    const settings = next as unknown as RoomSettings;
+    settings.maxPlayers = slotsFor(settings.mission);
+    if (s.players.length + s.bots.length > settings.maxPlayers) throw new LobbyError('TOO_MANY_FOR_MAP');
+    // Nobody starts a match other than the one they said yes to.
+    if (JSON.stringify(settings) !== JSON.stringify(s.settings)) for (const p of s.players) p.ready = false;
+    s.settings = settings;
     return s;
   }
 
-  addBot(
-    playerId: string,
+  private static bot(
+    base: LobbyBot,
     input: { faction?: unknown; difficulty?: unknown; personality?: unknown; team?: unknown },
-  ): RoomState {
+  ): LobbyBot {
+    const pick = <T>(list: readonly T[], v: unknown, or: T): T => (list.includes(v as T) ? (v as T) : or);
+    return {
+      id: base.id,
+      faction: pick(FACTIONS, input.faction, base.faction),
+      difficulty: pick<Difficulty>(DIFFICULTIES, input.difficulty, base.difficulty),
+      personality: pick<Personality>(PERSONALITIES, input.personality, base.personality),
+      team: pick(TEAMS, input.team, base.team),
+    };
+  }
+
+  addBot(playerId: string, input: Parameters<typeof RoomsService.bot>[1]): RoomState {
     const s = this.hosted(playerId);
     if (s.players.length + s.bots.length >= s.settings.maxPlayers) throw new LobbyError('ROOM_FULL');
-    const bot: LobbyBot = {
-      id: `bot-${randomUUID().slice(0, 6)}`,
-      faction: FACTIONS.includes(input.faction as FactionId) ? (input.faction as FactionId) : 'eastern',
-      difficulty: DIFFICULTIES.includes(input.difficulty as Difficulty)
-        ? (input.difficulty as Difficulty)
-        : 'normal',
-      personality: PERSONALITIES.includes(input.personality as Personality)
-        ? (input.personality as Personality)
-        : 'warlord',
-      team: input.team === 0 ? 0 : 1,
-    };
-    s.bots.push(bot);
+    const id = `bot-${randomUUID().slice(0, 6)}`;
+    s.bots.push(
+      RoomsService.bot({ id, faction: 'eastern', difficulty: 'normal', personality: 'warlord', team: 1 }, input),
+    );
+    return s;
+  }
+
+  updateBot(playerId: string, input: { botId?: unknown } & Parameters<typeof RoomsService.bot>[1]): RoomState {
+    const s = this.hosted(playerId);
+    s.bots = s.bots.map((b) => (b.id === input.botId ? RoomsService.bot(b, input) : b));
     return s;
   }
 
@@ -215,14 +290,78 @@ export class RoomsService {
     return s;
   }
 
-  /** Host starts the match once every human is ready and an enemy team exists. */
-  start(playerId: string): RoomState {
+  /** Host starts the match once every human is here and ready and an enemy team exists. */
+  start(playerId: string, now: number): RoomState {
     const s = this.hosted(playerId);
-    if (!s.players.every((p) => p.ready || p.id === s.hostId)) throw new LobbyError('NOT_ALL_READY');
+    if (!s.players.every((p) => p.connected && (p.ready || p.id === s.hostId))) throw new LobbyError('NOT_ALL_READY');
     const teams = new Set([...s.players.map((p) => p.team), ...s.bots.map((b) => b.team)]);
-    if (teams.size < 2) throw new LobbyError('INVALID_PAYLOAD');
-    // Authoritative match simulation is Phase 7; the room only transitions state for now.
-    s.status = 'loading';
+    if (s.settings.mission !== 'survival' && teams.size < 2) throw new LobbyError('NO_ENEMY');
+    const rec = this.rooms.get(s.id)!;
+    rec.match = new MatchHost(randomUUID(), randomInt(1, 1_000_000_000), s.players.map((p) => p.id), now);
+    rec.setup = structuredClone({ settings: s.settings, players: s.players, bots: s.bots });
+    s.status = 'in-match';
+    this.logger.log(`room ${s.id}: match started`);
     return s;
+  }
+
+  // ------------------------------------------------------------------ match
+
+  /** The running match of the player's room and their slot in it. */
+  matchOf(playerId: string): { match: MatchHost; seat: number } | null {
+    const match = this.record(playerId)?.match;
+    const seat = match?.seatOf(playerId) ?? -1;
+    return match && seat >= 0 ? { match, seat } : null;
+  }
+
+  /** What a player needs to enter the match, from the start or after a lost connection. */
+  matchStart(playerId: string): MatchStart | null {
+    const m = this.matchOf(playerId);
+    if (!m) return null;
+    const { match, seat } = m;
+    return {
+      matchId: match.id,
+      seed: match.seed,
+      seat,
+      room: this.record(playerId)!.setup!,
+      count: match.count,
+      turns: match.turns,
+    };
+  }
+
+  /** Lets time pass: hands out turns, gives seats of missing players to the computer, closes what is over. */
+  sweep(now: number): RoomNews[] {
+    const news: RoomNews[] = [];
+    for (const rec of [...this.rooms.values()]) {
+      const s = rec.state;
+      let changed = false;
+      for (const [pid, since] of [...rec.gone]) {
+        if (rec.match) {
+          if (now - since > MATCH_GRACE) rec.match.setAi(rec.match.seatOf(pid), true);
+        } else if (now - since > LOBBY_GRACE) {
+          this.leave(pid);
+          changed = true;
+        }
+      }
+      if (!this.rooms.has(s.id)) continue;
+      const here = s.players.filter((p) => p.connected);
+      if (!here.length) {
+        if (now - Math.max(...rec.gone.values()) > EMPTY_ROOM) for (const p of [...s.players]) this.leave(p.id);
+        // Nobody is watching: the match waits.
+        if (rec.match) continue;
+      }
+      let turns: OnlineTurn[] = [];
+      if (rec.match) {
+        const seats = here.map((p) => rec.match!.seatOf(p.id));
+        if (rec.match.finished(seats, now)) {
+          rec.match = null;
+          rec.setup = null;
+          s.status = 'lobby';
+          for (const p of s.players) p.ready = false;
+          changed = true;
+        } else turns = rec.match.run(seats, now);
+      }
+      if (changed || turns.length) news.push({ roomId: s.id, turns, changed });
+    }
+    return news;
   }
 }

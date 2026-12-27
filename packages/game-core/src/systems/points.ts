@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { PlayerId, TeamId } from '@shadow-front/shared-types';
 import { BALANCE } from '@shadow-front/game-data';
 import type { World } from '../world';
@@ -23,7 +24,7 @@ export function updateControlPoints(world: World): void {
     const counts = new Map<TeamId, Map<PlayerId, number>>();
     world.spatial.query(pt.x, pt.y, r + 1, (e) => {
       if (e.kind !== 'unit' || e.dead || e.air || e.naval) return;
-      if (Math.hypot(e.x - pt.x, e.y - pt.y) > r) return;
+      if (hypot(e.x - pt.x, e.y - pt.y) > r) return;
       let m = counts.get(e.team);
       if (!m) counts.set(e.team, (m = new Map()));
       m.set(e.owner, (m.get(e.owner) ?? 0) + 1);

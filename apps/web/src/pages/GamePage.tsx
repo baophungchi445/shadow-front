@@ -8,6 +8,8 @@ import { snapshotHud } from '../game/hudModel';
 import { useApp } from '../stores/appStore';
 import { keyLabel } from '../game/keybinds';
 import { useHud } from '../stores/hudStore';
+import { useOnline } from '../game/online';
+import { OnlineStatus } from '../components/hud/OnlineStatus';
 import { useThumbs } from '../stores/thumbStore';
 import { TopBar } from '../components/hud/TopBar';
 import { Sidebar } from '../components/hud/Sidebar';
@@ -29,7 +31,8 @@ const ThreeGame = lazy(() => import('../game/ThreeGame').then((m) => ({ default:
 const AUTOSAVE_TICKS = 2 * 60 * TICK_RATE;
 
 export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchState | null }) {
-  const controller = useMemo(() => new GameController(match, saved), [match, saved]);
+  const [net] = useState(() => useOnline.getState().match);
+  const controller = useMemo(() => new GameController(match, saved, net), [match, saved, net]);
   /** Tick of the last save, by hand or automatic. */
   const savedTick = useRef(0);
   const [saving, setSaving] = useState(false);
@@ -65,6 +68,20 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
     },
     [controller],
   );
+
+  // v0.30: a hidden tab draws no frames, but its army fights on: it plays when the orders arrive.
+  useEffect(() => {
+    if (!net) return;
+    let last = performance.now();
+    net.onTurn = () => {
+      const now = performance.now();
+      if (document.hidden) controller.update(now - last);
+      last = now;
+    };
+    return () => {
+      net.onTurn = null;
+    };
+  }, [controller, net]);
 
   // Automatic saves: every two minutes of play, and when the player looks away or closes the tab.
   useEffect(() => {
@@ -184,6 +201,11 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
 
   /** Leaves the match with an autosave; if that fails, the player decides whether to leave anyway. */
   const quit = async () => {
+    if (net) {
+      go('menu');
+      useOnline.getState().quit();
+      return;
+    }
     if (!saveFailed && controller.saveable) {
       setSaving(true);
       const ok = await save(true);
@@ -210,6 +232,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
         )}
       </Suspense>
       {settings.fpsCounter && <FpsCounter />}
+      {net && <OnlineStatus net={net} behind={controller.behind} tick={controller.world.tick} onLeave={() => void quit()} />}
 
       {hud && (
         <div className="pointer-events-none absolute inset-0">
@@ -252,9 +275,11 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
       {menuOpen && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60">
           <div className="panel w-96 p-5">
-            <div className="mb-1 font-display text-2xl font-bold tracking-widest text-gray-100">{tr('PAUSED')}</div>
+            <div className="mb-1 font-display text-2xl font-bold tracking-widest text-gray-100">{tr(net ? 'MENU' : 'PAUSED')}</div>
             <div className="mb-4 text-xs text-gray-400">
-              {tr('Simulation is paused. Press {key} / F10 to resume.', { key: keyLabel(settings.keybinds.pause) })}
+              {net
+                ? tr('An online match cannot be paused: the battle goes on.')
+                : tr('Simulation is paused. Press {key} / F10 to resume.', { key: keyLabel(settings.keybinds.pause) })}
             </div>
             <div className="mb-4 space-y-3 text-sm">
               <VolumeSlider />
@@ -264,9 +289,11 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
               <button className="btn btn-primary" onClick={() => openMenu(false)}>
                 {tr('Resume')}
               </button>
-              <button className="btn" disabled={saving || !controller.saveable} onClick={() => void saveByHand()}>
-                {tr('Save game')}
-              </button>
+              {!net && (
+                <button className="btn" disabled={saving || !controller.saveable} onClick={() => void saveByHand()}>
+                  {tr('Save game')}
+                </button>
+              )}
               {saveFailed && (
                 <div className="text-xs text-red-300">{tr('The game could not be saved in this browser.')}</div>
               )}
@@ -281,7 +308,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
                 {tr('Surrender')}
               </button>
               <button className="btn" disabled={saving} onClick={() => void quit()}>
-                {tr(saveFailed ? 'Quit without saving' : 'Save and quit to main menu')}
+                {tr(net ? 'Leave the match (the computer takes over)' : saveFailed ? 'Quit without saving' : 'Save and quit to main menu')}
               </button>
             </div>
           </div>

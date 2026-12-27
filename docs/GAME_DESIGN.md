@@ -103,7 +103,7 @@ Buildings can be repaired (credits over time) and sold (50% of price × HP ratio
 - **Survival (offline, v0.4)** — 5 / 10 / 15 escalating waves.
 - **Campaign (offline, v0.5)** — 4 missions with briefings and objectives; mission 1 is the tutorial.
 - **Domination (offline, v0.6)** — hold strategic points to score; first team to 1500 wins.
-- **Co-op vs AI (online)** — primary multiplayer mode, phase 6–7 (deferred).
+- **Co-op vs AI (online)** — up to four commanders, also against each other (v0.30).
 - PvP 3v3 / 5v5, Capture the Flag — future.
 
 Mission types: **Annihilation** (destroy all enemy buildings and units), **Decapitation** (destroy enemy Headquarters), plus the Survival

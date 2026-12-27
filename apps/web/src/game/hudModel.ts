@@ -228,6 +228,8 @@ export interface HudSnapshot {
   /** Weather and light (v0.11): daylight 0 (night) .. 1 (day), vision multiplier. */
   conditions: { weather: string; dayTime: string; phase: string; daylight: number; vision: number };
   mission: string;
+  /** v0.30: played over the network: no pause, no speed. */
+  online: boolean;
   /** v0.30: a campaign mission with its own rules. */
   scripted: boolean;
   mapName: string;
@@ -600,6 +602,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     time: Math.floor(w.tick / TICK_RATE),
     conditions: { weather: w.weather, dayTime: w.dayTime, phase: w.dayPhase(), daylight: w.daylight(), vision: w.visionMul() },
     mission: w.mission,
+    online: !!c.net,
     scripted: w.scripted,
     mapName: w.map.name,
     paused: c.paused,

@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { FactionId, UnitDef } from '@shadow-front/shared-types';
 import { isAir } from '../combat';
 import { findPath } from '../pathfinding';
@@ -76,7 +77,7 @@ function onRunway(b: Building, along: number): PathPoint {
   return { x: b.x + ax * along - ay * side, y: b.y + ay * along + ax * side };
 }
 
-const heading = (b: Building, dir: number): number => Math.atan2(AXIS[b.facing][1] * dir, AXIS[b.facing][0] * dir);
+const heading = (b: Building, dir: number): number => atan2(AXIS[b.facing][1] * dir, AXIS[b.facing][0] * dir);
 
 function airfield(world: World, u: Unit, id = u.flight!.field): Building | null {
   const b = world.get(id);
@@ -88,7 +89,7 @@ function nearestAirfield(world: World, u: Unit, within = Infinity): Building | n
   let bestD = within;
   for (const b of world.playerBuildings(u.owner)) {
     if (b.type !== 'airfield' || !b.complete) continue;
-    const d = Math.hypot(b.x - u.x, b.y - u.y);
+    const d = hypot(b.x - u.x, b.y - u.y);
     if (d < bestD) {
       bestD = d;
       best = b;
@@ -123,7 +124,7 @@ function takeoffDir(world: World, b: Building, goal: PathPoint | null): 1 | -1 {
     }
     if (goal) {
       const a = heading(b, dir);
-      if ((goal.x - b.x) * Math.cos(a) + (goal.y - b.y) * Math.sin(a) > 0) s += 1.5;
+      if ((goal.x - b.x) * cos(a) + (goal.y - b.y) * sin(a) > 0) s += 1.5;
     }
     return s;
   };
@@ -135,7 +136,7 @@ function unclaimed(world: World, u: Unit, x: number, y: number, gap: number): bo
   return !world.units().some((o) => {
     if (o === u || !o.flight) return false;
     const at = o.flight.stand ?? (o.flight.alt < 0.9 ? o : null);
-    return !!at && Math.hypot(at.x - x, at.y - y) < gap;
+    return !!at && hypot(at.x - x, at.y - y) < gap;
   });
 }
 
@@ -225,15 +226,15 @@ function park(u: Unit, f: Flight): void {
 }
 
 function advance(world: World, u: Unit, angle: number, dist: number): void {
-  u.x = Math.max(0.3, Math.min(world.map.width - 0.3, u.x + Math.cos(angle) * dist));
-  u.y = Math.max(0.3, Math.min(world.map.height - 0.3, u.y + Math.sin(angle) * dist));
+  u.x = Math.max(0.3, Math.min(world.map.width - 0.3, u.x + cos(angle) * dist));
+  u.y = Math.max(0.3, Math.min(world.map.height - 0.3, u.y + sin(angle) * dist));
 }
 
 /** Curved flight towards a point. Returns the distance left. */
 export function steer(world: World, u: Unit, x: number, y: number, speed: number): number {
-  u.facing = turnToward(u.facing, Math.atan2(y - u.y, x - u.x), JET_TURN);
+  u.facing = turnToward(u.facing, atan2(y - u.y, x - u.x), JET_TURN);
   advance(world, u, u.facing, speed);
-  return Math.hypot(x - u.x, y - u.y);
+  return hypot(x - u.x, y - u.y);
 }
 
 /** Drives to the next point of the route. Returns true once the route is done. */
@@ -242,14 +243,14 @@ function taxi(world: World, u: Unit, f: Flight): boolean {
   if (!p) return true;
   const dx = p.x - u.x;
   const dy = p.y - u.y;
-  const d = Math.hypot(dx, dy);
+  const d = hypot(dx, dy);
   if (d <= TAXI_SPEED) {
     u.x = p.x;
     u.y = p.y;
     f.route.shift();
     return !f.route.length;
   }
-  const a = Math.atan2(dy, dx);
+  const a = atan2(dy, dx);
   u.facing = turnToward(u.facing, a, 0.16);
   // Sharp corners: turn on the spot.
   if (Math.abs(turnToward(u.facing, a, 10) - u.facing) < 0.5) advance(world, u, a, TAXI_SPEED);
@@ -265,8 +266,8 @@ function victim(world: World, u: Unit): PathPoint | null {
 
 function loiter(world: World, u: Unit): void {
   // Turn towards the middle when the edge of the map is near.
-  const x = u.x + Math.cos(u.facing) * 4;
-  const y = u.y + Math.sin(u.facing) * 4;
+  const x = u.x + cos(u.facing) * 4;
+  const y = u.y + sin(u.facing) * 4;
   if (x < 0 || y < 0 || x > world.map.width || y > world.map.height) {
     steer(world, u, world.map.width / 2, world.map.height / 2, u.speed * 0.8);
     return;
@@ -281,7 +282,7 @@ export function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void 
   const speed = u.speed * (world.buffOf(u)?.speed ?? 1);
   if (u.moving) clearPath(u);
   if (!f.away) {
-    const before = Math.hypot(t.x - u.x, t.y - u.y);
+    const before = hypot(t.x - u.x, t.y - u.y);
     const d = steer(world, u, t.x, t.y, speed);
     if (d < 0.7 || (d < 2.2 && d > before)) {
       f.away = true;
@@ -293,10 +294,10 @@ export function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void 
     }
     return;
   }
-  const x = u.x + Math.cos(u.facing) * 2;
-  const y = u.y + Math.sin(u.facing) * 2;
+  const x = u.x + cos(u.facing) * 2;
+  const y = u.y + sin(u.facing) * 2;
   const edge = x < 0 || y < 0 || x > world.map.width || y > world.map.height;
-  if (edge || Math.hypot(t.x - u.x, t.y - u.y) > OVERSHOOT) {
+  if (edge || hypot(t.x - u.x, t.y - u.y) > OVERSHOOT) {
     f.away = false;
     steer(world, u, t.x, t.y, speed);
   } else advance(world, u, u.facing, speed);
@@ -416,11 +417,11 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
         if (d < 1.3 && !runwayBusy(world, b, u)) {
           f.phase = 'final';
           f.hot = true;
-          f.run = Math.max(1, Math.hypot(touch.x - u.x, touch.y - u.y));
+          f.run = Math.max(1, hypot(touch.x - u.x, touch.y - u.y));
         }
         return false;
       }
-      const d = Math.hypot(touch.x - u.x, touch.y - u.y);
+      const d = hypot(touch.x - u.x, touch.y - u.y);
       u.facing = turnToward(u.facing, heading(b, f.dir), JET_TURN);
       if (d <= FINAL_SPEED) {
         u.x = touch.x;
@@ -431,7 +432,7 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
         f.run = 0;
         return false;
       }
-      advance(world, u, Math.atan2(touch.y - u.y, touch.x - u.x), FINAL_SPEED);
+      advance(world, u, atan2(touch.y - u.y, touch.x - u.x), FINAL_SPEED);
       f.alt = Math.min(f.alt, d / f.run);
       return false;
     }
@@ -478,7 +479,7 @@ function flyHelicopter(world: World, u: Unit, f: Flight): boolean {
         .find((s) => unclaimed(world, u, s.x + 0.5, s.y + 0.5, gap));
       // Nowhere to land (open water): keep hovering.
       if (!t) return true;
-      if (Math.hypot(t.x + 0.5 - u.x, t.y + 0.5 - u.y) > 0.1) {
+      if (hypot(t.x + 0.5 - u.x, t.y + 0.5 - u.y) > 0.1) {
         pathTo(world, u, t.x + 0.5, t.y + 0.5);
         f.wait = HELI_WAIT;
         return true;

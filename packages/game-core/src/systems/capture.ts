@@ -1,3 +1,4 @@
+import { atan2, hypot } from '@shadow-front/game-data';
 import { BALANCE, FACTIONS } from '@shadow-front/game-data';
 import type { PlayerId } from '@shadow-front/shared-types';
 import type { Building, Entity, Unit } from '../types';
@@ -56,13 +57,13 @@ export function updateCapture(world: World): void {
     }
     const dx = Math.max(0, Math.abs(b.x - u.x) - b.w / 2);
     const dy = Math.max(0, Math.abs(b.y - u.y) - b.h / 2);
-    if (Math.hypot(dx, dy) > 1) {
+    if (hypot(dx, dy) > 1) {
       o.work = 0;
       if (!u.moving && world.tick - u.pathTick >= 15) pathTo(world, u, b.x, b.y);
       continue;
     }
     if (u.moving) clearPath(u);
-    u.facing = Math.atan2(b.y - u.y, b.x - u.x);
+    u.facing = atan2(b.y - u.y, b.x - u.x);
     u.lastFiredTick = world.tick;
     if (++o.work < BALANCE.captureTicks) continue;
     u.dead = true;

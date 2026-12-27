@@ -17,7 +17,7 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started. Work log: `/RESULT.m
 
 ## Current priority
 
-Local play vs AI first (decided 2026-11-19). Online multiplayer (Phases 6–7) and a graphics upgrade are deferred.
+Local play vs AI first (decided 2026-11-19). Online play (Phases 6–7) followed in v0.30, as lockstep instead of an authoritative server: see `MULTIPLAYER_DESIGN.md`.
 
 ## Next steps (recommended order, local first)
 
@@ -25,7 +25,7 @@ Local play vs AI first (decided 2026-11-19). Online multiplayer (Phases 6–7) a
    20–35 min target; decide whether the population cap stays on by default. Simulations show AI-vs-AI matches end in 6–15 min because
    the first successful attack is usually decisive.
 2. More offline content: more Tiled maps and campaign missions (the mission framework only needs a config + objectives).
-3. Later (deferred by decision): online lobby UI + authoritative server simulation (Phases 6–7), production art.
+3. Later: accounts, ranking and matchmaking (online play itself is done, v0.30).
 
 Done in v0.4: Survival mode, Tutorial, Tiled importer + River Crossing.
 Done in v0.5: Campaign (4 missions), population cap option, Highland Pass.

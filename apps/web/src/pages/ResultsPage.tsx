@@ -5,6 +5,7 @@ import type { FactionId } from '@shadow-front/shared-types';
 import { useApp } from '../stores/appStore';
 import { hex } from '../components/Icon';
 import { useT } from '../i18n';
+import { useOnline } from '../game/online';
 import { AI_TACTIC_TEXT } from '../game/GameController';
 
 export function ResultsPage() {
@@ -183,10 +184,20 @@ export function ResultsPage() {
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2">
-          <button className="btn" onClick={() => go('menu')}>
+          <button
+            className="btn"
+            onClick={() => {
+              if (result.online) useOnline.getState().quit();
+              go('menu');
+            }}
+          >
             {t('Main menu')}
           </button>
-          {mission ? (
+          {result.online ? (
+            <button className="btn btn-primary" onClick={() => go('online')} data-testid="back-to-room">
+              {t('Back to the room')}
+            </button>
+          ) : mission ? (
             <button className="btn" onClick={() => go('campaign')}>
               {t('Campaign')}
             </button>
@@ -195,7 +206,7 @@ export function ResultsPage() {
               {t('New skirmish')}
             </button>
           )}
-          {match && (
+          {match && !result.online && (
             <button
               className={`btn ${mission && result.victory && next ? '' : 'btn-primary'}`}
               onClick={() => startMatch({ ...match, seed: match.seed + 1 })}

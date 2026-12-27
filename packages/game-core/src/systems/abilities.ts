@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import { ABILITIES, BALANCE } from '@shadow-front/game-data';
 import type { AbilityDef, EntityId, StunDef } from '@shadow-front/shared-types';
 import { canTarget } from '../combat';
@@ -46,7 +47,7 @@ export function useAbility(
   if (aimed && def.barrage && !canTarget(def.barrage.weapon, aimed)) return 'Selected units cannot attack that target';
   const x = aimed?.x ?? at.x;
   const y = aimed?.y ?? at.y;
-  const dist = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+  const dist = (u: Unit) => hypot(u.x - x, u.y - y);
   if (def.minRange) {
     ready = ready.filter((u) => dist(u) >= def.minRange!);
     if (!ready.length) return 'Target too close';
@@ -80,7 +81,7 @@ export function wounded(world: World, u: Unit, def: AbilityDef = ABILITIES[u.typ
   world.spatial.query(u.x, u.y, r + 2, (e) => {
     if (e.dead || e.team !== u.team || (e.hp >= e.maxHp && !e.burn)) return;
     if (e.kind === 'building' ? who !== 'mechanical' || !e.complete : (e.def.category === 'infantry') !== (who === 'infantry')) return;
-    if (Math.hypot(e.x - u.x, e.y - u.y) <= r + (e.kind === 'building' ? Math.min(e.w, e.h) / 2 : 0)) out.push(e);
+    if (hypot(e.x - u.x, e.y - u.y) <= r + (e.kind === 'building' ? Math.min(e.w, e.h) / 2 : 0)) out.push(e);
   });
   return out;
 }
@@ -115,7 +116,7 @@ function cast(world: World, u: Unit, def: AbilityDef, x: number, y: number): voi
       if (e.dead || !world.areEnemies(u.team, e.team)) return;
       const sub = e.kind === 'unit' && !!e.def.submarine;
       if (def.depth ? !sub : sub) return;
-      if (Math.hypot(e.x - x, e.y - y) <= r + (e.kind === 'building' ? Math.min(e.w, e.h) / 2 : e.radius)) hit.push(e);
+      if (hypot(e.x - x, e.y - y) <= r + (e.kind === 'building' ? Math.min(e.w, e.h) / 2 : e.radius)) hit.push(e);
     });
     for (const e of hit) {
       if (def.mark) e.markedUntil = world.tick + def.mark.ticks;
@@ -129,13 +130,13 @@ function spot(world: World, def: AbilityDef, s: NonNullable<Unit['salvo']>, i: n
   const b = def.barrage!;
   if (b.line) {
     const along = (i - (b.shots - 1) / 2) * b.line;
-    return { x: s.x + Math.cos(s.angle) * along, y: s.y + Math.sin(s.angle) * along };
+    return { x: s.x + cos(s.angle) * along, y: s.y + sin(s.angle) * along };
   }
   if (b.shots === 1) return { x: s.x, y: s.y };
   // Spread evenly over the circle.
   const a = world.rng() * Math.PI * 2;
   const r = Math.sqrt((i + 0.5) / b.shots) * (def.radius ?? 1) * 0.8;
-  return { x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r };
+  return { x: s.x + cos(a) * r, y: s.y + sin(a) * r };
 }
 
 /** Units on their way to use an aimed ability, and salvos being fired. */
@@ -166,7 +167,7 @@ export function updateAbilities(world: World): void {
       o.x = t.x;
       o.y = t.y;
     }
-    const d = Math.hypot(o.x - u.x, o.y - u.y) - (t?.kind === 'building' ? Math.min(t.w, t.h) / 2 : 0);
+    const d = hypot(o.x - u.x, o.y - u.y) - (t?.kind === 'building' ? Math.min(t.w, t.h) / 2 : 0);
     if (d > (def.range ?? 0) + (world.onHill(u) ? BALANCE.hillRange : 0)) {
       if (!u.moving && world.tick - u.pathTick >= 15) {
         pathTo(world, u, o.x, o.y);
@@ -174,7 +175,7 @@ export function updateAbilities(world: World): void {
       }
       continue;
     }
-    const angle = Math.atan2(o.y - u.y, o.x - u.x);
+    const angle = atan2(o.y - u.y, o.x - u.x);
     u.turretFacing = turnToward(u.turretFacing, angle, 0.25);
     if (Math.abs(turnToward(u.turretFacing, angle, 10) - u.turretFacing) > 0.3) {
       if (u.moving && !u.air) clearPath(u);
@@ -189,8 +190,8 @@ export function updateAbilities(world: World): void {
     if (def.barrage.line) {
       // The bomber keeps flying over the target while its load falls.
       const past = 5;
-      const gx = Math.max(0.5, Math.min(world.map.width - 0.5, x + Math.cos(angle) * past));
-      const gy = Math.max(0.5, Math.min(world.map.height - 0.5, y + Math.sin(angle) * past));
+      const gx = Math.max(0.5, Math.min(world.map.width - 0.5, x + cos(angle) * past));
+      const gy = Math.max(0.5, Math.min(world.map.height - 0.5, y + sin(angle) * past));
       u.order = { type: 'move', x: gx, y: gy, attackMove: false };
       pathTo(world, u, gx, gy);
     }

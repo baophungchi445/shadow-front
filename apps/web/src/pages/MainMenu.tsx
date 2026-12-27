@@ -53,7 +53,7 @@ export function MainMenu() {
   const items: { label: string; sub: string; action: () => void; primary?: boolean }[] = [
     { label: 'Play', sub: 'Skirmish or Survival vs AI', action: () => go('skirmish'), primary: !last },
     { label: 'Campaign', sub: 'Tutorial and story missions', action: () => go('campaign') },
-    // Multiplayer is hidden while development focuses on local play vs AI (see docs/DEVELOPMENT_ROADMAP.md).
+    { label: 'Play online', sub: 'With friends, together or against each other', action: () => go('online') },
     { label: 'Profile', sub: 'Level, statistics, achievements', action: () => go('profile') },
     { label: 'Army', sub: 'Units, buildings & factions', action: () => go('army') },
     { label: 'Map editor', sub: 'Draw your own battlefield', action: () => go('editor') },

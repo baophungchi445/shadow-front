@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { BuildingTypeId, MatchConfig, MatchSlot, PlayerId, UnitTypeId } from '@shadow-front/shared-types';
 import { BALANCE, BUILDINGS, DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
 import type { MissionDef } from './missions';
@@ -13,7 +14,7 @@ import type { World } from './world';
 const SEC = 20;
 type Spot = { x: number; y: number };
 
-const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: Spot, b: Spot) => hypot(a.x - b.x, a.y - b.y);
 const foeOf = (w: World, pid: PlayerId) => w.players.find((p) => p.team !== w.players[pid].team)!.id;
 const pointHeld = (w: World, pid: PlayerId, name: string) => w.points.some((p) => p.name === name && p.team === w.players[pid].team);
 

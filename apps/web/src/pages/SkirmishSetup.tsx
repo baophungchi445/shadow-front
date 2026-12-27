@@ -39,7 +39,7 @@ const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'insane'];
 const PERSONALITY_IDS = Object.keys(PERSONALITIES) as Personality[];
 
 /** Spawn markers: defenders green; enemies red (in Survival, the unused spawns are wave entry points). */
-function MapPreview({ map: m, slots, survival }: { map: MapDef; slots: number; survival: boolean }) {
+export function MapPreview({ map: m, slots, survival }: { map: MapDef; slots: number; survival: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current!;
@@ -105,13 +105,13 @@ interface SavedSetup {
 }
 
 const DAY_TIMES: DayTime[] = ['day', 'night', 'cycle'];
-const WEATHER_LABEL: Record<Weather, string> = {
+export const WEATHER_LABEL: Record<Weather, string> = {
   clear: 'Clear',
   rain: 'Rain — vision −15%, vehicles −15% speed',
   sandstorm: 'Sandstorm — vision −35%, everyone slightly slower',
   snow: 'Snow — vision −10%, infantry −15%, vehicles −10% speed',
 };
-const DAY_TIME_LABEL: Record<DayTime, string> = {
+export const DAY_TIME_LABEL: Record<DayTime, string> = {
   day: 'Day',
   night: 'Night — vision −30%',
   cycle: 'Day / night cycle (5 min day, 2 min night)',

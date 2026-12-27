@@ -1,3 +1,4 @@
+import { hypot } from '@shadow-front/game-data';
 import type { PlayerId } from '@shadow-front/shared-types';
 import { BALANCE, BUILDINGS } from '@shadow-front/game-data';
 import type { World } from './world';
@@ -45,7 +46,7 @@ export function planWall(world: World, pid: PlayerId, from: Tile, to: Tile): (Ti
   for (const t of wallTiles(from, to)) {
     if (ownWallAt(world, pid, t.tx, t.ty)) continue;
     let error = world.placementError(pid, 'wall', t.tx, t.ty);
-    if (error === 'Too far from your base' && last && Math.hypot(t.tx - last.tx, t.ty - last.ty) <= BALANCE.buildRadius)
+    if (error === 'Too far from your base' && last && hypot(t.tx - last.tx, t.ty - last.ty) <= BALANCE.buildRadius)
       error = null;
     if (!error && credits < BUILDINGS.wall.cost) error = 'Insufficient credits';
     if (!error) {
