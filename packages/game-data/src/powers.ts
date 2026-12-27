@@ -48,7 +48,7 @@ export const POWERS: Record<PowerId, PowerDef> = {
   'recon-scan': {
     id: 'recon-scan',
     name: 'Recon Scan',
-    requires: 'radar-station',
+    requires: 'war-factory',
     delay: 0,
     needsPower: true,
     anywhere: true,

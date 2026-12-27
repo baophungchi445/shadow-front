@@ -107,3 +107,36 @@ describe('v0.6 buildings', () => {
     expect(tank.hp).toBeLessThan(tank.maxHp);
   });
 });
+
+describe('radar station (v0.30)', () => {
+  it('shows the whole map to its team only, while it stands and has power', () => {
+    const w = new World({
+      mapId: 'desert-storm',
+      mission: 'annihilation',
+      startingCredits: 5000,
+      seed: 3,
+      slots: [
+        { kind: 'human', name: 'A', faction: 'vietnam', team: 0 },
+        { kind: 'human', name: 'B', faction: 'eastern', team: 1 },
+      ],
+    });
+    const hq = w.playerBuildings(0)[0];
+    const foe = w.playerBuildings(1)[0];
+    const sees = (team: number, e: { x: number; y: number }) => {
+      for (let i = 0; i < 20; i++) w.step();
+      return w.fog.isVisible(team, e.x, e.y);
+    };
+    const plant = w.createBuilding(0, 'power-plant', hq.tx, hq.ty + 4, true);
+    expect(sees(0, foe)).toBe(false);
+    const radar = w.createBuilding(0, 'radar-station', hq.tx + 4, hq.ty, true);
+    expect(sees(0, foe)).toBe(true);
+    expect(sees(1, hq)).toBe(false);
+    for (let i = 0; i < 6; i++) w.createBuilding(0, 'war-factory', hq.tx + 4 + (i % 3) * 4, hq.ty + 5 + Math.floor(i / 3) * 4, true);
+    w.destroy(plant);
+    expect(sees(0, foe)).toBe(false);
+    for (let i = 0; i < 5; i++) w.createBuilding(0, 'power-plant', hq.tx + i * 3, hq.ty + 14, true);
+    expect(sees(0, foe)).toBe(true);
+    w.destroy(radar);
+    expect(sees(0, foe)).toBe(false);
+  });
+});

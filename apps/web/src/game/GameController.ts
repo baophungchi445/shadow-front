@@ -373,7 +373,12 @@ export class GameController {
         case 'built':
           if (e.player === this.humanId) {
             const b = this.world.get(e.id);
-            if (b) this.message(`${b.kind === 'building' ? b.def.name : ''} construction complete`, 'info');
+            if (b?.kind === 'building' && b.def.fullVision)
+              this.message(
+                this.world.isLowPower(b.owner) ? 'Radar has no power: build more power plants' : 'Radar online: the whole map is visible',
+                this.world.isLowPower(b.owner) ? 'warn' : 'info',
+              );
+            else if (b) this.message(`${b.kind === 'building' ? b.def.name : ''} construction complete`, 'info');
             this.sfx.play('built');
           } else {
             const b = this.world.get(e.id);

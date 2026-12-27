@@ -122,7 +122,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **Faction units** (`UnitDef.faction`, only that faction can produce them): Western Ranger, Eastern MLRS, Pacific Gunship, Desert Light Tank, Iron IFV.
 - **Nation units** (v0.28, `nationUnits.ts`): `UnitDef.replaces` hides the common unit for that nation (`availableTo`); `sharesWith` gives a
   nation the building and technology of its bloc.
-- **Buildings**: Radar Station (vision 20), Wall (blocks ground units, 50 credits), Missile Launcher (rocket, range 12, splash 1, ground only).
+- **Buildings**: Radar Station (vision 20; since v0.30 the whole map while powered, `BuildingDef.fullVision`), Wall (blocks ground units, 50 credits), Missile Launcher (rocket, range 12, splash 1, ground only).
 - **Domination** (`mission: 'domination'`): every owned point gives its team 1 point per second; first team to 1500 wins; annihilation still applies.
 - **Random map** (`mapId: 'random'`, `mapSeed`): 3 themes, obstacles, lakes, ridges, ore, 3 points, 180° symmetry; candidates failing
   `mapIsPlayable` (connectivity, ore near bases) are re-rolled.
@@ -263,7 +263,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 ## 5s. v0.24 additions
 
 - **Commander powers** (`power` command, `game-data/powers.ts`), each charged by a building:
-  Recon Scan (Radar Station, 75 s, reveals radius 8), Airstrike (Airfield, 150 s, arrives after 3 s, radius 3.5),
+  Recon Scan (War Factory since v0.30, 75 s, reveals radius 8), Airstrike (Airfield, 150 s, arrives after 3 s, radius 3.5),
   Ballistic Missile (Missile Silo, 360 s, lands after 6 s, radius 5, 2400 damage).
 - **Missile Silo**: 3×3, 3000 credits, −120 power, requires Research Center, one per player.
 - **Crushing**: moving ground vehicles with heavy armour kill enemy infantry they drive over.

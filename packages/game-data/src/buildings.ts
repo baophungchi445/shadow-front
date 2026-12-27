@@ -204,7 +204,9 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     requires: ['war-factory'],
     weapon: null,
     hotkey: 'D',
-    description: 'Huge vision radius (20 tiles) around your base: see attacks coming.',
+    fullVision: true,
+    description:
+      'Shows the whole map while it has power. Without enough power (or when stunned) it only sees 20 tiles around itself.',
   },
   wall: {
     id: 'wall',

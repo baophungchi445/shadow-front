@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0
+
+- **Radar Station shows the whole map** for its team while it has enough power. Without power, stunned or destroyed, the fog returns.
+- **Recon Scan** needs the War Factory instead of the Radar Station: it is the look ahead before there is a radar.
+
 ## 0.29.0
 
 - **Army codex in 3D**: pick a nation, see every unit and building as a 3D model (drag to turn, wheel to zoom) and start a weapon

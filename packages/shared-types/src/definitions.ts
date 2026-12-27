@@ -169,6 +169,8 @@ export interface BuildingDef {
   /** v0.13: must be placed on the shore (touching water); produced ships launch into that water. */
   needsWater?: boolean;
   produces?: boolean;
+  /** v0.30: its team sees the whole map while it is complete, powered and not stunned. */
+  fullVision?: boolean;
   /** Infantry can garrison inside; the weapon only fires while occupied (damage × occupants). */
   garrison?: { capacity: number };
   /** Optional level-2 upgrade. */

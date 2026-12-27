@@ -635,6 +635,11 @@ export class World {
     return p.powerUsed > p.powerProduced;
   }
 
+  /** v0.30: a Radar Station that shows the whole map right now. */
+  radarOnline(b: Building): boolean {
+    return !!b.def.fullVision && b.complete && !b.dead && !this.isLowPower(b.owner) && !this.isStunned(b);
+  }
+
   powerFactor(pid: PlayerId): number {
     return this.isLowPower(pid) ? BALANCE.lowPowerSpeed : 1;
   }
@@ -1176,7 +1181,8 @@ export class World {
     const mul = this.visionMul();
     for (const e of this.entities.values()) {
       if (e.dead) continue;
-      this.fog.reveal(e.team, e.x, e.y, this.visionOf(e, mul));
+      if (e.kind === 'building' && this.radarOnline(e)) this.fog.revealAll(e.team);
+      else this.fog.reveal(e.team, e.x, e.y, this.visionOf(e, mul));
     }
     for (const pt of this.points)
       if (pt.team !== null) this.fog.reveal(pt.team, pt.x, pt.y, BALANCE.pointVision);

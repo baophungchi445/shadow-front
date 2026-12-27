@@ -54,6 +54,11 @@ export class FogOfWar {
     }
   }
 
+  revealAll(team: TeamId): void {
+    this.visible.get(team)?.fill(1);
+    this.explored.get(team)?.fill(1);
+  }
+
   endUpdate(): void {
     this.version++;
   }

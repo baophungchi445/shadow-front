@@ -97,8 +97,8 @@ export const VI_DATA: Record<string, string> = {
   'SAM Site': 'Bệ tên lửa phòng không (SAM)',
   'Surface-to-air missile launcher.': 'Bệ phóng tên lửa đất đối không.',
   'Radar Station': 'Trạm radar',
-  'Huge vision radius (20 tiles) around your base: see attacks coming.':
-    'Tầm nhìn rất rộng (20 ô) quanh căn cứ: thấy địch tới từ xa.',
+  'Shows the whole map while it has power. Without enough power (or when stunned) it only sees 20 tiles around itself.':
+    'Có điện là thấy toàn bản đồ. Thiếu điện (hoặc bị choáng) thì chỉ thấy 20 ô quanh trạm.',
   Wall: 'Tường',
   'Cheap, sturdy concrete wall that blocks ground units. Click one end, then the other; Shift+click to go on from there.':
     'Tường bê tông rẻ, chắc, chặn quân mặt đất. Bấm một đầu rồi bấm đầu kia; giữ Shift + bấm để xây tiếp từ đó.',

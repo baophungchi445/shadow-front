@@ -192,6 +192,8 @@ export const VI: Record<string, string> = {
   'Army Codex': 'Sổ tay quân đội',
   '3D model': 'Mẫu 3D',
   'Weapon demo': 'Demo vũ khí',
+  'Radar online: the whole map is visible': 'Radar đã hoạt động: thấy toàn bản đồ',
+  'Radar has no power: build more power plants': 'Radar thiếu điện: xây thêm nhà máy điện',
   'In action': 'Xem hoạt động',
   'Drag to turn · wheel to zoom': 'Kéo để xoay · lăn chuột để phóng to',
   'Loading 3D models…': 'Đang tải mẫu 3D…',
