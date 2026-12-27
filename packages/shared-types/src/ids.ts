@@ -49,6 +49,9 @@ export type UnitTypeId =
   | 'missile-system'
   // v0.30
   | 'sam-vehicle'
+  | 'aircraft-carrier'
+  | 'carrier-jet'
+  | 'escort-frigate'
   // v0.13 naval
   | 'patrol-boat'
   | 'destroyer'

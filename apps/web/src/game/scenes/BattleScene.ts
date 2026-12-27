@@ -305,6 +305,10 @@ export class BattleScene extends Phaser.Scene {
       if (c.loadInto(target.id)) this.fx.marker(wp.x, wp.y, 0x6fc3ff);
       return;
     }
+    if (target && c.escortSelected(target.id)) {
+      this.fx.marker(wp.x, wp.y, 0x6fc3ff);
+      return;
+    }
     if (
       target &&
       target.team !== c.team &&

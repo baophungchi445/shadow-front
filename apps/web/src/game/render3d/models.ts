@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { UNITS, isNation } from '@shadow-front/game-data';
+import { UNITS, UNIT_IDS, isNation } from '@shadow-front/game-data';
+import { fleetShip, shrunk } from './fleet';
 import type { BuildingTypeId, FactionId, NationId, UnitTypeId } from '@shadow-front/shared-types';
 import { structure } from './structures';
 import { extra, force } from './forces';
@@ -128,8 +129,12 @@ function armed(m: Model | null): Model | null {
 export function unitModel(type: UnitTypeId, faction?: FactionId): Model {
   const own = UNITS[type].faction ?? faction;
   const n: NationId | null = own && isNation(own) ? own : null;
+  if (type === 'carrier-jet') {
+    const jet = UNIT_IDS.find((u) => n && UNITS[u].faction === n && UNITS[u].replaces === 'fighter-jet') ?? 'fighter-jet';
+    return made(`u:${type}:${n ?? ''}`, () => shrunk(unitModel(jet, faction)));
+  }
   return made(n ? `u:${type}:${n}` : `u:${type}`, () =>
-    armed((n && (nationForce(type) ?? nationSoldier(type, n) ?? nationShared(type, n))) || (vehicle(type) ?? force(type))),
+    armed((fleetShip(type, n) ?? (n && (nationForce(type) ?? nationSoldier(type, n) ?? nationShared(type, n)))) || (vehicle(type) ?? force(type))),
   );
 }
 /** Models of things that are not units: parachute, transport plane. */

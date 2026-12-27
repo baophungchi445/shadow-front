@@ -13,6 +13,11 @@ export function isAir(e: Entity): boolean {
   return e.kind === 'unit' && e.air && (!e.flight || e.flight.alt > 0.2);
 }
 
+/** v0.30: a jet on the deck of its carrier: only the ship can be hit. */
+export function onDeck(e: Entity): boolean {
+  return e.kind === 'unit' && !!e.flight?.spot;
+}
+
 /** v0.15: a submarine (always submerged). */
 export function isSub(e: Entity): boolean {
   return e.kind === 'unit' && !!e.def.submarine;
@@ -30,6 +35,7 @@ export function computeDamage(weapon: WeaponDef, damageMul: number, target: Enti
 }
 
 export function canTarget(weapon: WeaponDef, target: Entity): boolean {
+  if (onDeck(target)) return false;
   // Submarines can only be hit by sub hunters; torpedoes only hit ships.
   if (isSub(target) && !weapon.antiSub) return false;
   if (weapon.navalOnly && !(target.kind === 'unit' && target.naval)) return false;

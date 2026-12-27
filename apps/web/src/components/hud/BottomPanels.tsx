@@ -64,6 +64,21 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
             {sel.single.cargo && (
               <CargoRow cargo={sel.single.cargo} onUnload={() => controller.unloadSelected()} />
             )}
+            {sel.single.wing && (
+              <div className="mt-1 flex items-center gap-2 text-xs text-gray-300" data-testid="wing">
+                <span title={t('Jets ready on deck / jets of the carrier')}>
+                  ✈ {sel.single.wing.ready}/{sel.single.wing.count}
+                </span>
+                <span title={t('Escorts')}>⚓ {sel.single.wing.escorts}</span>
+                <button
+                  className="btn px-2 py-0.5 text-xs"
+                  title={t('All free warships sail with the carrier and protect it')}
+                  onClick={() => controller.callEscorts()}
+                >
+                  {t('Call escorts')}
+                </button>
+              </div>
+            )}
             {sel.single.smokeIn !== null && (
               <div className="mt-1 text-xs text-gray-400" data-testid="smoke-status">
                 💨{' '}

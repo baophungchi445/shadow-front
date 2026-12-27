@@ -6,6 +6,7 @@ import type { World } from '../world';
 import { damageBridges } from './bridges';
 import { canFight, goHome, isPlane } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
+import { sendJet } from './wing';
 
 type Shooter = Unit | Building;
 
@@ -71,6 +72,7 @@ function detonate(world: World, u: Unit, weapon: WeaponDef, x: number, y: number
 }
 
 function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
+  if (s.kind === 'unit' && s.def.wing) return sendJet(world, s, weapon, t, t.x, t.y);
   if (s.kind === 'unit' && s.def.kamikaze) return detonate(world, s, weapon, t.x, t.y, t.id);
   if (s.kind === 'unit' && weapon.volley) return startVolley(world, s, weapon, t.x, t.y, t);
   let homing = weapon.type !== 'artillery';
@@ -109,6 +111,7 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
 /** Force fire: one round at a spot. Nothing is tracked, so it lands there whoever is around. */
 function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
   if (u.def.kamikaze) return detonate(world, u, weapon, x, y, null);
+  if (u.def.wing) return sendJet(world, u, weapon, null, x, y);
   if (weapon.volley) return startVolley(world, u, weapon, x, y, null);
   const dist = Math.hypot(x - u.x, y - u.y);
   const lobbed = weapon.type === 'artillery';
@@ -302,6 +305,11 @@ function autoDive(world: World, u: Unit, weapon: WeaponDef): boolean {
 function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   if (u.def.kamikaze && !u.expiresTick) autoDive(world, u, weapon);
   const order = u.order;
+  // Jets of a carrier only do what the ship tells them.
+  if (u.flight?.deck != null && order.type === 'idle') {
+    u.targetId = null;
+    return;
+  }
   if (order.type !== 'idle' && order.type !== 'attack') u.hunt = null;
   switch (order.type) {
     case 'retreat':
@@ -355,7 +363,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   // v0.30: idle units also go for enemies that others of the team see.
   const scanRadius = hold
     ? weapon.range + world.rangeBonus(u)
-    : Math.max(world.visionOf(u), idle && !u.guard ? BALANCE.chaseLeash : 0);
+    : Math.max(world.visionOf(u), idle && !u.guard ? BALANCE.chaseLeash : 0, u.def.wing ? weapon.range : 0);
   const foe = idle ? alarmTarget(world, u, weapon) : null;
   let t = validTarget(world, u, weapon, u.targetId);
   if (t && hold && !inWeaponRange(weapon, u.x, u.y, t, world.rangeBonus(u))) t = null;
@@ -384,7 +392,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   if (!t && idle && u.hunt) {
     const { x, y } = u.hunt;
     u.targetId = null;
-    if (weapon.minRange || Math.hypot(x - u.x, y - u.y) < 1) u.hunt = null;
+    if (weapon.minRange || u.def.wing || Math.hypot(x - u.x, y - u.y) < 1) u.hunt = null;
     else if (!u.moving && world.tick - u.pathTick >= 15) {
       u.anchorX = x;
       u.anchorY = y;
@@ -410,7 +418,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   }
 
   // Leash: idle units do not chase forever.
-  const leash = foe ? BALANCE.helpLeash : u.hunt ? BALANCE.huntRadius + 4 : BALANCE.chaseLeash;
+  const leash = u.def.wing ? weapon.range + 2 : foe ? BALANCE.helpLeash : u.hunt ? BALANCE.huntRadius + 4 : BALANCE.chaseLeash;
   if (order.type === 'idle' && Math.hypot(t.x - u.anchorX, t.y - u.anchorY) > leash) {
     u.targetId = null;
     if (Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 1) pathTo(world, u, u.anchorX, u.anchorY);

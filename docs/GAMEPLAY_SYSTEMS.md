@@ -359,3 +359,12 @@ around the target; `damage` is per rocket and the reload counts from the first o
 - Mobile SAM: range 9, fires on the move, ability *Radar Lock*. In a group ordered at a ground target it stops 7 tiles short
   (`escortDistance`).
 - Kamikaze drones on idle or a plain move dive on enemies within 6 tiles (`kamikazeRadius`), 60% faster over the last 4; *Hold* stops it.
+
+## Aircraft carriers and escorts (v0.30)
+
+- `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its next ready jet (`sendJet`),
+  as many as the target needs. A sortie is two attack runs, then approach, landing and 5 s of rearming.
+- On deck a jet has `flight.spot` (place relative to the ship): it cannot be hit or ordered. A sinking carrier takes those jets with it;
+  jets in the air become ordinary ones.
+- Command `escort`: warships get `Unit.escort` and keep a station around the ship while idle. An order of their own ends it, an order
+  that also goes to the carrier does not.

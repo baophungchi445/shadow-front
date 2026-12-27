@@ -13,7 +13,7 @@ import type {
   UnitTypeId,
 } from '@shadow-front/shared-types';
 import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNIT_IDS, UNITS } from '@shadow-front/game-data';
-import { bridgeAt,
+import { canEscort, bridgeAt,
   TutorialTracker,
   World,
   abilityWait,
@@ -718,7 +718,13 @@ export class GameController {
 
   setSelection(ids: EntityId[], additive = false): void {
     if (!additive) this.selection.clear();
-    for (const id of ids) this.selection.add(id);
+    for (const id of ids) {
+      // Jets that belong to a carrier are not commanded one by one: the ship is selected instead.
+      const e = this.world.get(id);
+      const deck = e?.kind === 'unit' ? e.flight?.deck : null;
+      if (deck == null) this.selection.add(id);
+      else if (ids.length === 1) this.selection.add(deck);
+    }
     this.commandMode = 'none';
     if (ids.length) this.answer('select');
   }
@@ -918,6 +924,29 @@ export class GameController {
     const units = c ? this.selectedOwnUnits().filter((u) => this.world.canCarry(c, u)) : [];
     if (!units.length) return false;
     return this.issue({ type: 'load', player: this.humanId, units: units.map((u) => u.id), carrier });
+  }
+
+  /** Right-click on an own aircraft carrier: the selected warships escort it. */
+  escortSelected(carrier: EntityId): boolean {
+    const c = this.world.get(carrier);
+    if (c?.kind !== 'unit' || !c.def.wing || c.owner !== this.humanId) return false;
+    const units = this.selectedOwnUnits().filter((u) => u.id !== carrier && canEscort(u));
+    return units.length > 0 && this.escort(units.map((u) => u.id), carrier);
+  }
+
+  /** Every free warship sails with the selected carrier. */
+  callEscorts(): void {
+    const c = this.selectedOwnUnits().find((u) => u.def.wing);
+    if (!c) return;
+    const free = this.world.playerUnits(this.humanId).filter((u) => canEscort(u) && u.escort === undefined);
+    if (free.length) this.escort(free.map((u) => u.id), c.id);
+    else this.message('No free warships: build some in the Naval Yard', 'warn');
+  }
+
+  private escort(units: EntityId[], carrier: EntityId): boolean {
+    const ok = this.issue({ type: 'escort', player: this.humanId, units, carrier });
+    if (ok) this.message('Warships are escorting the carrier');
+    return ok;
   }
 
   /** Unloads every selected carrier that has passengers. */

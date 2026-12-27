@@ -227,6 +227,10 @@ export class BattleInput {
       if (c.loadInto(target.id)) this.view.marker(target.x, target.y, 0x6fc3ff);
       return;
     }
+    if (target && c.escortSelected(target.id)) {
+      this.view.marker(target.x, target.y, 0x6fc3ff);
+      return;
+    }
     if (target && target.team !== c.team && c.world.isVisibleTo(c.team, target) && units.length) {
       if (c.attackTarget(target.id)) this.view.marker(target.x, target.y, 0xe04848);
       return;

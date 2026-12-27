@@ -1,7 +1,7 @@
 import type { Hearing } from '../audio';
 import * as THREE from 'three';
 import type { EntityId, GameEvent } from '@shadow-front/shared-types';
-import type { Entity } from '@shadow-front/game-core';
+import type { Entity, Unit } from '@shadow-front/game-core';
 import { ABILITIES } from '@shadow-front/game-data';
 import type { GameController } from '../GameController';
 import type { SceneSettings } from '../scenes/BattleScene';
@@ -334,6 +334,9 @@ export class Battle3D {
         best = u;
       }
     }
+    // A jet on deck: the ship.
+    const deck = (best as Unit | null)?.flight;
+    if (deck?.spot) return world.get(deck.deck) ?? best;
     if (best) return best;
     const ray = this.setRay(px, py);
     const box = new THREE.Box3();

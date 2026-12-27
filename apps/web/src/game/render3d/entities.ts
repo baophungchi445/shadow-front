@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deckHeight } from './fleet';
 import { isPlane, type Building, type Entity, type Unit, type World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { UNITS, isNation } from '@shadow-front/game-data';
@@ -17,6 +18,7 @@ const ALTITUDE: Partial<Record<UnitTypeId, number>> = {
   'recon-drone': 3.0,
   'kamikaze-drone': 2.4,
   'fighter-jet': 3.8,
+  'carrier-jet': 3.4,
   bomber: 3.5,
   'aw159-wildcat': 2.4,
   'ka52-alligator': 2.4,
@@ -506,7 +508,7 @@ export class EntityRenderer {
           const share = f ? f.prevAlt + (f.alt - f.prevAlt) * alpha : 1;
           // Leaves and meets the ground gently.
           lift = share * share * (3 - 2 * share);
-          const stand = lift < 1 ? this.belly(this.modelOf(u)) + this.apron(u, x, y) : 0;
+          const stand = lift < 1 ? this.belly(this.modelOf(u)) + this.apron(u, x, y) + this.deck(u, x, y) : 0;
           h = Math.max(0, this.terrain.heightAt(x, y)) + stand * (1 - lift) + (this.altitude(u) + Math.sin(time * 1.7 + u.id) * 0.06) * lift;
           if (u.def.kamikaze) pitch = -0.9 * Math.min(1, (1 - this.dive(u)) * 4);
           else if (isPlane(u.def)) {
@@ -516,7 +518,7 @@ export class EntityRenderer {
           if (isPlane(u.def)) roll = (Math.sin(time * 0.8 + u.id) * 0.06 + this.bank(u, dt)) * lift;
         } else if (u.naval) {
           h = WATER_Y + (u.def.submarine ? -0.08 : 0.02) + Math.sin(time * 1.4 + u.id * 1.3) * 0.02;
-          roll = Math.sin(time * 1.1 + u.id) * 0.04;
+          roll = Math.sin(time * 1.1 + u.id) * (u.def.wing ? 0.006 : 0.04);
         } else {
           h = this.terrain.heightAt(x, y);
           // Tilt with the slope.
@@ -559,9 +561,9 @@ export class EntityRenderer {
         const r = model.radius;
         // Under the aircraft itself, not far below it on the ground. The selection mark takes its place.
         const gh = u.air ? Math.max(this.terrain.heightAt(x, y), WATER_Y, h - 0.15) : u.naval ? WATER_Y : h;
-        if (!this.marked(u)) this.rings.push(_m.compose(_v.set(x, gh + 0.03, y), _q.identity(), _s.set(r, 1, r)), this.teamColors[u.owner]);
+        if (!this.marked(u) && !u.flight?.spot) this.rings.push(_m.compose(_v.set(x, gh + 0.03, y), _q.identity(), _s.set(r, 1, r)), this.teamColors[u.owner]);
         _s.set(1, 1, 1);
-        if (this.bars && u.hp < u.maxHp) this.bar(x, h + (u.air ? 0.5 : u.def.category === 'infantry' ? 0.6 : 0.75), y, Math.max(0.4, r * 1.6), u.hp / u.maxHp, barQ);
+        if (this.bars && u.hp < u.maxHp && !u.flight?.spot) this.bar(x, h + (u.air ? 0.5 : u.def.category === 'infantry' ? 0.6 : 0.75), y, Math.max(0.4, r * 1.6), u.hp / u.maxHp, barQ);
       } else {
         const b = e as Building;
         this.positions.set(b.id, { x: b.x, y: b.y, h: this.terrain.heightAt(b.x, b.y) });
@@ -646,6 +648,12 @@ export class EntityRenderer {
     const a = (this.rotors.get(u.id) ?? u.id) + dt * 28 * Math.min(1, lift * 4);
     this.rotors.set(u.id, a);
     return a;
+  }
+
+  /** Height of the deck a carrier jet stands on, starts from or lands on. */
+  private deck(u: Unit, x: number, y: number): number {
+    if (u.flight?.deck == null) return 0;
+    return WATER_Y + 0.04 + deckHeight(u.flight.spot?.x ?? 0, this.factionOf(u)) - Math.max(0, this.terrain.heightAt(x, y));
   }
 
   /** Aprons of airfields lie a little above the ground. */

@@ -56,7 +56,7 @@ import { executeCommand } from './commands';
 import { updateEconomy, updatePower, updateConstruction, updateProduction } from './systems/economy';
 import { updateMovement } from './systems/movement';
 import { canLand, newFlight } from './systems/flight';
-import { canTarget, isAir } from './combat';
+import { canTarget, isAir, onDeck } from './combat';
 import { type Bridge, findBridges, updateBridges } from './systems/bridges';
 import { updateCombat, updateProjectiles } from './systems/combat';
 import { updateControlPoints } from './systems/points';
@@ -65,6 +65,7 @@ import { updateRepair, updateResearch, updateUnitUpgrades, updateUpgrades } from
 import { updateWaves } from './systems/waves';
 import { updateSupport } from './systems/support';
 import { updateBoarding } from './systems/transport';
+import { abandonDeck } from './systems/wing';
 import { updateFlags } from './systems/flags';
 import { updateCapture } from './systems/capture';
 import { addCommandXp, updatePowers } from './systems/powers';
@@ -843,7 +844,7 @@ export class World {
   }
 
   damage(target: Entity, amount: number, attacker: PlayerId, sourceId: EntityId | null = null): void {
-    if (target.dead || amount <= 0) return;
+    if (target.dead || amount <= 0 || onDeck(target)) return;
     if (
       target.kind === 'unit' &&
       target.def.armor === 'heavy' &&
@@ -972,6 +973,7 @@ export class World {
         p.hp = 0;
         this.players[p.owner].stats.unitsLost++;
       }
+    if (e.kind === 'unit' && e.def.wing) abandonDeck(this, e);
     e.dead = true;
     e.hp = 0;
     const owner = this.players[e.owner];

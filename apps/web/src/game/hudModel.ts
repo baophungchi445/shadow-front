@@ -1,4 +1,4 @@
-import { abilityWait, buildingIncome, learnError, pointCost, powerCharge, powerLevel, playerIncome, powerStats, productionSpeed, saleValue, wounded, type Building, type Flight } from '@shadow-front/game-core';
+import { escortsOf, jetReady, wingOf, abilityWait, buildingIncome, learnError, pointCost, powerCharge, powerLevel, playerIncome, powerStats, productionSpeed, saleValue, wounded, type Building, type Flight } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   ABILITIES,
@@ -139,6 +139,8 @@ export type SelectionInfo =
         rank: number;
         /** Transports: passengers inside / capacity (null when it cannot carry). */
         cargo: { count: number; capacity: number; vehicles?: boolean } | null;
+        /** v0.30: own aircraft carrier: jets ready / there / at most, and ships escorting it. */
+        wing: { ready: number; count: number; size: number; escorts: number } | null;
         /** Own Mobile Command Vehicle: name of the building it deploys into. */
         deploysTo: string | null;
         /** Own grenadier: seconds until the smoke grenade is ready (0 = ready), null = none. */
@@ -494,7 +496,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
               owner: w.players[one.owner].name,
               hp: Math.ceil(one.hp),
               maxHp: one.maxHp,
-              order: w.isStunned(one) ? 'Stunned' : w.isSuppressed(one) ? 'Suppressed' : orderLabel(one.order, one.flight),
+              order: w.isStunned(one) ? 'Stunned' : w.isSuppressed(one) ? 'Suppressed' : one.escort !== undefined && one.order.type === 'idle' ? 'Escorting the carrier' : orderLabel(one.order, one.flight),
               rank: one.rank,
               cargo: one.def.transport
                 ? {
@@ -502,6 +504,9 @@ export function snapshotHud(c: GameController): HudSnapshot {
                     capacity: one.def.transport.capacity,
                     vehicles: !!one.def.transport.vehicles,
                   }
+                : null,
+              wing: one.def.wing && one.owner === pid
+                ? { ready: wingOf(w, one).filter(jetReady).length, count: wingOf(w, one).length, size: one.def.wing.size, escorts: escortsOf(w, one).length }
                 : null,
               deploysTo: one.def.deploysTo && one.owner === pid ? BUILDINGS[one.def.deploysTo].name : null,
               smokeIn:

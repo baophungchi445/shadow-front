@@ -660,6 +660,14 @@ Object.assign(VI, {
   'Too far from your base': 'Quá xa căn cứ',
   'Unexplored area': 'Khu vực chưa khám phá',
   'Match is over': 'Trận đã kết thúc',
+  'Call escorts': 'Gọi hộ tống',
+  Escorts: 'Tàu hộ tống',
+  'Jets ready on deck / jets of the carrier': 'Máy bay sẵn sàng / tổng số máy bay của tàu',
+  'All free warships sail with the carrier and protect it': 'Mọi tàu chiến đang rảnh sẽ đi theo và bảo vệ tàu sân bay',
+  'Escorting the carrier': 'Đang hộ tống tàu sân bay',
+  'Warships are escorting the carrier': 'Tàu chiến đang hộ tống tàu sân bay',
+  'No free warships: build some in the Naval Yard': 'Không có tàu chiến nào rảnh: hãy đóng thêm ở Xưởng tàu',
+  'No warships to escort with': 'Không có tàu chiến để hộ tống',
 });
 
 Object.assign(VI, VI_DATA);

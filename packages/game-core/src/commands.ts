@@ -15,6 +15,7 @@ import { canTarget } from './combat';
 import { bridgeRepairError } from './systems/bridges';
 import { captureError } from './systems/capture';
 import { useAbility } from './systems/abilities';
+import { canEscort } from './systems/wing';
 import { learnPower, usePower } from './systems/powers';
 import type { Building, Unit } from './types';
 import {
@@ -36,9 +37,22 @@ function ownedUnits(world: World, player: PlayerId, ids: EntityId[]): Unit[] {
   const out: Unit[] = [];
   for (const id of ids) {
     const e = world.get(id);
-    if (e && e.kind === 'unit' && e.owner === player) out.push(e);
+    // Jets of a carrier take no orders from outside.
+    if (e && e.kind === 'unit' && e.owner === player && e.flight?.deck == null) out.push(e);
   }
   return out;
+}
+
+/** Same, for orders that take ships away from the carrier they escort. When the carrier gets the order they just follow it. */
+function orderedUnits(world: World, player: PlayerId, ids: EntityId[]): Unit[] {
+  const units = ownedUnits(world, player, ids);
+  const carriers = new Set(units.filter((u) => u.def.wing).map((u) => u.id));
+  return units.filter((u) => {
+    if (u.escort === undefined) return true;
+    if (carriers.has(u.escort)) return false;
+    u.escort = undefined;
+    return true;
+  });
 }
 
 function ownedBuilding(world: World, player: PlayerId, id: EntityId): Building | null {
@@ -61,7 +75,7 @@ export function saleValue(world: World, b: Building): number {
 export function executeCommand(world: World, cmd: Command): CommandResult {
   switch (cmd.type) {
     case 'move': {
-      const units = ownedUnits(world, cmd.player, cmd.units);
+      const units = orderedUnits(world, cmd.player, cmd.units);
       if (!units.length) return fail('No units');
       if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');
       if (cmd.formation && cmd.formation !== 'spread' && units.length > 1)
@@ -71,7 +85,9 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
     }
     case 'attack': {
       const units = ownedUnits(world, cmd.player, cmd.units).filter((u) => u.def.weapon);
-      const target = world.get(cmd.target);
+      let target = world.get(cmd.target);
+      // A jet on deck: the ship is what can be hit.
+      if (target?.kind === 'unit' && target.flight?.spot) target = world.get(target.flight.deck);
       if (!units.length) return fail('No armed units');
       if (!target) return fail('Invalid target');
       const team = world.players[cmd.player].team;
@@ -110,15 +126,15 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       return ok;
     }
     case 'stop': {
-      orderStop(ownedUnits(world, cmd.player, cmd.units));
+      orderStop(orderedUnits(world, cmd.player, cmd.units));
       return ok;
     }
     case 'hold': {
-      orderHold(ownedUnits(world, cmd.player, cmd.units));
+      orderHold(orderedUnits(world, cmd.player, cmd.units));
       return ok;
     }
     case 'retreat': {
-      const units = ownedUnits(world, cmd.player, cmd.units);
+      const units = orderedUnits(world, cmd.player, cmd.units);
       const hq =
         world.playerBuildings(cmd.player).find((b) => b.type === 'headquarters') ??
         world.playerBuildings(cmd.player)[0];
@@ -145,7 +161,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       return ok;
     }
     case 'patrol': {
-      const units = ownedUnits(world, cmd.player, cmd.units).filter((u) => u.def.weapon);
+      const units = orderedUnits(world, cmd.player, cmd.units).filter((u) => u.def.weapon);
       if (!units.length) return fail('No armed units');
       if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return fail('Bad target');
       orderPatrol(world, units, cmd.x, cmd.y);
@@ -175,6 +191,15 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
         u.targetId = null;
         pathTo(world, u, carrier.x, carrier.y);
       }
+      return ok;
+    }
+    case 'escort': {
+      const carrier = world.get(cmd.carrier);
+      if (carrier?.kind !== 'unit' || carrier.owner !== cmd.player || !carrier.def.wing) return fail('Not an aircraft carrier');
+      const ships = ownedUnits(world, cmd.player, cmd.units).filter(canEscort);
+      if (!ships.length) return fail('No warships to escort with');
+      orderStop(ships);
+      for (const u of ships) u.escort = carrier.id;
       return ok;
     }
     case 'unload': {

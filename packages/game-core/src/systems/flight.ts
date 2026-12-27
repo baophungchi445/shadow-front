@@ -5,6 +5,7 @@ import type { PathPoint } from '../pathfinding';
 import type { Building, Flight, Unit } from '../types';
 import type { World } from '../world';
 import { clearPath, pathTo, turnToward } from './movement';
+import { flyFromDeck } from './wing';
 
 /*
  * v0.29: aircraft rest on the ground. Jets and bombers stand next to an airfield, taxi to its runway, roll and climb;
@@ -45,7 +46,7 @@ const AXIS = [
   [-1, 0],
 ];
 
-export const isPlane = (def: UnitDef): boolean => ['fighter-jet', 'bomber'].includes(def.replaces ?? def.id);
+export const isPlane = (def: UnitDef): boolean => ['fighter-jet', 'bomber', 'carrier-jet'].includes(def.replaces ?? def.id);
 
 /** Aircraft that rest on the ground; drones never do. */
 export const canLand = (def: UnitDef): boolean => def.category === 'air' && !def.kamikaze && def.id !== 'recon-drone';
@@ -276,7 +277,7 @@ function loiter(world: World, u: Unit): void {
 }
 
 /** Attack runs: over the target, on for a few tiles, around and in again. */
-function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void {
+export function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void {
   const speed = u.speed * (world.buffOf(u)?.speed ?? 1);
   if (u.moving) clearPath(u);
   if (!f.away) {
@@ -498,6 +499,15 @@ export function updateFlight(world: World, u: Unit): boolean {
   const f = u.flight;
   if (!f) return true;
   f.prevAlt = f.alt;
+  if (f.deck != null) {
+    const c = world.get(f.deck);
+    if (c?.kind === 'unit') {
+      if (!world.isStunned(u)) flyFromDeck(world, u, f, c);
+      u.turretFacing = u.facing;
+      return false;
+    }
+    f.deck = null;
+  }
   if (world.isStunned(u)) return false;
   const free = isPlane(u.def) ? flyPlane(world, u, f) : flyHelicopter(world, u, f);
   // Guns look ahead while the pilot is busy.

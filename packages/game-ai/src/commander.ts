@@ -700,10 +700,14 @@ export class AICommander {
       // A small fleet (up to 6 warships): destroyers first, submarines once enemy warships have been seen,
       // patrol boats as escorts / sub hunters.
       const fleet = own.filter((u) => u.naval && u.def.weapon);
-      if (fleet.length >= 6) return -1;
+      const carrier = fleet.some((u) => u.def.wing);
+      // One carrier once there are ships to protect it.
+      if (def.wing) return carrier || fleet.length < 3 ? -1 : 4;
+      if (fleet.length >= (carrier ? 7 : 6)) return -1;
       let score = type === 'destroyer' ? 2 : 1.5;
       if (def.submarine) score = (this.seenShips >= 1 ? 2.6 : 0.5) + (this.adapt.has('naval') ? 1.5 : 0);
       if (type === 'patrol-boat' && fleet.filter((u) => u.type === 'patrol-boat').length < 1) score += 0.6;
+      if (type === 'escort-frigate') score += (carrier ? 1 : 0) + (this.seenArmor.air >= 1 || this.adapt.has('air') ? 1 : 0);
       return score * (0.75 + this.rnd() * 0.5);
     }
     // One-way drones join the army a few at a time, for the commanders who like them.
@@ -871,7 +875,7 @@ export class AICommander {
 
   private army(): Unit[] {
     // Mission guards (an ambush, v0.17) hold their spot: they are not part of the commander's army.
-    return this.world.playerUnits(this.playerId).filter((u) => u.def.weapon && u.id !== this.scoutId && !u.guard);
+    return this.world.playerUnits(this.playerId).filter((u) => u.def.weapon && u.id !== this.scoutId && !u.guard && u.flight?.deck == null);
   }
 
   private armyValue(units: Unit[]): number {
@@ -1314,15 +1318,22 @@ export class AICommander {
         why = 'fleet returns to the home bay';
       }
     }
+    // The others sail with the aircraft carrier.
+    const carrier = fleet.find((u) => u.def.wing);
+    if (carrier) {
+      const free = fleet.filter((u) => u !== carrier && u.escort === undefined);
+      if (free.length) w.issue({ type: 'escort', player: this.playerId, units: free.map((u) => u.id), carrier: carrier.id });
+    }
     if (!goal) return;
-    const idle = fleet.filter((u) => u.order.type === 'idle' && u.targetId === null);
+    const movers = carrier ? [carrier] : fleet;
+    const idle = movers.filter((u) => u.order.type === 'idle' && u.targetId === null);
     const moved = !this.fleetGoal || Math.hypot(this.fleetGoal.x - goal.x, this.fleetGoal.y - goal.y) > 3;
     if (!moved && !idle.length) return;
     this.fleetGoal = goal;
     w.issue({
       type: 'move',
       player: this.playerId,
-      units: (moved ? fleet : idle).map((u) => u.id),
+      units: (moved ? movers : idle).map((u) => u.id),
       x: goal.x,
       y: goal.y,
       attackMove: true,

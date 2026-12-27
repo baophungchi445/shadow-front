@@ -37,6 +37,8 @@ export type Command =
   | { type: 'patrol'; player: PlayerId; units: EntityId[]; x: number; y: number }
   /** Infantry board a friendly transport or garrison a bunker. */
   | { type: 'load'; player: PlayerId; units: EntityId[]; carrier: EntityId }
+  /** v0.30: warships sail with an aircraft carrier and protect it. */
+  | { type: 'escort'; player: PlayerId; units: EntityId[]; carrier: EntityId }
   /** Everyone inside the carrier gets out next to it. */
   | { type: 'unload'; player: PlayerId; carrier: EntityId }
   /** Send credits to a teammate. */

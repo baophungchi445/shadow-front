@@ -93,6 +93,10 @@ export interface Flight {
   away?: boolean;
   /** Runs flown over the target so far. */
   runs?: number;
+  /** v0.30: carrier this jet belongs to, its place there, and where it is on the deck right now (see systems/wing.ts). */
+  deck?: EntityId | null;
+  slot?: number;
+  spot?: { x: number; y: number; turn: number } | null;
   /** The ordered attack is over: straight home, without looking for other targets. */
   home?: boolean;
 }
@@ -131,6 +135,10 @@ export interface Unit extends EntityBase {
   alarm?: { id: EntityId; until: number } | null;
   /** v0.30: its ordered target is destroyed; it goes on from there (where it stood) until it gets another order. */
   hunt?: PathPoint | null;
+  /** v0.30: sails with this carrier. */
+  escort?: EntityId;
+  /** v0.30: carriers: progress of the next replacement jet (missing = just launched, comes with all jets). */
+  newJet?: number;
   /** v0.17: placed by a campaign mission to hold a spot (an ambush); AI commanders never give it orders. */
   guard?: boolean;
   /** Veterancy experience (credits worth of enemies destroyed) and rank 0..3. */

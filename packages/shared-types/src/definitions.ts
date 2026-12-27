@@ -19,7 +19,7 @@ export interface WeaponDef {
   /** Splash radius in tiles (0 = single target). */
   splash?: number;
   canTargetGround: boolean;
-  /** v0.30: only missiles and guided rockets of buildings, aircraft and the Mobile SAM. */
+  /** v0.30: only missiles and guided rockets of buildings, aircraft, the Mobile SAM and Escort Frigates. */
   canTargetAir: boolean;
   /** Incendiary: targets hit keep burning (damage per second for `seconds`). */
   burn?: { dps: number; seconds: number };
@@ -128,6 +128,10 @@ export interface UnitDef {
   support?: SupportDef;
   /** Carries infantry (APC, transport helicopter). Capacity is in seats: infantry take 1, vehicles 3 (v0.14). */
   transport?: { capacity: number; /** v0.14: also carries ground vehicles (Landing Craft). */ vehicles?: boolean };
+  /** v0.30: aircraft carrier: its own jets do the fighting. `rebuild` = ticks until a lost one is replaced. */
+  wing?: { unit: UnitTypeId; size: number; rebuild: number };
+  /** v0.30: comes with something else and cannot be bought. */
+  notForSale?: boolean;
   /** Can deploy into this building where it stands (Mobile Command Vehicle). */
   deploysTo?: BuildingTypeId;
   /** Carries smoke grenades (ability, see BALANCE.smoke*). */

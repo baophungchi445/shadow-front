@@ -3,7 +3,8 @@ import { BALANCE } from '@shadow-front/game-data';
 import { findPath } from '../pathfinding';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
-import { isAir } from '../combat';
+import { isAir, onDeck } from '../combat';
+import { updateCarriers, updateEscorts } from './wing';
 import { grounded, isPlane, JET_TURN, steer, updateFlight } from './flight';
 
 /** Computes a new path for `u` to (gx, gy). Air units fly straight. */
@@ -353,6 +354,8 @@ export function updateMovement(world: World): void {
   }
   crush(world, units);
   separate(world, units);
+  updateCarriers(world);
+  updateEscorts(world);
 }
 
 /** Tanks and other heavy ground vehicles roll over enemy infantry (v0.24). */
@@ -382,7 +385,7 @@ function separate(world: World, units: Unit[]): void {
     let px = 0;
     let py = 0;
     world.spatial.query(u.x, u.y, 1.2, (e) => {
-      if (e === u || e.kind !== 'unit' || e.dead || isAir(e) !== isAir(u)) return;
+      if (e === u || e.kind !== 'unit' || e.dead || isAir(e) !== isAir(u) || onDeck(e)) return;
       // No pushing between a tank on the move and the enemy soldiers under its tracks.
       if ((e.moving && canCrush(e, u)) || (u.moving && canCrush(u, e))) return;
       let dx = u.x - e.x;
