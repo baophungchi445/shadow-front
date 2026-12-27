@@ -226,9 +226,9 @@ export const POWERS: Record<PowerId, PowerDef> = {
     description: 'United Kingdom. SAS troopers parachute into an explored area under cover of smoke, already veterans. Counts toward the unit limit.',
     branch: 'nation',
     levels: [
-      { cost: 0, note: '6 SAS troopers', cooldown: 240 * S, radius: 3, troops: Array<UnitTypeId>(6).fill('sas-trooper') },
-      { cost: 1, note: '8 SAS troopers, 1 medic', cooldown: 230 * S, radius: 3, troops: [...Array<UnitTypeId>(8).fill('sas-trooper'), 'medic'] },
-      { cost: 2, note: '11 SAS troopers, 1 medic', cooldown: 210 * S, radius: 3.5, troops: [...Array<UnitTypeId>(11).fill('sas-trooper'), 'medic'] },
+      { cost: 0, note: '7 SAS troopers', cooldown: 195 * S, radius: 3, troops: Array<UnitTypeId>(7).fill('sas-trooper') },
+      { cost: 1, note: '10 SAS troopers, 1 medic', cooldown: 185 * S, radius: 3, troops: [...Array<UnitTypeId>(10).fill('sas-trooper'), 'medic'] },
+      { cost: 2, note: '13 SAS troopers, 1 medic', cooldown: 170 * S, radius: 3.5, troops: [...Array<UnitTypeId>(13).fill('sas-trooper'), 'medic'] },
     ],
   },
   'guided-bombs': {
@@ -316,9 +316,9 @@ export const STRIKE_WEAPONS: Record<Exclude<StrikePowerId, 'paradrop' | 'sas-rai
   'cruise-missile': { type: 'artillery', damage: 900, splash: 1.8, ...GROUND },
   icbm: { type: 'artillery', damage: 1500, splash: 4, ...GROUND },
   'tomahawk-salvo': { type: 'artillery', damage: 420, splash: 1.7, ...GROUND },
-  'thermobaric-barrage': { type: 'artillery', damage: 95, splash: 1.8, burn: { dps: 14, seconds: 6 }, ...GROUND },
-  'hypersonic-missile': { type: 'artillery', damage: 1700, splash: 2.8, ...GROUND },
-  'guided-bombs': { type: 'artillery', damage: 380, splash: 0.9, ...GROUND },
+  'thermobaric-barrage': { type: 'artillery', damage: 72, splash: 1.8, burn: { dps: 14, seconds: 6 }, ...GROUND },
+  'hypersonic-missile': { type: 'artillery', damage: 1200, splash: 2.8, ...GROUND },
+  'guided-bombs': { type: 'artillery', damage: 410, splash: 0.9, ...GROUND },
 };
 
 /** Interceptors needed to stop one incoming missile or warhead (bombs and paratroopers cannot be intercepted). */

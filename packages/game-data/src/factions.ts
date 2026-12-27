@@ -79,7 +79,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'United States',
     style: 'Air Supremacy',
     color: 0x3f6fc4,
-    modifiers: { unitHp: 0.97, buildingHp: 0.95, speed: 1, vehicleSpeed: 1, damage: {}, vision: 1.1, airCost: 0.92 },
+    modifiers: { unitHp: 1.01, buildingHp: 0.98, speed: 1, vehicleSpeed: 1, damage: {}, vision: 1.1, airCost: 0.92 },
   },
   russia: {
     id: 'russia',
@@ -87,7 +87,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'Russia',
     style: 'Massed Armor',
     color: 0xc4372f,
-    modifiers: { unitHp: 1, buildingHp: 1, speed: 1, vehicleSpeed: 0.96, damage: { armored: 1.08 }, vision: 0.95, airCost: 1 },
+    modifiers: { unitHp: 0.98, buildingHp: 0.98, speed: 1, vehicleSpeed: 0.96, damage: { armored: 1.02 }, vision: 0.95, airCost: 1 },
   },
   china: {
     id: 'china',
@@ -95,7 +95,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'China',
     style: 'Long-range Firepower',
     color: 0xe0b020,
-    modifiers: { unitHp: 1, buildingHp: 1.05, speed: 1, vehicleSpeed: 1, damage: { artillery: 1.08 }, vision: 1, airCost: 1 },
+    modifiers: { unitHp: 1, buildingHp: 1.02, speed: 1, vehicleSpeed: 1, damage: { artillery: 1.04 }, vision: 1, airCost: 1 },
   },
   uk: {
     id: 'uk',
@@ -103,7 +103,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'United Kingdom',
     style: 'Unbreakable Defense',
     color: 0x7a4fb0,
-    modifiers: { unitHp: 1.03, buildingHp: 1.12, speed: 0.97, vehicleSpeed: 0.97, damage: { defense: 1.08 }, vision: 1, airCost: 1.03 },
+    modifiers: { unitHp: 1.08, buildingHp: 1.12, speed: 1, vehicleSpeed: 1, damage: { infantry: 1.05, armored: 1.05, defense: 1.08 }, vision: 1, airCost: 1.03 },
   },
   france: {
     id: 'france',
@@ -111,7 +111,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'France',
     style: 'Fast Expedition',
     color: 0x35a7d6,
-    modifiers: { unitHp: 0.96, buildingHp: 0.97, speed: 1.05, vehicleSpeed: 1.04, damage: {}, vision: 1, airCost: 1.03 },
+    modifiers: { unitHp: 1, buildingHp: 0.98, speed: 1.05, vehicleSpeed: 1.04, damage: {}, vision: 1, airCost: 1.03 },
   },
   vietnam: {
     id: 'vietnam',
@@ -119,7 +119,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     name: 'Vietnam',
     style: 'People\'s War',
     color: 0x2f9e4f,
-    modifiers: { unitHp: 1, buildingHp: 1.03, speed: 1.06, vehicleSpeed: 1, damage: { infantry: 1.08, armored: 0.96 }, vision: 1, airCost: 1.05 },
+    modifiers: { unitHp: 1.04, buildingHp: 1.05, speed: 1.06, vehicleSpeed: 1, damage: { infantry: 1.08 }, vision: 1, airCost: 1.05 },
   },
 };
 

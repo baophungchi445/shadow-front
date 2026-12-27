@@ -203,9 +203,9 @@ export const VI_DATA: Record<string, string> = {
   'SAS Raid': 'Đặc nhiệm SAS đột kích',
   'United Kingdom. SAS troopers parachute into an explored area under cover of smoke, already veterans. Counts toward the unit limit.':
     'Anh. Lính SAS nhảy dù xuống vùng đã khám phá dưới màn khói, có sẵn cấp lão luyện. Tính vào giới hạn quân.',
-  '6 SAS troopers': '6 lính SAS',
-  '8 SAS troopers, 1 medic': '8 lính SAS, 1 quân y',
-  '11 SAS troopers, 1 medic': '11 lính SAS, 1 quân y',
+  '7 SAS troopers': '7 lính SAS',
+  '10 SAS troopers, 1 medic': '10 lính SAS, 1 quân y',
+  '13 SAS troopers, 1 medic': '13 lính SAS, 1 quân y',
   'Rafale Precision Strike': 'Rafale đánh chính xác',
   'France. Two Rafales release guided bombs: each one picks an enemy in the area, the most valuable first, and follows it.':
     'Pháp. Hai chiếc Rafale thả bom dẫn đường: mỗi quả tự chọn một mục tiêu trong vùng, đắt tiền nhất trước, và bám theo.',

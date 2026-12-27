@@ -152,6 +152,10 @@ HUD clicks not reaching the battlefield, pause stopping the simulation, surrende
 - game-ai: the AI still builds ships while it holds land production.
 - Balance simulations (`pnpm --filter @shadow-front/game-ai sim`, ~3 min, print tables, no assertions): spawn fairness of identical
   Hard Warlords on 5 symmetric maps, ships built / lost on 3 sea maps.
+- `nations.sim.ts` (v0.31): every nation against every other from both corners, win rate and what each unit destroyed for its price.
+  One pass is 30 matches (`SEEDS=1`); one nation's rate is only good to about ±9 points after 120 matches of its own, so compare
+  several hundred (`SEEDS=1,2,…`, split over processes with `SHARD=0/15` …). Last result (720 matches): USA 44, Russia 54, China 50,
+  United Kingdom 50, France 55, Vietnam 48%. China still beats the USA in 70% of their matches.
 - Browser: `round16` suite (7 checks): Tidewater unlocked, starts on Strait Crossing with the Naval Yard objective; random map Sea
   checkbox gives a "Coast" map with a big sea and no Centre, choice remembered; a Hard AI given a yard and Research Center queues a
   Destroyer.
