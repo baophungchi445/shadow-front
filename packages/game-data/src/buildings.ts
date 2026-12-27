@@ -52,7 +52,8 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     income: 25,
     needsOre: true,
     hotkey: 'E',
-    description: 'Extracts credits from nearby ore. Must be placed next to an ore field.',
+    description:
+      'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%.',
   },
   barracks: {
     id: 'barracks',
@@ -250,14 +251,22 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     w: 2,
     h: 2,
     power: -50,
-    vision: 9,
+    vision: 12,
     height: 20,
     requires: ['radar-station'],
-    weapon: null,
+    weapon: {
+      type: 'missile',
+      damage: 80,
+      range: 11,
+      cooldown: 45,
+      projectileSpeed: 0.9,
+      canTargetGround: false,
+      canTargetAir: true,
+    },
     interceptor: { range: 9, magazine: 4, reload: 20 * 30 },
     hotkey: 'V',
     description:
-      'Shoots down cruise missiles, ballistic missiles and ICBM warheads aimed within 9 tiles. Holds 4 interceptors, one more every 30 s.',
+      'Fires at aircraft within 11 tiles on its own, and shoots down cruise missiles, ballistic missiles and ICBM warheads aimed within 9 tiles (4 interceptors, one more every 30 s).',
   },
   'missile-launcher': {
     id: 'missile-launcher',
@@ -279,11 +288,12 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
       projectileSpeed: 0.55,
       splash: 1,
       canTargetGround: true,
-      canTargetAir: false,
+      canTargetAir: true,
     },
     upgrade: { cost: 700, time: 360, hp: 1.4, damage: 1.4 },
     hotkey: 'M',
-    description: 'Long-range anti-ground missile battery. Outranges tanks; cannot hit aircraft.',
+    description:
+      'Long-range missile battery. Outranges tanks and also fires at aircraft on its own; a SAM Site is better against them.',
   },
   bunker: {
     id: 'bunker',

@@ -21,13 +21,26 @@ export const BALANCE = {
   /** Max tile distance from an existing friendly building to place a new one. */
   buildRadius: 8,
   /** Ore extraction radius (tiles) around a Resource Extractor centre. */
-  extractorRadius: 3.5,
+  extractorRadius: 5,
+  /** v0.30: share of its normal income an extractor keeps once the ore in reach is used up. */
+  deepMining: 0.4,
   /** Max items per production queue. */
-  maxQueue: 5,
+  maxQueue: 20,
   /** Ticks between fog-of-war recomputation. */
   fogInterval: 5,
   /** Distance a unit may chase from its anchor before returning (aggressive stance). */
   chaseLeash: 10,
+  /** v0.30: idle units this close to a friend under fire go after the attacker, up to `helpLeash` from their post. */
+  helpRadius: 12,
+  helpLeash: 22,
+  /** Ticks a call for help lasts after the last hit. */
+  helpTicks: 200,
+  /** v0.30: bridges; a repair from zero takes hp / rate ticks and costs this many credits. */
+  bridgeHp: 1500,
+  bridgeRepairRate: 5,
+  bridgeRepairCost: 500,
+  /** v0.30: after destroying the target it was ordered to attack, a unit goes on to other enemies in sight this close. */
+  huntRadius: 16,
   defaultStartingCredits: 5000,
   /** Refund ratio when cancelling a building under construction. */
   buildingCancelRefund: 1,

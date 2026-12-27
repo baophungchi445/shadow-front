@@ -94,11 +94,11 @@ body,
     background: radial-gradient(circle at 50% 35%, #7f8a94, #39424b 70%, #1f252b);
     box-shadow: 0 0 0 1px #6b6148;
   }
-  .cameo:is(:hover, [data-hover]):not(:disabled),
+  .cameo:is(:hover, [data-hover]):not(:disabled, [aria-disabled='true']),
   .cameo.is-on {
     box-shadow: 0 0 0 1px #ffb640, 0 0 10px rgba(255, 170, 40, 0.55);
   }
-  .cameo:disabled {
+  .cameo:is(:disabled, [aria-disabled='true']) {
     filter: grayscale(0.9) brightness(0.5);
   }
   .credits {

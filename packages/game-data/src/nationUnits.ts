@@ -19,6 +19,8 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
     id,
     replaces: replaces ? from : undefined,
   });
+  // Fighters that also strike the ground carry bombs and guided missiles for it.
+  const strike: Partial<WeaponDef> = { damage: 50, canTargetGround: true, splash: 1, vs: { infantry: 1.4, light: 2.2, heavy: 2.2, building: 2 } };
   const elite = (id: NationUnitId, changes: Changes) => make(id, 'ranger', changes, false);
   return {
     // -------------------------------------------------------------- United States
@@ -29,7 +31,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1050,
       buildTime: 290,
       hp: 830,
-      weapon: { damage: 90 },
+      weapon: { damage: 118 },
     }),
     'f22-raptor': make('f22-raptor', 'fighter-jet', {
       name: 'F-22 Raptor',
@@ -46,7 +48,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1500,
       buildTime: 340,
       hp: 520,
-      weapon: { damage: 55 },
+      weapon: { damage: 66 },
     }),
     'b2-spirit': make('b2-spirit', 'bomber', {
       name: 'B-2 Spirit',
@@ -55,7 +57,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 2400,
       buildTime: 480,
       hp: 620,
-      weapon: { damage: 190, splash: 2 },
+      weapon: { damage: 250, splash: 2 },
     }),
     'navy-seal': elite('navy-seal', {
       name: 'Navy SEAL',
@@ -78,7 +80,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1230,
       buildTime: 280,
       hp: 430,
-      speed: 0.25,
+      speed: 0.338,
     }),
     'ka52-alligator': make('ka52-alligator', 'attack-helicopter', {
       name: 'Ka-52 Alligator',
@@ -87,7 +89,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1480,
       buildTime: 330,
       hp: 500,
-      speed: 0.165,
+      speed: 0.215,
     }),
     'tos1a-solntsepyok': make('tos1a-solntsepyok', 'mobile-artillery', {
       name: 'TOS-1A Solntsepyok',
@@ -117,7 +119,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 260,
       hp: 730,
       speed: 0.09,
-      weapon: { damage: 95 },
+      weapon: { damage: 124 },
     }),
     'j20-dragon': make('j20-dragon', 'fighter-jet', {
       name: 'J-20 Mighty Dragon',
@@ -178,7 +180,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1200,
       buildTime: 275,
       hp: 400,
-      speed: 0.18,
+      speed: 0.234,
       vision: 10,
     }),
     ajax: make('ajax', 'recon-vehicle', {
@@ -210,7 +212,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 275,
       hp: 630,
       speed: 0.1,
-      weapon: { damage: 82, cooldown: 42 },
+      weapon: { damage: 107, cooldown: 42 },
     }),
     'rafale-f4': make('rafale-f4', 'fighter-jet', {
       name: 'Dassault Rafale',
@@ -218,7 +220,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       faction: 'france',
       cost: 1250,
       buildTime: 290,
-      weapon: { damage: 50, canTargetGround: true },
+      weapon: strike,
     }),
     'tiger-had': make('tiger-had', 'attack-helicopter', {
       name: 'Tiger HAD',
@@ -227,7 +229,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1350,
       buildTime: 305,
       hp: 410,
-      speed: 0.16,
+      speed: 0.208,
       weapon: { range: 6.7 },
     }),
     'caesar-howitzer': make('caesar-howitzer', 'mobile-artillery', {
@@ -258,7 +260,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 190,
       hp: 530,
       speed: 0.088,
-      weapon: { damage: 70, range: 6.7 },
+      weapon: { damage: 91, range: 6.7 },
     }),
     su30mk2v: make('su30mk2v', 'fighter-jet', {
       name: 'Su-30MK2V',
@@ -267,8 +269,8 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1300,
       buildTime: 300,
       hp: 420,
-      speed: 0.225,
-      weapon: { damage: 50, canTargetGround: true },
+      speed: 0.304,
+      weapon: strike,
     }),
     'mi24-hind': make('mi24-hind', 'attack-helicopter', {
       name: 'Mi-24 Hind',
@@ -277,7 +279,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1450,
       buildTime: 330,
       hp: 540,
-      speed: 0.135,
+      speed: 0.176,
       transport: { capacity: 4 },
     }),
     'bm21-grad': make('bm21-grad', 'mobile-artillery', {

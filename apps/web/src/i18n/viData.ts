@@ -11,9 +11,9 @@ export const VI_DATA: Record<string, string> = {
   'Armored carrier with heavy machine gun. Carries 5 infantry. Anti-infantry, light anti-air.':
     'Xe bọc thép có súng máy hạng nặng. Chở 5 bộ binh. Chống bộ binh, phòng không nhẹ.',
   'Main Battle Tank': 'Xe tăng chủ lực',
-  'Core battle tank. Strong vs vehicles and buildings.': 'Xe tăng chủ lực. Mạnh với xe và công trình.',
+  'Core battle tank. Strong vs vehicles and buildings; its shells also hit enemies around the target.': 'Xe tăng chủ lực. Mạnh với xe và công trình; đạn nổ lan trúng cả địch đứng quanh mục tiêu.',
   'Heavy Tank': 'Xe tăng hạng nặng',
-  'Slow, heavily armored tank. Requires Research Center.': 'Xe tăng chậm, giáp rất dày. Cần Trung tâm nghiên cứu.',
+  'Slow, heavily armored tank whose shells explode over a wide area. Requires Research Center.': 'Xe tăng chậm, giáp rất dày, đạn nổ lan rộng. Cần Trung tâm nghiên cứu.',
   'Mobile Artillery': 'Pháo tự hành',
   'Long range splash artillery. Vulnerable up close.': 'Pháo tầm xa, nổ lan. Yếu khi bị áp sát.',
   'Attack Helicopter': 'Trực thăng tấn công',
@@ -78,8 +78,8 @@ export const VI_DATA: Record<string, string> = {
   'Power Plant': 'Nhà máy điện',
   'Generates 100 power.': 'Sản xuất 100 điện.',
   'Resource Extractor': 'Máy khai thác',
-  'Extracts credits from nearby ore. Must be placed next to an ore field.':
-    'Khai thác tiền từ quặng gần đó. Phải đặt cạnh mỏ quặng.',
+  'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%.':
+    'Đào quặng trong bán kính 5 ô ra tiền. Mỗi mỏ có hạn: hãy đặt máy ở nhiều mỏ khác nhau. Hết quặng vẫn còn 40% thu nhập.',
   Barracks: 'Doanh trại',
   'Trains infantry.': 'Huấn luyện bộ binh.',
   'War Factory': 'Nhà máy chiến xa',
@@ -103,8 +103,8 @@ export const VI_DATA: Record<string, string> = {
   'Cheap, sturdy concrete wall that blocks ground units. Click one end, then the other; Shift+click to go on from there.':
     'Tường bê tông rẻ, chắc, chặn quân mặt đất. Bấm một đầu rồi bấm đầu kia; giữ Shift + bấm để xây tiếp từ đó.',
   'Missile Launcher': 'Bệ tên lửa',
-  'Long-range anti-ground missile battery. Outranges tanks; cannot hit aircraft.':
-    'Bệ tên lửa tầm xa đánh mặt đất. Bắn xa hơn xe tăng; không bắn được máy bay.',
+  'Long-range missile battery. Outranges tanks and also fires at aircraft on its own; a SAM Site is better against them.':
+    'Bệ tên lửa tầm xa. Bắn xa hơn xe tăng và tự bắn cả máy bay; diệt máy bay tốt nhất vẫn là Bệ SAM.',
   'Missile Silo': 'Hầm phóng tên lửa',
   'Superweapon. Launches a ballistic missile every 6 minutes; everyone sees the countdown.':
     'Siêu vũ khí. Cứ 6 phút phóng một tên lửa đạn đạo; mọi người đều thấy đồng hồ đếm ngược.',
@@ -198,7 +198,8 @@ export const VI_DATA: Record<string, string> = {
   'Terminal Dive': 'Bổ nhào',
   'Flies 80% faster for 5 s and takes half damage.': 'Bay nhanh hơn 80% trong 5 giây và chỉ nhận nửa sát thương.',
   'Missile Defense Battery': 'Trạm phòng thủ tên lửa',
-  'Shoots down cruise missiles, ballistic missiles and ICBM warheads aimed within 9 tiles. Holds 4 interceptors, one more every 30 s.': 'Bắn chặn tên lửa hành trình, tên lửa đạn đạo và đầu đạn ICBM nhắm trong 9 ô. Chứa 4 đạn, 30 giây nạp thêm một quả.',
+  'Fires at aircraft within 11 tiles on its own, and shoots down cruise missiles, ballistic missiles and ICBM warheads aimed within 9 tiles (4 interceptors, one more every 30 s).':
+    'Tự bắn máy bay trong 11 ô, và bắn chặn tên lửa hành trình, tên lửa đạn đạo, đầu đạn ICBM nhắm trong 9 ô (4 đạn chặn, 30 giây nạp thêm một quả).',
   Airstrike: 'Không kích',
   'Three bombers drop a carpet of bombs on an explored area.': 'Ba máy bay ném bom rải thảm một vùng đã khám phá.',
   'Ballistic Missile': 'Tên lửa đạn đạo',

@@ -1,4 +1,4 @@
-import { abilityWait, learnError, pointCost, powerCharge, powerLevel, powerStats, wounded, type Flight } from '@shadow-front/game-core';
+import { abilityWait, buildingIncome, learnError, pointCost, powerCharge, powerLevel, playerIncome, powerStats, wounded, type Building, type Flight } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   ABILITIES,
@@ -71,7 +71,7 @@ export interface ProductionTab {
   producer: 'barracks' | 'war-factory' | 'airfield' | 'naval-yard';
   options: UnitOption[];
   /** Queues of all these producers, one after the other; `progress` > 0 = being built now. */
-  queue: { type: UnitTypeId; progress: number; building: EntityId }[];
+  queue: { type: UnitTypeId; progress: number; building: EntityId; waiting: boolean }[];
 }
 
 const PRODUCERS: ProductionTab['producer'][] = ['barracks', 'war-factory', 'airfield', 'naval-yard'];
@@ -98,22 +98,25 @@ function productionTabs(c: GameController): ProductionTab[] {
                 ? 'Queue full'
                 : w.overCap(pid, t)
                   ? `Unit limit (${w.unitCap})`
-                  : me.credits < cost
-                    ? 'Insufficient credits'
-                    : null;
+                  : null;
         const queued = ready.reduce((n, b) => n + b.queue.filter((q) => q === t).length, 0);
         return { type: t, name: def.name, cost, available: reason === null, reason, queued };
       });
     const queue = ready.flatMap((b) =>
-      b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id })),
+      b.queue.map((type, i) => ({ type, progress: i ? 0 : b.queueProgress / UNITS[type].buildTime, building: b.id, waiting: waits(b, i) })),
     );
     return { producer, options, queue };
   });
 }
 
+/** Not paid for yet. */
+const waits = (b: Building, i: number): boolean => i >= b.queue.length - (b.unpaid ?? 0);
+
 export interface QueueItem {
   type: UnitTypeId;
   progress: number;
+  /** v0.30: queued without money; bought when it is its turn. */
+  waiting: boolean;
 }
 
 export type SelectionInfo =
@@ -158,6 +161,8 @@ export type SelectionInfo =
       research: ResearchOption[];
       repairing: boolean;
       damaged: boolean;
+      /** v0.30: extractors: credits per minute and ore left in reach. */
+      mining: { perMinute: number; ore: number } | null;
       /** Credits returned if sold now (null when it cannot be sold). */
       sellValue: number | null;
       /** Bunkers: garrison / capacity. */
@@ -206,6 +211,8 @@ export interface HudSnapshot {
   };
   superweapons: { power: string; player: number; name: string; color: number; seconds: number }[];
   credits: number;
+  /** v0.30: credits per minute right now. */
+  income: number;
   powerProduced: number;
   powerUsed: number;
   time: number;
@@ -219,6 +226,8 @@ export interface HudSnapshot {
   /** Wall being drawn: null until its first end is set. */
   wall: { count: number; cost: number } | null;
   commandMode: string;
+  /** v0.30: own buildings that need a repair. */
+  damaged: number;
   selection: SelectionInfo;
   build: BuildOption[];
   production: ProductionTab[];
@@ -338,13 +347,11 @@ export function snapshotHud(c: GameController): HudSnapshot {
                 ? 'Under construction'
                 : !reqOk
                   ? `Requires ${def.requires.map((r) => BUILDINGS[r].name).join(', ')}`
-                  : b.queue.length >= 5
+                  : b.queue.length >= BALANCE.maxQueue
                     ? 'Queue full'
                     : w.overCap(pid, t)
                       ? `Unit limit (${w.unitCap})`
-                      : me.credits < cost
-                        ? 'Insufficient credits'
-                        : null;
+                      : null;
               return {
                 type: t,
                 name: def.name,
@@ -368,7 +375,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
         progress: b.progress,
         description: b.def.description,
         queue: own
-          ? b.queue.map((t, i) => ({ type: t, progress: i === 0 ? b.queueProgress / UNITS[t].buildTime : 0 }))
+          ? b.queue.map((t, i) => ({ type: t, progress: i === 0 ? b.queueProgress / UNITS[t].buildTime : 0, waiting: waits(b, i) }))
           : [],
         options: own ? options : [],
         unitUpgrades:
@@ -439,6 +446,13 @@ export function snapshotHud(c: GameController): HudSnapshot {
         damaged: b.complete && b.hp < b.maxHp,
         interceptors: b.def.interceptor && b.complete ? { ready: b.interceptors, of: b.def.interceptor.magazine } : null,
         cargo: b.def.garrison ? { count: b.passengers.length, capacity: b.def.garrison.capacity } : null,
+        mining:
+          own && b.complete && b.def.needsOre
+            ? {
+                perMinute: Math.round(buildingIncome(w, b) * 60),
+                ore: Math.round(b.oreTiles.reduce((s, i) => s + w.oreRemaining[i], 0)),
+              }
+            : null,
         level: b.level,
         upgrade:
           own && b.complete && b.def.upgrade && b.level < 2
@@ -490,7 +504,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
                   ? Math.max(0, Math.ceil((one.smokeReadyTick - w.tick) / TICK_RATE))
                   : null,
               weapon: one.def.weapon
-                ? `${one.def.weapon.type} · ${one.def.weapon.volley ? `${one.def.weapon.volley.shots} × ` : ''}${one.def.weapon.damage} dmg · range ${one.def.weapon.range}`
+                ? `${one.def.weapon.type} · ${one.def.weapon.volley ? `${one.def.weapon.volley.shots} × ` : ''}${one.def.weapon.damage} dmg${one.def.weapon.splash ? ` · blast ${one.def.weapon.splash}` : ''} · range ${one.def.weapon.range}`
                 : 'Unarmed',
               description: one.def.description,
             }
@@ -563,6 +577,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
         })),
       ),
     credits: Math.floor(me.credits),
+    income: Math.round(playerIncome(w, pid) * 60),
     powerProduced: me.powerProduced,
     powerUsed: me.powerUsed,
     time: Math.floor(w.tick / TICK_RATE),
@@ -574,6 +589,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     placing: c.placing,
     wall: c.wallStart ? { count: c.wallCount, cost: c.wallCount * BUILDINGS.wall.cost } : null,
     commandMode: c.commandMode,
+    damaged: c.damagedBuildings().length,
     selection,
     build,
     production: productionTabs(c),

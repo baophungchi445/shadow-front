@@ -1,6 +1,7 @@
 import { TICK_RATE } from '@shadow-front/game-data';
 import type { Entity } from '../types';
 import type { World } from '../world';
+import { bridgeAt, mendBridge } from './bridges';
 
 /** Support units act every this many ticks. */
 export const SUPPORT_INTERVAL = 10;
@@ -55,8 +56,14 @@ export function updateSupport(world: World): void {
       target.hp = Math.min(target.maxHp, target.hp + (s.rate * SUPPORT_INTERVAL) / TICK_RATE);
       u.lastFiredTick = world.tick; // drives a small "working" effect in the renderer
       u.targetId = target.id;
-    } else if (u.targetId !== null) {
+    } else {
       u.targetId = null;
+      // v0.30: engineers with nothing else to do rebuild the bridge they stand at.
+      const bridge = s.heals === 'infantry' ? null : bridgeAt(world, u.x, u.y, s.range);
+      if (bridge && (bridge.down || bridge.hp < bridge.maxHp)) {
+        mendBridge(world, bridge, (4 * s.rate * SUPPORT_INTERVAL) / TICK_RATE);
+        u.lastFiredTick = world.tick;
+      }
     }
   }
 }

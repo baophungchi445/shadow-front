@@ -221,6 +221,8 @@ export function orderAttackGround(units: Unit[], x: number, y: number): void {
 
 export function orderStop(units: Unit[]): void {
   for (const u of units) {
+    u.hunt = null;
+    u.alarm = null;
     u.order = { type: 'idle' };
     u.targetId = null;
     u.anchorX = u.x;

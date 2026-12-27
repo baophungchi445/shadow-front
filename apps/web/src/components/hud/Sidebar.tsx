@@ -72,6 +72,9 @@ export function Sidebar({
           <span className="text-warn-400">◆</span>
           <span className="credits font-display text-xl font-bold tabular-nums" data-testid="credits">
             {hud.credits.toLocaleString()}
+            <span className={`block text-right text-[10px] font-semibold leading-none ${low ? 'text-alert-500' : 'text-mil-400'}`} data-testid="income">
+              {t(low ? '+{n}/min (low power: half)' : '+{n}/min', { n: hud.income.toLocaleString() })}
+            </span>
           </span>
         </div>
         <button className="console-key px-3" onClick={onMenu} title={t('Menu (P / F10)')}>
@@ -84,6 +87,26 @@ export function Sidebar({
             ×{s}
           </button>
         ))}
+      </div>
+
+      <div className="flex gap-1">
+        <button
+          className={`console-key flex-1 py-0.5 text-xs ${hud.commandMode === 'repair' ? 'is-on' : ''}`}
+          title={t('Click it, then your damaged buildings. Right-click / Esc to stop. A full repair costs 50% of the price.')}
+          onClick={() => controller.toggleRepairMode()}
+          data-testid="repair-mode"
+        >
+          {t('🔧 Repair building')}
+        </button>
+        <button
+          className="console-key flex-1 py-0.5 text-xs disabled:opacity-40"
+          disabled={!hud.damaged}
+          title={t('Repairs every damaged building')}
+          onClick={() => controller.repairAll()}
+          data-testid="repair-all"
+        >
+          {t('Repair all ({n})', { n: hud.damaged })}
+        </button>
       </div>
 
       <div className="flex gap-1" role="tablist">
@@ -134,6 +157,7 @@ export function Sidebar({
                   progress={b.constructing}
                   title={`${t(b.name)} — ${t('{cost} credits, {power} power', { cost: b.cost, power: `${b.power > 0 ? '+' : ''}${b.power}` })}${b.reason ? `\n${t.msg(b.reason)}` : ''}`}
                   onClick={() => controller.beginPlacement(b.type)}
+                  onCancel={() => controller.cancelBuildingType(b.type)}
                 />
               ))}
           {production?.options.map((o) => (
@@ -144,9 +168,11 @@ export function Sidebar({
               cost={o.cost}
               available={o.available}
               count={o.queued}
+              waiting={production.queue.some((q) => q.type === o.type && q.waiting)}
               progress={production.queue.find((q) => q.type === o.type && q.progress > 0)?.progress ?? null}
               title={`${t('{name} — {cost} credits', { name: t(o.name), cost: o.cost })}${o.reason ? `\n${t.msg(o.reason)}` : ''}`}
               onClick={() => controller.produce(o.type)}
+              onCancel={() => controller.cancelUnit(o.type)}
             />
           ))}
         </div>
@@ -155,9 +181,13 @@ export function Sidebar({
             {production.queue.map((q, i) => (
               <button
                 key={i}
-                title={t('Click to cancel last item (refund)')}
+                title={t(q.waiting ? 'Waiting for credits' : 'Click to cancel last item (refund)')}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  controller.cancelUnit(q.type);
+                }}
                 onClick={() => controller.cancelProduction(q.building)}
-                className="cameo h-8 w-8 overflow-hidden"
+                className={`cameo h-8 w-8 overflow-hidden ${q.waiting ? 'opacity-50' : ''}`}
               >
                 <Icon id={q.type} className="h-full w-full" />
                 {q.progress > 0 && <Progress value={q.progress} />}
@@ -186,20 +216,31 @@ function Cameo(p: {
   available: boolean;
   active?: boolean;
   count?: number;
+  /** Some of them wait for money. */
+  waiting?: boolean;
   progress: number | null;
   title: string;
   onClick: () => void;
+  /** Right click: take one back, with a refund. */
+  onCancel: () => void;
 }) {
+  const t = useT();
+  const busy = !!p.count || p.progress !== null || p.active;
+  // Not `disabled`: a tile that cannot be bought any more must still take the right click.
   return (
     <button
-      disabled={!p.available}
-      title={p.title}
-      onClick={p.onClick}
+      aria-disabled={!p.available}
+      title={busy ? `${p.title}\n${p.waiting ? `${t('Waiting for credits')}\n` : ''}${t('Right-click: cancel (refund)')}` : p.title}
+      onClick={p.available ? p.onClick : undefined}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        p.onCancel();
+      }}
       className={`cameo group aspect-square w-full overflow-hidden ${p.active ? 'is-on' : ''}`}
     >
       <Icon id={p.id} className="absolute inset-0 h-full w-full" />
       {p.progress !== null && <Progress value={p.progress} />}
-      {!!p.count && <span className="absolute left-1 top-0 font-display text-base font-bold text-white drop-shadow">{p.count}</span>}
+      {!!p.count && <span className={`absolute left-1 top-0 font-display text-base font-bold drop-shadow ${p.waiting ? 'text-warn-400' : 'text-white'}`}>{p.count}</span>}
       <span className="absolute right-0.5 top-0.5 rounded-sm bg-black/70 px-1 text-[10px] font-semibold tabular-nums text-warn-400">
         {p.cost}
       </span>

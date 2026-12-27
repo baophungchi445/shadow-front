@@ -13,7 +13,7 @@ import type {
   UnitTypeId,
 } from '@shadow-front/shared-types';
 import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNIT_IDS, UNITS } from '@shadow-front/game-data';
-import {
+import { bridgeAt,
   TutorialTracker,
   World,
   abilityWait,
@@ -37,9 +37,10 @@ import {
 } from '@shadow-front/game-core';
 import { AICommander, restoreAIs, saveAIs, type SavedAIs } from '@shadow-front/game-ai';
 import { FORMATIONS, FORMATION_NAMES } from './formations';
-import { Sfx } from './audio';
+import { engineOf, Sfx, type EngineKind, type Hearing } from './audio';
+import { Voices, type Said } from './voice';
 
-export type CommandMode = 'none' | 'attackMove' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
+export type CommandMode = 'none' | 'attackMove' | 'repair' | 'forceFire' | 'patrol' | 'smoke' | 'power' | 'ability';
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
 
@@ -154,6 +155,19 @@ export interface ControllerEvents {
  * Owns the simulation for an offline skirmish: World + AI commanders + the local player's
  * selection and command state. Rendering (Phaser) and UI (React) only talk to this object.
  */
+/** Orders the units answer to. */
+const ANSWERS: Partial<Record<Command['type'], Said>> = {
+  move: 'move',
+  patrol: 'move',
+  retreat: 'move',
+  load: 'move',
+  capture: 'move',
+  deploy: 'move',
+  attack: 'attack',
+  attackGround: 'attack',
+  ability: 'attack',
+};
+
 export class GameController {
   readonly world: World;
   readonly ais: AICommander[];
@@ -190,6 +204,8 @@ export class GameController {
   /** Simulation speed multiplier (offline only). */
   speed = 1;
   readonly sfx = new Sfx();
+  readonly voices = new Voices();
+  private engineTime = 0;
   /** Recent attack alerts (newest last). */
   alerts: AttackAlert[] = [];
   private lastJumpedAlert = -1;
@@ -346,6 +362,15 @@ export class GameController {
             ];
             if (e.building) this.sfx.play('alert');
           }
+          break;
+        case 'bridge':
+          if (!this.world.fog.isVisible(this.team, e.x, e.y)) break;
+          this.message(e.down ? 'A bridge has collapsed' : 'The bridge is open again', e.down ? 'warn' : 'info');
+          this.sfx.play(e.down ? 'explosionBig' : 'built');
+          break;
+        case 'oreDry':
+          if (e.player === this.humanId)
+            this.message('An extractor has used up its ore: build another at a new field', 'warn');
           break;
         case 'produced':
           if (e.player === this.humanId) this.sfx.play('produced');
@@ -627,7 +652,35 @@ export class GameController {
   }
 
   message(text: string, tone: 'info' | 'warn' | 'alert' = 'info'): void {
+    this.voices.announce(text);
     this.events.emit('message', { text, tone });
+  }
+
+  /** The first selected own unit answers. */
+  private answer(said: Said): void {
+    const u = this.selectedOwnUnits()[0];
+    if (u) this.voices.answer(said, u.type, this.human.faction);
+  }
+
+  /** v0.30: engines of the moving vehicles, aircraft and ships in sight; `hear` tells how loud a place is. */
+  hearEngines(hear: (x: number, y: number) => Hearing): void {
+    const now = performance.now();
+    if (now - this.engineTime < 100) return;
+    this.engineTime = now;
+    const heard: Partial<Record<EngineKind, Hearing>> = {};
+    if (!this.paused && !this.finished)
+      for (const e of this.world.entities.values()) {
+        if (e.kind !== 'unit' || e.dead || !(e.moving || (e.air && e.flight?.phase !== 'parked'))) continue;
+        const kind = engineOf(e.type);
+        if (!kind || !this.world.isVisibleTo(this.team, e)) continue;
+        const { gain, pan } = hear(e.x, e.y);
+        if (gain <= 0.02) continue;
+        const h = (heard[kind] ??= { gain: 0, pan: 0 });
+        // Louder with more of them, but never a wall of noise.
+        h.pan = (h.pan * h.gain + pan * gain) / (h.gain + gain);
+        h.gain = Math.min(1, Math.hypot(h.gain, gain * 0.5));
+      }
+    this.sfx.setEngines(heard);
   }
 
   private issue(cmd: Command): boolean {
@@ -637,6 +690,8 @@ export class GameController {
       this.sfx.play('error');
     } else if (cmd.type !== 'rally') {
       this.sfx.play('click');
+      const said = ANSWERS[cmd.type];
+      if (said) this.answer(cmd.type === 'move' && cmd.attackMove ? 'attack' : said);
     }
     return r.ok;
   }
@@ -665,6 +720,7 @@ export class GameController {
     if (!additive) this.selection.clear();
     for (const id of ids) this.selection.add(id);
     this.commandMode = 'none';
+    if (ids.length) this.answer('select');
   }
 
   toggleSelection(id: EntityId): void {
@@ -916,7 +972,22 @@ export class GameController {
       this.message(`Requires ${BUILDINGS[UNITS[unit].producedBy].name}`, 'warn');
       return;
     }
-    this.issue({ type: 'produce', player: this.humanId, producer: b.id, unit });
+    this.issue({ type: 'produce', player: this.humanId, producer: b.id, unit, wait: true });
+  }
+
+  /** Right click on a unit in the sidebar: takes one out of the queue (the selected building's first, else the longest one). */
+  cancelUnit(unit: UnitTypeId): void {
+    const sel = this.selectedBuilding();
+    const queues = this.world.playerBuildings(this.humanId).filter((b) => b.queue.includes(unit));
+    const b = queues.find((q) => q === sel) ?? queues.sort((x, y) => y.queue.length - x.queue.length)[0];
+    if (b) this.issue({ type: 'cancel', player: this.humanId, producer: b.id, unit });
+  }
+
+  /** Right click on a building in the sidebar: stops placing it, else cancels the newest one under construction. */
+  cancelBuildingType(type: BuildingTypeId): void {
+    if (this.placing === type) return this.cancelPlacement();
+    const b = this.world.playerBuildings(this.humanId).filter((x) => x.type === type && !x.complete).pop();
+    if (b) this.cancelConstruction(b.id);
   }
 
   cancelProduction(producer: EntityId): void {
@@ -937,6 +1008,33 @@ export class GameController {
 
   cancelResearch(building: EntityId): void {
     this.issue({ type: 'cancelResearch', player: this.humanId, building });
+  }
+
+  /** v0.30: the wrench: every building clicked is repaired (or stops) until a right click / Esc. */
+  toggleRepairMode(): void {
+    this.placing = null;
+    this.commandMode = this.commandMode === 'repair' ? 'none' : 'repair';
+  }
+
+  /** The wrench on whatever is under the pointer. */
+  repairClick(e: Entity | null, at: { x: number; y: number } | null = null): void {
+    const bridge = e || !at ? null : bridgeAt(this.world, at.x, at.y);
+    if (bridge) {
+      const on = bridge.repair !== this.humanId;
+      if (this.issue({ type: 'repairBridge', player: this.humanId, bridge: bridge.id, on })) this.message(on ? 'Repairing the bridge' : 'Bridge repair stopped', 'info');
+      return;
+    }
+    if (e?.kind !== 'building' || e.owner !== this.humanId) this.message('Click one of your damaged buildings or a damaged bridge', 'warn');
+    else this.toggleRepair(e.id);
+  }
+
+  /** Own finished buildings that need a repair and are not being repaired yet. */
+  damagedBuildings(): Building[] {
+    return this.world.playerBuildings(this.humanId).filter((b) => b.complete && !b.repairing && b.hp < b.maxHp);
+  }
+
+  repairAll(): void {
+    for (const b of this.damagedBuildings()) this.issue({ type: 'repair', player: this.humanId, building: b.id, on: true });
   }
 
   toggleRepair(building: EntityId): void {
@@ -1090,6 +1188,7 @@ export class GameController {
 
   destroy(): void {
     this.events.clear();
+    this.voices.stop();
     this.sfx.destroy();
   }
 }

@@ -58,7 +58,8 @@ export function findExtractorSite(
 ): { tx: number; ty: number } | null {
   const covered = new Set<number>();
   for (const b of world.buildings())
-    if (b.type === 'resource-extractor') for (const i of world.oreTilesNear(b.x, b.y)) covered.add(i);
+    // Closer together than their full reach: a big field feeds several extractors at once.
+    if (b.type === 'resource-extractor') for (const i of world.oreTilesNear(b.x, b.y, 3.5)) covered.add(i);
   const candidates: { x: number; y: number; d: number }[] = [];
   const W = world.map.width;
   for (let i = 0; i < world.oreRemaining.length; i++) {

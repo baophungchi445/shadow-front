@@ -17,7 +17,7 @@ All numbers live in `packages/game-data`. This document defines rules, not balan
 
 ## 3. Economy
 
-- **Credits**: starting amount from match settings. Income from **Resource Extractors** built on/adjacent to `ore` tiles (each ore field has finite credits) plus a small HQ trickle.
+- **Credits**: starting amount from match settings. Income from **Resource Extractors** built on/adjacent to `ore` tiles (ore within 5 tiles; each field has finite credits, then deep mining keeps 40%, v0.30) plus a small HQ trickle.
 - **Power**: Power Plants produce, other buildings consume. When `consumed > produced` the team is in **low power**: production and construction speed ×0.5, defenses fire at ×0.5 rate.
 - Costs are deducted when production/construction is queued; cancel refunds in full.
 
@@ -122,7 +122,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **Faction units** (`UnitDef.faction`, only that faction can produce them): Western Ranger, Eastern MLRS, Pacific Gunship, Desert Light Tank, Iron IFV.
 - **Nation units** (v0.28, `nationUnits.ts`): `UnitDef.replaces` hides the common unit for that nation (`availableTo`); `sharesWith` gives a
   nation the building and technology of its bloc.
-- **Buildings**: Radar Station (vision 20; since v0.30 the whole map while powered, `BuildingDef.fullVision`), Wall (blocks ground units, 50 credits), Missile Launcher (rocket, range 12, splash 1, ground only).
+- **Buildings**: Radar Station (vision 20; since v0.30 the whole map while powered, `BuildingDef.fullVision`), Wall (blocks ground units, 50 credits), Missile Launcher (rocket, range 12, splash 1, ground and air since v0.30).
 - **Domination** (`mission: 'domination'`): every owned point gives its team 1 point per second; first team to 1500 wins; annihilation still applies.
 - **Random map** (`mapId: 'random'`, `mapSeed`): 3 themes, obstacles, lakes, ridges, ore, 3 points, 180° symmetry; candidates failing
   `mapIsPlayable` (connectivity, ore near bases) are re-rolled.
@@ -321,6 +321,23 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - Attack runs (`attackRun`): over the target, 5 tiles on, around again. After an ordered attack `Flight.home` sends the jet home
   without looking for other targets; force fire ends after 3 runs.
 - `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
+
+## Bridges (v0.30)
+
+`World.bridges` (systems/bridges.ts): connected road tiles with water on both sides, at most 4 wide, found when the match starts.
+1500 HP, armor class building. Only ground fire aimed at the spot hurts them (`attackGround`, bombs, barrages, powers), never bullets
+or a fight that merely takes place on them. A destroyed bridge turns into water tiles: ground units on it die, ships can pass, paths
+are searched again. `repairBridge` mends 5 HP per tick for up to 500 credits; an idle Engineer within 3 tiles does it for free
+(60 HP/s). It can be crossed again at full HP. Nothing can be built on a bridge. AI commanders rebuild destroyed bridges in sight
+when they have more than 1500 credits.
+
+## Reactions (v0.30)
+
+- **Help**: whoever is hit by a unit alarms idle ground units of the same player within 12 tiles; they go after the attacker for
+  10 s after the last hit, at most 22 tiles from their post. *Hold* and mission guards stay.
+- **Hunt**: after its ordered target is gone a unit takes the next enemy in sight within 16 tiles, else advances to where the target
+  stood (not artillery). Any new order ends it.
+- **On the move**: vehicles and ships with a plain move order shoot at what is in range (not infantry, artillery, cloaked units).
 
 ## Volleys (v0.29)
 

@@ -556,7 +556,22 @@ const POWER: PerNation = {
   },
 };
 
-function pit(k: Kit, x: number, z: number, turn: number): void {
+/** Lumps of ore lying on a conveyor; they travel along it. */
+export function lumps(k: Kit, n: number): void {
+  for (let i = 0; i < n; i++) k.ball(BRASS, 0.05 + (i % 2) * 0.012, i * 0.16, 0.075, i % 2 ? 0.025 : -0.025);
+}
+
+/** Small excavator that swings between the heap and the conveyor. */
+function digger(k: Kit, x: number, z: number): void {
+  k.box(DARK, 0.24, 0.06, 0.2, x, 0.08, z, 0.02);
+  k.on('dig', x, 0.14, z, () =>
+    k.box(YELLOW, 0.2, 0.12, 0.16, x, 0.14, z - 0.02, 0.02).box(GLASS, 0.07, 0.08, 0.06, x + 0.05, 0.25, z, 0).bar(YELLOW, 0.022, [x, 0.22, z + 0.04], [x, 0.46, z + 0.2], 6).bar(YELLOW, 0.018, [x, 0.46, z + 0.2], [x, 0.26, z + 0.33], 6).wedge(IRON, 0.1, 0.12, 0.12, 0.14, 0.09, x, 0.2, z + 0.34),
+  );
+}
+
+function pit(k: Kit, x: number, z: number, turn: number, own = false): void {
+  if (!own) digger(k, x + 0.42, z - 0.34);
+  k.on('belt', 0, 0, 0, () => k.at(x, 0.08, z, turn, () => k.tilt(-0.3, 0.02, 0, 24, () => lumps(k, 5))), (156 * Math.PI) / 180);
   k.at(x, 0.08, z, turn, () => {
     k.tilt(-0.3, 0.02, 0, 24, () => k.box(IRON, 0.95, 0.04, 0.2, 0.4, 0, 0, 0).box(YELLOW, 0.95, 0.07, 0.025, 0.4, -0.01, 0.11, 0).box(YELLOW, 0.95, 0.07, 0.025, 0.4, -0.01, -0.11, 0).box(BRASS, 0.8, 0.02, 0.12, 0.4, 0.04, 0, 0));
     k.cyl(BRASS, 0.2, 0.04, 0.14, -0.4, 0, 0, 7);
@@ -568,7 +583,12 @@ function headframe(k: Kit, mat: Mat, x: number, z: number, h: number): void {
   for (const e of [-0.14, 0.14]) {
     k.bar(mat, 0.03, [x - 0.14, 0.08, z + e], [x, h, z + e * 0.5]).bar(mat, 0.03, [x + 0.42, 0.08, z + e], [x, h, z + e * 0.5]).bar(mat, 0.02, [x - 0.08, h * 0.5, z + e * 0.8], [x + 0.21, h * 0.5, z + e * 0.8]);
   }
-  k.rod(DARK, 'z', 0.17, 0.17, 0.03, x, h + 0.04, z, 18).rod(TEAM, 'z', 0.14, 0.14, 0.04, x, h + 0.04, z, 18).rod(DARK, 'z', 0.03, 0.03, 0.2, x, h + 0.04, z, 8).box(DARK, 0.26, 0.1, 0.26, x - 0.02, 0.08, z);
+  k.on('wheel', x, h + 0.04, z, () => {
+    k.rod(DARK, 'z', 0.19, 0.19, 0.03, x, h + 0.04, z, 18).rod(TEAM, 'z', 0.15, 0.15, 0.04, x, h + 0.04, z, 18);
+    // Spokes show that it turns.
+    k.box(YELLOW, 0.32, 0.035, 0.05, x, h + 0.0225, z, 0).box(YELLOW, 0.035, 0.32, 0.05, x, h - 0.12, z, 0);
+  });
+  k.rod(DARK, 'z', 0.03, 0.03, 0.2, x, h + 0.04, z, 8).box(DARK, 0.26, 0.1, 0.26, x - 0.02, 0.08, z);
   k.bar(DARK, 0.008, [x - 0.14, h, z], [x - 0.08, 0.12, z]);
 }
 
@@ -593,7 +613,7 @@ const EXTRACTOR: PerNation = {
   china(k, s) {
     // Turning kiln on piers.
     mass(k, s, -0.55, -0.5, 0.6, 0.62, 0.42, { roof: 0.22 });
-    k.tilt(-0.2, 0.42, 0.1, -9, () => k.rod(RUST, 'x', 0.13, 0.13, 1.1, 0.4, 0, 0, 16).rod(STEEL, 'x', 0.15, 0.15, 0.05, 0.1, 0, 0, 16).rod(STEEL, 'x', 0.15, 0.15, 0.05, 0.7, 0, 0, 16).rod(FURNACE, 'x', 0.1, 0.1, 0.02, 0.955, 0, 0, 14));
+    k.on('kiln', -0.2, 0.42, 0.1, () => k.tilt(-0.2, 0.42, 0.1, -9, () => k.rod(RUST, 'x', 0.13, 0.13, 1.1, 0.4, 0, 0, 16).rod(STEEL, 'x', 0.15, 0.15, 0.05, 0.1, 0, 0, 16).rod(STEEL, 'x', 0.15, 0.15, 0.05, 0.7, 0, 0, 16).rod(FURNACE, 'x', 0.1, 0.1, 0.02, 0.955, 0, 0, 14).box(YELLOW, 1.0, 0.03, 0.06, 0.4, 0.12, 0, 0).box(YELLOW, 1.0, 0.03, 0.06, 0.4, -0.15, 0, 0)), (-9 * Math.PI) / 180);
     for (const x of [-0.08, 0.5]) k.box(CONCRETE, 0.12, 0.2, 0.3, x, 0.08, 0.1, 0);
     k.silo(WHITE, 0.5, -0.6, 0.17, 0.5).silo(TEAM, 0.8, -0.36, 0.12, 0.36);
     pit(k, 0.1, 0.62, 180);
@@ -623,9 +643,12 @@ const EXTRACTOR: PerNation = {
     // Open-cast mine: terraces in red earth, a bucket excavator, sheds on stilts.
     const earth = col(0x9a5a34);
     k.cyl(earth, 0.56, 0.5, 0.08, -0.32, 0.08, -0.3, 18).cyl(col(0x84492a), 0.42, 0.36, 0.09, -0.32, 0.15, -0.3, 18).cyl(col(0x6d3c22), 0.28, 0.2, 0.1, -0.32, 0.23, -0.3, 18).ball(BRASS, 0.07, -0.32, 0.34, -0.3);
-    k.box(DARK, 0.4, 0.09, 0.32, 0.36, 0.08, -0.42, 0.02).box(YELLOW, 0.34, 0.2, 0.28, 0.4, 0.18, -0.42, 0.02).box(GLASS, 0.012, 0.1, 0.12, 0.225, 0.24, -0.5, 0).box(TEAM, 0.35, 0.03, 0.29, 0.4, 0.3, -0.42, 0);
+    k.box(DARK, 0.4, 0.09, 0.32, 0.36, 0.08, -0.42, 0.02);
+    k.on('dig', 0.4, 0.18, -0.42, () => {
+    k.box(YELLOW, 0.34, 0.2, 0.28, 0.4, 0.18, -0.42, 0.02).box(GLASS, 0.012, 0.1, 0.12, 0.225, 0.24, -0.5, 0).box(TEAM, 0.35, 0.03, 0.29, 0.4, 0.3, -0.42, 0);
     k.bar(YELLOW, 0.035, [0.26, 0.3, -0.4], [0.02, 0.76, -0.38], 6).bar(YELLOW, 0.028, [0.02, 0.76, -0.38], [-0.2, 0.44, -0.36], 6).wedge(IRON, 0.12, 0.16, 0.16, 0.18, 0.12, -0.21, 0.34, -0.36);
-    pit(k, 0.18, 0.42, 180);
+    });
+    pit(k, 0.18, 0.42, 180, true);
     stilts(k, -0.6, 0.58, 0.42, 0.42);
     k.cyl(col(0x6e4a2c), 0.1, 0.07, 1.0, 0.74, 0.08, 0.05, 10).cyl(TEAM, 0.085, 0.085, 0.06, 0.74, 0.9, 0.05, 10);
     k.chimneys.push([0.74, 1.12, 0.05]);

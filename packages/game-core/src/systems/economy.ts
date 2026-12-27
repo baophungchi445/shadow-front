@@ -1,6 +1,6 @@
 import { BALANCE, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { World } from '../world';
-import type { Unit } from '../types';
+import type { Building, Unit } from '../types';
 import { orderMove } from './movement';
 import { canLand, deliver, isPlane, rollOut } from './flight';
 import { frontOf } from '../front';
@@ -41,6 +41,15 @@ export function updateProduction(world: World): void {
     if (!b.complete || b.queue.length === 0) continue;
     const type = b.queue[0];
     const def = UNITS[type];
+    // Nothing in front is paid for: buy the next one as soon as there is money.
+    if (b.unpaid === b.queue.length) {
+      const p = world.players[b.owner];
+      const cost = world.unitCost(b.owner, type);
+      if (p.credits < cost) continue;
+      p.credits -= cost;
+      p.stats.creditsSpent += cost;
+      b.unpaid--;
+    }
     b.queueProgress = Math.min(def.buildTime, b.queueProgress + world.powerFactor(b.owner));
     if (b.queueProgress < def.buildTime) continue;
 
@@ -96,14 +105,30 @@ function freeSpot(world: World, u: Unit, x: number, y: number): { x: number; y: 
   return t ? { x: t.x + 0.5, y: t.y + 0.5 } : { x, y };
 }
 
-/** Credits income: HQ trickle and Resource Extractors draining finite ore. */
+/** Credits per second of a building with enough ore. */
+function fullIncome(world: World, b: Building): number {
+  const research = b.def.needsOre && world.hasResearch(b.owner, 'efficient-extraction') ? RESEARCH_EFFECTS.extraction : 1;
+  return (b.def.income ?? 0) * world.powerFactor(b.owner) * research;
+}
+
+/** v0.30: credits per second a building brings in right now. */
+export function buildingIncome(world: World, b: Building): number {
+  return b.complete ? fullIncome(world, b) * (b.dry ? BALANCE.deepMining : 1) : 0;
+}
+
+/** v0.30: credits per second of a player: buildings and strategic points. */
+export function playerIncome(world: World, player: number): number {
+  const buildings = world.playerBuildings(player).reduce((s, b) => s + buildingIncome(world, b), 0);
+  return buildings + world.points.filter((p) => p.player === player).length * BALANCE.pointIncome;
+}
+
+/** Credits income: HQ trickle and Resource Extractors draining finite ore, then deep mining. */
 export function updateEconomy(world: World): void {
   for (const b of world.buildings()) {
     if (!b.complete || !b.def.income) continue;
     const p = world.players[b.owner];
-    let amount = (b.def.income / TICK_RATE) * world.powerFactor(b.owner);
+    let amount = fullIncome(world, b) / TICK_RATE;
     if (b.def.needsOre) {
-      if (world.hasResearch(b.owner, 'efficient-extraction')) amount *= RESEARCH_EFFECTS.extraction;
       let need = amount;
       let got = 0;
       for (const idx of b.oreTiles) {
@@ -114,7 +139,12 @@ export function updateEconomy(world: World): void {
         need -= take;
         got += take;
       }
-      amount = got;
+      if (need > 0 && !b.dry) {
+        b.dry = true;
+        world.emit({ type: 'oreDry', id: b.id, player: b.owner });
+      }
+      // Deep mining: slower, but it never stops.
+      amount = Math.max(got, amount * BALANCE.deepMining);
     }
     p.credits += amount;
     p.stats.creditsEarned += amount;

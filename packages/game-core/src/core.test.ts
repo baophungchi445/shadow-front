@@ -143,6 +143,55 @@ describe('World', () => {
     expect(w.placementError(0, 'power-plant', 40, 40)).not.toBeNull();
   });
 
+  it('queues units without money and buys them one by one when there is some (v0.30)', () => {
+    const w = new World(config());
+    const p = w.players[0];
+    const hq = w.playerBuildings(0)[0];
+    const b = w.createBuilding(0, 'barracks', hq.tx + 4, hq.ty, true);
+    w.createBuilding(0, 'power-plant', hq.tx, hq.ty + 4, true);
+    const cost = UNITS.rifleman.cost;
+    p.credits = cost;
+    const buy = (wait?: boolean) => w.issue({ type: 'produce', player: 0, producer: b.id, unit: 'rifleman', wait }).ok;
+    expect([buy(true), buy(true), buy(true), buy()]).toEqual([true, true, true, false]);
+    expect([b.queue.length, b.unpaid, p.credits]).toEqual([3, 2, 0]);
+    // An unpaid one gives nothing back.
+    w.issue({ type: 'cancel', player: 0, producer: b.id });
+    expect([b.queue.length, b.unpaid, p.credits]).toEqual([2, 1, 0]);
+    const count = w.playerUnits(0).length;
+    const broke = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        p.credits = 0;
+        w.step();
+      }
+    };
+    broke(UNITS.rifleman.buildTime * 3);
+    expect(w.playerUnits(0).length).toBe(count + 1);
+    expect([b.queue.length, b.queueProgress]).toEqual([1, 0]);
+    p.credits = cost;
+    w.step();
+    expect(b.unpaid).toBe(0);
+    expect(p.credits).toBeLessThan(cost);
+    broke(UNITS.rifleman.buildTime + 2);
+    expect(w.playerUnits(0).length).toBe(count + 2);
+  });
+
+  it('cancels a chosen unit type in the queue (v0.30)', () => {
+    const w = new World(config());
+    const hq = w.playerBuildings(0)[0];
+    const b = w.createBuilding(0, 'barracks', hq.tx + 4, hq.ty, true);
+    w.createBuilding(0, 'power-plant', hq.tx, hq.ty + 4, true);
+    const before = w.players[0].credits;
+    for (const unit of ['rifleman', 'at-soldier', 'rifleman'] as const) w.issue({ type: 'produce', player: 0, producer: b.id, unit });
+    w.issue({ type: 'cancel', player: 0, producer: b.id, unit: 'rifleman' });
+    expect(b.queue).toEqual(['rifleman', 'at-soldier']);
+    b.queueProgress = 5;
+    w.issue({ type: 'cancel', player: 0, producer: b.id, unit: 'at-soldier' });
+    expect(b.queueProgress).toBe(5);
+    expect(w.issue({ type: 'cancel', player: 0, producer: b.id, unit: 'sniper' }).ok).toBe(false);
+    w.issue({ type: 'cancel', player: 0, producer: b.id, unit: 'rifleman' });
+    expect([b.queue.length, b.queueProgress, w.players[0].credits]).toEqual([0, 0, before]);
+  });
+
   it('produces units through the queue and refunds on cancel', () => {
     const w = new World(config());
     const p = w.players[0];

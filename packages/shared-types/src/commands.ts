@@ -22,13 +22,17 @@ export type Command =
   | { type: 'retreat'; player: PlayerId; units: EntityId[] }
   /** `facing` (v0.12): side of the front (exit / rally side): 0 = +y, 1 = +x, 2 = −y, 3 = −x; default 0. */
   | { type: 'build'; player: PlayerId; building: BuildingTypeId; tx: number; ty: number; facing?: number }
-  | { type: 'produce'; player: PlayerId; producer: EntityId; unit: UnitTypeId }
-  | { type: 'cancel'; player: PlayerId; producer: EntityId }
+  /** `wait` (v0.30): without enough credits the unit is queued unpaid and bought once its turn comes and there is money. */
+  | { type: 'produce'; player: PlayerId; producer: EntityId; unit: UnitTypeId; wait?: boolean }
+  /** Takes the last queued unit out, or the last one of type `unit` (v0.30); refunded in full. */
+  | { type: 'cancel'; player: PlayerId; producer: EntityId; unit?: UnitTypeId }
   | { type: 'cancelBuild'; player: PlayerId; building: EntityId }
   | { type: 'rally'; player: PlayerId; producer: EntityId; x: number; y: number }
   | { type: 'research'; player: PlayerId; building: EntityId; research: ResearchId }
   | { type: 'cancelResearch'; player: PlayerId; building: EntityId }
   | { type: 'repair'; player: PlayerId; building: EntityId; on: boolean }
+  /** v0.30: have a damaged or destroyed bridge repaired for credits (`on: false` stops). */
+  | { type: 'repairBridge'; player: PlayerId; bridge: number; on: boolean }
   /** Attack-move back and forth between each unit's current position and (x, y). */
   | { type: 'patrol'; player: PlayerId; units: EntityId[]; x: number; y: number }
   /** Infantry board a friendly transport or garrison a bunker. */
@@ -65,6 +69,8 @@ export type GameEvent =
   | { type: 'destroyed'; id: EntityId; x: number; y: number; kind: 'unit' | 'building'; big: boolean }
   | { type: 'built'; id: EntityId; player: PlayerId }
   | { type: 'produced'; id: EntityId; player: PlayerId }
+  /** v0.30: the ore in reach of an extractor is used up; it goes on at a lower rate. */
+  | { type: 'oreDry'; id: EntityId; player: PlayerId }
   | { type: 'underAttack'; player: PlayerId; x: number; y: number; building: boolean }
   | { type: 'playerDefeated'; player: PlayerId }
   | { type: 'gameOver'; winningTeam: number }
@@ -89,6 +95,8 @@ export type GameEvent =
   | { type: 'smoke'; x: number; y: number; player: PlayerId }
   /** Destructible terrain (v0.12): a forest / city tile was destroyed and is now `kind`. */
   | { type: 'terrainDestroyed'; tx: number; ty: number; was: TileKind; kind: TileKind }
+  /** v0.30: a bridge collapsed (`down`) or can be crossed again. */
+  | { type: 'bridge'; id: number; x: number; y: number; down: boolean }
   /** A critical hit. */
   | { type: 'crit'; x: number; y: number }
   /** A Mobile Command Vehicle became building `building`. */

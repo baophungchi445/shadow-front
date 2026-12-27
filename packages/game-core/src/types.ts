@@ -65,6 +65,8 @@ interface EntityBase {
   /** v0.25: out of action / painted (more damage taken) until these ticks. */
   stunnedUntil: number;
   markedUntil: number;
+  /** v0.30: tick of its last call for help. */
+  calledTick?: number;
 }
 
 /** v0.29: how an aircraft that can land is doing (see systems/flight.ts). */
@@ -125,6 +127,10 @@ export interface Unit extends EntityBase {
   moving: boolean;
   stuckTicks: number;
   lastDist: number;
+  /** v0.30: attacker of a friend nearby, to be driven off until this tick. */
+  alarm?: { id: EntityId; until: number } | null;
+  /** v0.30: its ordered target is destroyed; it goes on from there (where it stood) until it gets another order. */
+  hunt?: PathPoint | null;
   /** v0.17: placed by a campaign mission to hold a spot (an ambush); AI commanders never give it orders. */
   guard?: boolean;
   /** Veterancy experience (credits worth of enemies destroyed) and rank 0..3. */
@@ -201,6 +207,10 @@ export interface Building extends EntityBase {
   rallySet?: boolean;
   /** Tile indices of ore fields this extractor drains. */
   oreTiles: number[];
+  /** v0.30: how many units at the end of `queue` are not paid for yet. */
+  unpaid?: number;
+  /** v0.30: extractor whose ore is used up. */
+  dry?: boolean;
   /** Technology being researched here (Research Center only). */
   research: { id: ResearchId; progress: number } | null;
   /** Auto-repair toggled on by the owner (costs credits per tick). */

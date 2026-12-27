@@ -15,7 +15,7 @@ import { clearPath, pathTo, turnToward } from './movement';
 /** Altitude gained or lost per tick (1 = cruising). */
 const CLIMB = 1 / 30;
 const TAXI_SPEED = 0.13;
-const ROLL_ACCEL = 0.006;
+const ROLL_ACCEL = 0.008;
 const TAKEOFF_ROLL = 1.9;
 const FINAL_SPEED = 0.15;
 /** Length of the final approach (tiles). */
@@ -24,9 +24,9 @@ const GLIDE = 5;
 const JET_WAIT = 60;
 const HELI_WAIT = 30;
 /** Turn rate of a jet in the air. */
-export const JET_TURN = 0.13;
+export const JET_TURN = 0.175;
 /** Jets circle this tightly while they wait (radians per tick). */
-const LOITER = 0.075;
+const LOITER = 0.1;
 /** How far past its target a jet flies before it turns in again (tiles). */
 const OVERSHOOT = 5;
 /** Runs over a spot on the ground that was ordered to be bombed. */

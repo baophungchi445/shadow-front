@@ -110,6 +110,10 @@ export class BattleInput {
         this.view.marker(tile.tx + BUILDINGS[type].w / 2, tile.ty + BUILDINGS[type].h / 2, 0x7fb24a);
       return;
     }
+    if (c.commandMode === 'repair') {
+      c.repairClick(this.view.pick(p.x, p.y), this.view.groundAt(p.x, p.y));
+      return;
+    }
     if (c.commandMode === 'attackMove') {
       this.order(p, true);
       c.commandMode = 'none';

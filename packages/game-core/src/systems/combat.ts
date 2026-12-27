@@ -1,8 +1,9 @@
 import type { WeaponDef } from '@shadow-front/shared-types';
-import { BALANCE, DAMAGE_TABLE } from '@shadow-front/game-data';
-import { canTarget, computeDamage, edgeDistance, inWeaponRange, isAir, targetScore } from '../combat';
+import { BALANCE } from '@shadow-front/game-data';
+import { canTarget, computeDamage, damageFactor, edgeDistance, inWeaponRange, isAir, targetScore } from '../combat';
 import type { Building, Entity, Projectile, Unit } from '../types';
 import type { World } from '../world';
+import { damageBridges } from './bridges';
 import { canFight, goHome, isPlane } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
@@ -257,8 +258,39 @@ function shootGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: num
     fireAtGround(world, u, weapon, x, y);
 }
 
+/** v0.30: vehicles and ships driving somewhere shoot at what comes into range, without stopping. */
+function shootOnTheMove(world: World, u: Unit, weapon: WeaponDef): void {
+  if (u.def.category === 'infantry' || u.air || u.def.kamikaze || weapon.minRange || weapon.volley) return;
+  // Sneaking units do not give themselves away.
+  if (world.buffOf(u)?.cloak || u.def.submarine) return;
+  const range = weapon.range + world.rangeBonus(u);
+  let t = validTarget(world, u, weapon, u.targetId);
+  if (t && !inWeaponRange(weapon, u.x, u.y, t, world.rangeBonus(u))) t = null;
+  if (!t || (world.tick + u.id) % 10 === 0) t = acquireTarget(world, u, weapon, range) ?? t;
+  u.targetId = t ? t.id : null;
+  if (t) tryShoot(world, u, weapon, t);
+  else u.turretFacing = turnToward(u.turretFacing, u.facing, 0.1);
+}
+
+/** The attacker a friend nearby called for help against, while it is worth going after. */
+function alarmTarget(world: World, u: Unit, weapon: WeaponDef): Entity | null {
+  if (!u.alarm) return null;
+  const foe = world.get(u.alarm.id);
+  if (
+    foe &&
+    world.tick < u.alarm.until &&
+    canTarget(weapon, foe) &&
+    Math.hypot(foe.x - u.anchorX, foe.y - u.anchorY) <= BALANCE.helpLeash
+  )
+    return foe;
+  u.alarm = null;
+  if (u.targetId === null && Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 2) pathTo(world, u, u.anchorX, u.anchorY);
+  return null;
+}
+
 function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   const order = u.order;
+  if (order.type !== 'idle' && order.type !== 'attack') u.hunt = null;
   switch (order.type) {
     case 'retreat':
     case 'board':
@@ -266,12 +298,19 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
     case 'ability':
       return;
     case 'move':
-      if (!order.attackMove) return;
+      if (!order.attackMove) return shootOnTheMove(world, u, weapon);
       break;
   }
 
   if (order.type === 'attack') {
     const t = validTarget(world, u, weapon, order.target);
+    // A building does not run away: keep going although it is out of sight.
+    const goal = world.get(order.target);
+    if (!t && !u.air && goal?.kind === 'building' && world.areEnemies(u.team, goal.team) && canTarget(weapon, goal)) {
+      u.targetId = null;
+      chase(world, u, goal);
+      return;
+    }
     if (!t) {
       u.order = { type: 'idle' };
       u.targetId = null;
@@ -282,6 +321,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
       return;
     }
     u.targetId = t.id;
+    u.hunt = u.air || u.def.kamikaze ? null : { x: t.x, y: t.y };
     if (tryShoot(world, u, weapon, t)) clearPath(u);
     else chase(world, u, t);
     return;
@@ -298,12 +338,50 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   if (u.flight?.home) return;
   const buff = world.buffOf(u);
   const hold = order.type === 'hold' || !!buff?.rooted;
-  const scanRadius = hold ? weapon.range + world.rangeBonus(u) : world.visionOf(u);
+  const idle = order.type === 'idle' && !hold && !u.air;
+  // v0.30: idle units also go for enemies that others of the team see.
+  const scanRadius = hold
+    ? weapon.range + world.rangeBonus(u)
+    : Math.max(world.visionOf(u), idle && !u.guard ? BALANCE.chaseLeash : 0);
+  const foe = idle ? alarmTarget(world, u, weapon) : null;
   let t = validTarget(world, u, weapon, u.targetId);
   if (t && hold && !inWeaponRange(weapon, u.x, u.y, t, world.rangeBonus(u))) t = null;
   if (!t || (world.tick + u.id) % 10 === 0) {
     const better = acquireTarget(world, u, weapon, scanRadius);
     if (better && (!t || better !== t)) t = better;
+    if (!t && idle && u.hunt && (world.tick + u.id) % 10 === 0) {
+      t = acquireTarget(world, u, weapon, BALANCE.huntRadius);
+      // The post moves along with the hunt.
+      if (t) {
+        u.anchorX = u.x;
+        u.anchorY = u.y;
+      }
+    }
+  }
+  if (!t && foe) {
+    if (!world.isVisibleTo(u.team, foe)) {
+      u.targetId = null;
+      chase(world, u, foe);
+      return;
+    }
+    t = foe;
+  }
+
+  // Nothing in sight: on to where the last target stood (artillery stays back).
+  if (!t && idle && u.hunt) {
+    const { x, y } = u.hunt;
+    u.targetId = null;
+    if (weapon.minRange || Math.hypot(x - u.x, y - u.y) < 1) u.hunt = null;
+    else if (!u.moving && world.tick - u.pathTick >= 15) {
+      u.anchorX = x;
+      u.anchorY = y;
+      pathTo(world, u, x, y);
+      if (!u.moving) u.hunt = null;
+    }
+    if (u.hunt) return;
+    clearPath(u);
+    u.anchorX = u.x;
+    u.anchorY = u.y;
   }
 
   if (!t) {
@@ -319,12 +397,14 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
   }
 
   // Leash: idle units do not chase forever.
-  if (order.type === 'idle' && Math.hypot(t.x - u.anchorX, t.y - u.anchorY) > BALANCE.chaseLeash) {
+  const leash = foe ? BALANCE.helpLeash : u.hunt ? BALANCE.huntRadius + 4 : BALANCE.chaseLeash;
+  if (order.type === 'idle' && Math.hypot(t.x - u.anchorX, t.y - u.anchorY) > leash) {
     u.targetId = null;
     if (Math.hypot(u.anchorX - u.x, u.anchorY - u.y) > 1) pathTo(world, u, u.anchorX, u.anchorY);
     return;
   }
   u.targetId = t.id;
+  if (idle && u.hunt) u.hunt = { x: t.x, y: t.y };
   if (tryShoot(world, u, weapon, t)) {
     if (u.moving) clearPath(u);
   } else if (!hold) {
@@ -433,18 +513,26 @@ export function impact(
   sourceId: number,
 ): void {
   const splash = weapon.splash ?? 0;
+  // Only fire aimed at the spot itself brings a bridge down, not every fight on it.
+  if (targetId === null && weapon.type !== 'bullet')
+    damageBridges(world, x, y, splash, weapon.damage * damageMul * damageFactor(weapon, 'building'), owner);
   world.emit({ type: 'hit', x, y, weapon: weapon.type, splash });
   if (splash > 0) {
-    // Explosions also wreck woods and city blocks.
-    world.damageTerrain(x, y, splash, weapon.damage * damageMul * DAMAGE_TABLE[weapon.type].building);
+    // Explosions also wreck woods and city blocks (tank shells only when sent there on purpose).
+    if (weapon.type !== 'shell' || targetId === null)
+      world.damageTerrain(x, y, splash, weapon.damage * damageMul * damageFactor(weapon, 'building'));
     const victims: Entity[] = [];
     world.spatial.query(x, y, splash + 2, (e) => {
       if (e.dead || !world.areEnemies(team, e.team) || !canTarget(weapon, e)) return;
       const r = e.kind === 'building' ? Math.min(e.w, e.h) / 2 : e.radius;
       if (Math.hypot(e.x - x, e.y - y) <= splash + r) victims.push(e);
     });
+    // v0.30: a tank shell strikes its target in full; the blast around it is weaker.
+    const aimed = targetId === null ? enemyAt(world, team, weapon, x, y) : world.get(targetId);
+    const reach = !aimed ? 0 : aimed.kind === 'building' ? Math.max(aimed.w, aimed.h) / 2 + 0.5 : aimed.radius + 0.5;
+    const direct = weapon.type === 'shell' && aimed && Math.hypot(aimed.x - x, aimed.y - y) <= reach ? aimed.id : null;
     for (const e of victims) {
-      const falloff = 1 - 0.5 * Math.min(1, Math.hypot(e.x - x, e.y - y) / (splash + 0.01));
+      const falloff = e.id === direct ? 1 : 1 - 0.5 * Math.min(1, Math.hypot(e.x - x, e.y - y) / (splash + 0.01));
       const dmg = computeDamage(weapon, damageMul, e) * falloff;
       world.damage(e, dmg, owner, sourceId);
       world.applyHitEffects(e, weapon, dmg, owner);
@@ -453,7 +541,7 @@ export function impact(
   }
   // Tank shells and rockets sent into woods or city blocks on purpose chew through them.
   if (targetId === null && weapon.type !== 'bullet')
-    world.damageTerrain(x, y, 0.2, weapon.damage * damageMul * DAMAGE_TABLE[weapon.type].building);
+    world.damageTerrain(x, y, 0.2, weapon.damage * damageMul * damageFactor(weapon, 'building'));
   const t = targetId === null ? enemyAt(world, team, weapon, x, y) : world.get(targetId);
   if (!t) return;
   const r = t.kind === 'building' ? Math.max(t.w, t.h) / 2 + 0.5 : t.radius + 0.5;

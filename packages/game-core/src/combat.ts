@@ -1,4 +1,4 @@
-import type { WeaponDef } from '@shadow-front/shared-types';
+import type { ArmorClass, WeaponDef } from '@shadow-front/shared-types';
 import { DAMAGE_TABLE } from '@shadow-front/game-data';
 import type { Entity } from './types';
 
@@ -18,10 +18,15 @@ export function isSub(e: Entity): boolean {
   return e.kind === 'unit' && !!e.def.submarine;
 }
 
+/** Share of its damage a weapon does to this kind of armor. */
+export function damageFactor(weapon: WeaponDef, armor: ArmorClass): number {
+  return weapon.vs?.[armor] ?? DAMAGE_TABLE[weapon.type][armor];
+}
+
 /** Final damage after counter table and faction multiplier. */
 export function computeDamage(weapon: WeaponDef, damageMul: number, target: Entity): number {
   const sub = isSub(target) ? (weapon.antiSub ?? 0) : 1;
-  return weapon.damage * DAMAGE_TABLE[weapon.type][armorOf(target)] * damageMul * sub;
+  return weapon.damage * damageFactor(weapon, armorOf(target)) * damageMul * sub;
 }
 
 export function canTarget(weapon: WeaponDef, target: Entity): boolean {
@@ -31,7 +36,7 @@ export function canTarget(weapon: WeaponDef, target: Entity): boolean {
   const air = isAir(target);
   if (air && !weapon.canTargetAir) return false;
   if (!air && !weapon.canTargetGround) return false;
-  return DAMAGE_TABLE[weapon.type][armorOf(target)] > 0;
+  return damageFactor(weapon, armorOf(target)) > 0;
 }
 
 /** Edge distance: centre distance minus target footprint radius (buildings are large). */

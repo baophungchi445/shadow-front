@@ -126,13 +126,18 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
             <div className="mt-0.5 text-xs tabular-nums text-gray-400">
               HP {sel.hp}/{sel.maxHp}
             </div>
+            {sel.mining && (
+              <div className={`mt-0.5 text-xs ${sel.mining.ore ? 'text-warn-400' : 'text-alert-500'}`}>
+                {t('+{n} credits/min', { n: sel.mining.perMinute })} ·{' '}
+                {sel.mining.ore ? t('Ore left: {n}', { n: sel.mining.ore.toLocaleString() }) : t('Ore used up: deep mining')}
+              </div>
+            )}
             {sel.interceptors && (
               <div className="mt-0.5 text-xs text-warn-400">{t('Interceptors: {a}/{b}', { a: sel.interceptors.ready, b: sel.interceptors.of })}</div>
             )}
             {sel.cargo && sel.complete && (
               <CargoRow cargo={sel.cargo} onUnload={() => controller.unloadSelected()} />
             )}
-            <div className="mt-1 text-[11px] leading-tight text-gray-500">{t(sel.description)}</div>
             {sel.own && !sel.complete && (
               <button
                 className="btn mt-1.5 px-2 py-0.5 text-xs"
@@ -171,6 +176,7 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
                 {t('$ Sell (+{n})', { n: sel.sellValue })}
               </button>
             )}
+            <div className="mt-1 text-[11px] leading-tight text-gray-500">{t(sel.description)}</div>
           </div>
         </div>
       )}
@@ -298,12 +304,16 @@ export function CommandPanel({
           {sel.options.map((o) => (
             <button
               key={o.type}
-              disabled={!o.available}
+              aria-disabled={!o.available}
               title={
                 o.reason ? t.msg(o.reason) : t('{name} — {cost} credits', { name: t(o.name), cost: o.cost })
               }
-              onClick={() => controller.produce(o.type)}
-              className="group relative flex w-[74px] flex-col items-center rounded border border-graphite-600 bg-graphite-800 px-1 pb-1 pt-1.5 text-mil-400 transition-colors hover:border-mil-500 hover:bg-graphite-700 disabled:opacity-40"
+              onClick={() => o.available && controller.produce(o.type)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                controller.cancelUnit(o.type);
+              }}
+              className="group relative flex w-[74px] flex-col items-center rounded border border-graphite-600 bg-graphite-800 px-1 pb-1 pt-1.5 text-mil-400 transition-colors hover:border-mil-500 hover:bg-graphite-700 aria-disabled:opacity-40"
             >
               <Icon id={o.type} className="h-8 w-8" />
               <span className="mt-0.5 w-full truncate text-center text-[10px] leading-tight text-gray-200">
@@ -321,12 +331,12 @@ export function CommandPanel({
         <div className="mt-auto flex items-center gap-1.5 pt-1.5">
           <span className="text-[10px] uppercase tracking-widest text-gray-500">{t('Queue')}</span>
           {sel.queue.length === 0 && <span className="text-xs text-gray-600">{t('empty')}</span>}
-          {sel.queue.map((q, i) => (
+          {sel.queue.slice(0, 7).map((q, i) => (
             <button
               key={i}
               title={t('Click to cancel last item (refund)')}
               onClick={() => controller.cancelProduction(sel.id)}
-              className="relative h-8 w-8 rounded border border-graphite-600 bg-graphite-800 p-1 text-gray-300 hover:border-alert-500"
+              className={`relative h-8 w-8 rounded border border-graphite-600 bg-graphite-800 p-1 text-gray-300 hover:border-alert-500 ${q.waiting ? 'opacity-50' : ''}`}
             >
               <Icon id={q.type} className="h-full w-full" />
               {i === 0 && (
@@ -336,6 +346,7 @@ export function CommandPanel({
               )}
             </button>
           ))}
+          {sel.queue.length > 7 && <span className="text-xs text-gray-400">+{sel.queue.length - 7}</span>}
           {sel.unitUpgrades.length > 0 && (
             <div className="ml-auto flex items-center gap-1" data-testid="unit-upgrades">
               <span className="text-[10px] uppercase tracking-widest text-gray-500">{t('Upgrades')}</span>

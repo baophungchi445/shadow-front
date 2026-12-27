@@ -50,6 +50,7 @@ type P3 = [number, number, number];
 export class Kit {
   private readonly bag = new Map<string, { pivot: Pivot; tint: Tint; geos: THREE.BufferGeometry[] }>();
   private readonly origins = new Map<Pivot, THREE.Vector3>();
+  private readonly slopes = new Map<Pivot, number>();
   private pivot: Pivot = 'hull';
   private m = new THREE.Matrix4();
   /** Mouths of chimneys. */
@@ -77,10 +78,11 @@ export class Kit {
   }
 
   /** Everything added in `f` moves with the pivot standing at the point. */
-  on(pivot: Pivot, x: number, y: number, z: number, f: () => void): this {
+  on(pivot: Pivot, x: number, y: number, z: number, f: () => void, slope = 0): this {
     const old = this.pivot;
     this.pivot = pivot;
     if (!this.origins.has(pivot)) this.origins.set(pivot, new THREE.Vector3(x, y, z));
+    this.slopes.set(pivot, slope);
     f();
     this.pivot = old;
     return this;
@@ -334,7 +336,7 @@ export class Kit {
       const origin = pivot === 'hull' ? new THREE.Vector3() : this.origins.get(pivot)!;
       const geometry = mergeGeometries(geos);
       geometry.translate(-origin.x, -origin.y, -origin.z);
-      parts.push({ pivot, tint, origin: origin.clone(), rest: 0, geometry });
+      parts.push({ pivot, tint, origin: origin.clone(), rest: this.slopes.get(pivot) ?? 0, geometry });
     }
     return { key: '', parts, radius, chimneys: this.chimneys, flags: this.flags };
   }

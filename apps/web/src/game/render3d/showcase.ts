@@ -352,7 +352,7 @@ export class Showcase {
       const events = this.world.drainEvents();
       this.effects.handle(events, this.clock);
       for (const e of events) {
-        if (e.type === 'shot') this.sfx.play(e.weapon, 0.7);
+        if (e.type === 'shot') this.sfx.shot(e.weapon, this.world.get(e.from), { gain: 0.8, pan: 0 });
         else if (e.type === 'hit' && e.splash >= 1) this.sfx.play(e.splash >= 4 ? 'explosionBig' : 'explosion', 0.7);
         else if (e.type === 'destroyed') this.sfx.play('explosion', 0.6);
       }

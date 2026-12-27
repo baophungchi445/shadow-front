@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-front/game-data';
-import { frontOf, powerStats, type Building, type Unit } from '@shadow-front/game-core';
+import { bridgeVisible, frontOf, powerStats, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
 import { CrewBadges } from './crewBadge';
@@ -103,6 +103,7 @@ export class Overlay {
     this.drawSelection(k);
     this.drawUnitBars(k);
     this.drawBuildingBars(k, time);
+    this.drawBridges(k, time);
     this.drawPoints(time, k);
     this.drawFlags(time);
     this.drawShells(k);
@@ -384,6 +385,21 @@ export class Overlay {
   }
 
   /** Reticle where the selected units are ordered to shoot. */
+  /** Health of damaged bridges (of all of them while aiming at the ground or repairing). */
+  private drawBridges(k: number, time: number): void {
+    const { world, team, commandMode } = this.ctrl;
+    const repairing = commandMode === 'repair';
+    for (const b of world.bridges) {
+      const hurt = b.down || b.hp < b.maxHp;
+      if ((!hurt && commandMode !== 'forceFire') || !bridgeVisible(world, team, b)) continue;
+      const x = b.tx + b.w / 2;
+      const y = b.ty + b.h / 2;
+      if (hurt && repairing) this.ground.ring(x, y, Math.max(b.w, b.h) / 2 + 0.5 + 0.06 * Math.sin(time * 5), 0.07 * k, 0xffc23a, 0.9);
+      if (b.down && !repairing && b.hp <= 0) continue;
+      this.bar(new THREE.Vector3(x, 0.8, y), 0, 1.4 * k, b.hp / b.maxHp, b.down || b.repair !== null ? 0x6fc3ff : hpColor(b.hp / b.maxHp), k);
+    }
+  }
+
   private drawForceFire(k: number, time: number): void {
     const done = new Set<string>();
     for (const u of this.ctrl.selectedOwnUnits()) {

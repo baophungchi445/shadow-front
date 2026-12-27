@@ -31,7 +31,7 @@ import {
 import {
   abilityWait,
   canTarget,
-  captureError,
+  bridgeRepairError, captureError,
   learnError,
   powerCharge,
   powerLevel,
@@ -1838,6 +1838,11 @@ export class AICommander {
   private manageEngineers(): void {
     const w = this.world;
     if (this.player.difficulty === 'easy') return;
+    // v0.30: destroyed bridges in sight are rebuilt when there is money to spare.
+    if (this.player.credits > 1500)
+      for (const b of w.bridges)
+        if (b.down && b.repair === null && !bridgeRepairError(w, this.playerId, b))
+          w.issue({ type: 'repairBridge', player: this.playerId, bridge: b.id, on: true });
     for (const u of w.playerUnits(this.playerId)) {
       if (!u.def.captures || u.order.type !== 'idle') continue;
       const b = w

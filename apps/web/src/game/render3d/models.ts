@@ -20,11 +20,12 @@ import modelsUrl from './assets/models.glb?url';
  * part can draw every unit of a type in one call:
  * - pivot: `hull` follows the body, `turret` turns with the weapon, `rotor` / `spin` rotate on their own,
  *          `gun` is a turret's barrels (they recoil), `rotor2` turns the other way,
+ *          machinery (v0.30): `belt` slides along its slope, `wheel` turns around z, `kiln` around its long axis, `dig` swings,
  *          `thigh…` / `shin…` are a soldier's legs (the shin hangs on its thigh);
  * - tint:  `paint` is multiplied by the faction camouflage, `team` by the player colour, `fixed` keeps its colours,
  *          `glow` is unlit (windows, lights — bright at night so bloom picks them up).
  */
-export type Pivot = 'hull' | 'turret' | 'gun' | 'rotor' | 'rotor2' | 'spin' | 'thighL' | 'thighR' | 'shinL' | 'shinR';
+export type Pivot = 'hull' | 'turret' | 'gun' | 'rotor' | 'rotor2' | 'spin' | 'belt' | 'wheel' | 'kiln' | 'dig' | 'thighL' | 'thighR' | 'shinL' | 'shinR';
 export type Tint = 'paint' | 'team' | 'fixed' | 'glow';
 
 export interface ModelPart {
@@ -32,7 +33,7 @@ export interface ModelPart {
   tint: Tint;
   /** Pivot position relative to the model origin (shins: relative to the hip). */
   origin: THREE.Vector3;
-  /** Legs: how far the section leans forward in the model's own pose (radians). */
+  /** Legs: how far the section leans forward in the model's own pose (radians). Belts and kilns: their slope. */
   rest: number;
   geometry: THREE.BufferGeometry;
 }

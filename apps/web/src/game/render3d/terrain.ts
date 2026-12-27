@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { MapDef, TileKind } from '@shadow-front/shared-types';
+import type { Bridge } from '@shadow-front/game-core';
+import { Bridges, DECK_H, DECK_OVER } from './bridges';
 import type { FogOfWarLayer } from './fow';
 import { HOUSE_KINDS, houseGeometry } from './city';
 import { propGeometry } from './models';
@@ -78,15 +80,33 @@ export class Terrain {
     private map: MapDef,
     private readonly fow: FogOfWarLayer,
     readonly snowy: boolean,
+    private readonly bridges: readonly Bridge[] = [],
   ) {
+    for (const b of bridges) for (const i of b.tiles) this.spanned.add(i);
+    this.spans = new Bridges(bridges, fow);
+    this.group.add(this.spans.group);
     this.build();
+  }
+
+  /** Tiles below bridges: always river bed here, the deck is a model of its own. */
+  private readonly spanned = new Set<number>();
+  private readonly spans: Bridges;
+
+  /** The standing bridge whose deck lies over the point. */
+  private deck(x: number, y: number): Bridge | undefined {
+    return this.bridges.find((b) => {
+      if (b.down) return false;
+      const [ox, oy] = b.along === 'x' ? [DECK_OVER, 0.05] : [0.05, DECK_OVER];
+      return x > b.tx - ox && x < b.tx + b.w + ox && y > b.ty - oy && y < b.ty + b.h + oy;
+    });
   }
 
   private tile(tx: number, ty: number): TileKind {
     const m = this.map;
     const x = Math.min(m.width - 1, Math.max(0, tx));
     const y = Math.min(m.height - 1, Math.max(0, ty));
-    return m.tiles[y * m.width + x];
+    const i = y * m.width + x;
+    return this.spanned.has(i) ? 'water' : m.tiles[i];
   }
 
   /**
@@ -123,16 +143,22 @@ export class Terrain {
 
   /** Ground height for units (no surface noise). */
   heightAt(x: number, y: number): number {
+    const h = this.bed(x, y);
+    return this.deck(x, y) ? Math.max(h, DECK_H) : h;
+  }
+
+  private bed(x: number, y: number): number {
     const hill = this.mask(x, y, (k) => k === 'hill');
     return hill * hill * (3 - 2 * hill) * HILL_H - this.depth(x, y) * WATER_DEPTH;
   }
 
   isWater(x: number, y: number): boolean {
-    return this.tile(Math.floor(x), Math.floor(y)) === 'water';
+    return this.tile(Math.floor(x), Math.floor(y)) === 'water' && !this.deck(x, y);
   }
 
   /** Rebuilds after the map changed (destroyed forest / city tiles). */
   refresh(map: MapDef): void {
+    this.spans.update();
     this.map = map;
     this.mesh.geometry.dispose();
     this.mesh.geometry = this.groundGeometry();
@@ -303,7 +329,7 @@ export class Terrain {
         const k = j * nx + i;
         const n = fbm(x * 0.35, y * 0.35);
         const land = 1 - this.mask(x, y, (t) => t === 'water');
-        let h = this.heightAt(x, y) + (n - 0.5) * 0.12 * land;
+        let h = this.bed(x, y) + (n - 0.5) * 0.12 * land;
         // Rock tiles are rough little outcrops.
         h += this.mask(x, y, (t) => t === 'rock') * (0.1 + hash(i, j) * 0.18);
         pos[k * 3] = x;

@@ -50,6 +50,8 @@ export interface Settings {
   volume: number;
   /** Background music volume 0..1. */
   musicVolume: number;
+  /** v0.30: soldiers' answers and announcer 0..1. */
+  voiceVolume: number;
   /** Rebindable hotkeys (KeyboardEvent.code). */
   keybinds: Record<HotkeyAction, string>;
   /** Effects detail: low = few particles, no scorch marks, no anti-aliasing (slow machines). */
@@ -81,6 +83,7 @@ function loadSettings(): Settings {
     fpsCounter: true,
     volume: 0.6,
     musicVolume: 0.35,
+    voiceVolume: 0.8,
     keybinds: { ...DEFAULT_KEYS },
     graphicsQuality: 'high',
     renderer: '3d',

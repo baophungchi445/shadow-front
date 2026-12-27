@@ -14,6 +14,8 @@ export interface WeaponDef {
   cooldown: number;
   /** Projectile speed in tiles per tick. */
   projectileSpeed: number;
+  /** v0.30: damage multipliers of this weapon that replace those of its type (see DAMAGE_TABLE). */
+  vs?: Partial<Record<ArmorClass, number>>;
   /** Splash radius in tiles (0 = single target). */
   splash?: number;
   canTargetGround: boolean;

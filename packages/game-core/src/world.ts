@@ -56,7 +56,8 @@ import { executeCommand } from './commands';
 import { updateEconomy, updatePower, updateConstruction, updateProduction } from './systems/economy';
 import { updateMovement } from './systems/movement';
 import { canLand, newFlight } from './systems/flight';
-import { isAir } from './combat';
+import { canTarget, isAir } from './combat';
+import { type Bridge, findBridges, updateBridges } from './systems/bridges';
 import { updateCombat, updateProjectiles } from './systems/combat';
 import { updateControlPoints } from './systems/points';
 import { frontOf } from './front';
@@ -109,6 +110,8 @@ export class World {
   readonly survival: SurvivalState | null = null;
   /** Remaining hit points of destructible tiles (forest, urban; 0 elsewhere), v0.12. */
   readonly terrainHp: Float32Array;
+  /** v0.30: roads over water; they can be destroyed and repaired. */
+  readonly bridges: Bridge[];
   /** Bumped whenever a tile changes (renderers refresh the minimap). */
   terrainVersion = 0;
   /** Weather and time of day (v0.11). */
@@ -135,6 +138,7 @@ export class World {
       if (t === 'forest') this.terrainHp[i] = BALANCE.forestHp;
       else if (t === 'urban') this.terrainHp[i] = BALANCE.urbanHp;
     });
+    this.bridges = findBridges(this.map);
     this.mission = config.mission;
     this.weather = config.weather && config.weather in WEATHER ? config.weather : 'clear';
     this.dayTime = config.dayTime === 'night' || config.dayTime === 'cycle' ? config.dayTime : 'day';
@@ -493,9 +497,8 @@ export class World {
     }
   }
 
-  oreTilesNear(x: number, y: number): number[] {
+  oreTilesNear(x: number, y: number, r: number = BALANCE.extractorRadius): number[] {
     const out: number[] = [];
-    const r = BALANCE.extractorRadius;
     const R = Math.ceil(r);
     for (let j = -R; j <= R; j++)
       for (let i = -R; i <= R; i++) {
@@ -713,6 +716,7 @@ export class World {
         if (!this.grid.inBounds(i, j)) return 'Out of map bounds';
         if (!this.grid.walkable(i, j)) return 'Blocked terrain';
         if (this.map.tiles[this.grid.index(i, j)] === 'ore') return 'Cannot build on ore';
+        if (this.bridges.some((b) => b.tiles.includes(this.grid.index(i, j)))) return 'Cannot build on a bridge';
         if (!this.fog.isExplored(team, i, j)) return 'Unexplored area';
       }
     // Enemy ground units standing in the footprint block placement.
@@ -860,6 +864,7 @@ export class World {
         building: target.kind === 'building',
       });
     }
+    this.callHelp(target, sourceId);
     if (target.hp <= 0) {
       this.players[attacker].stats.kills++;
       addCommandXp(this, attacker, target.def.cost * (target.kind === 'unit' ? 1 : 0.5));
@@ -870,6 +875,19 @@ export class World {
         this.unitStat(src.owner, src.type).kills++;
       }
     }
+  }
+
+  /** v0.30: idle units near something under fire go after the attacker, also when it is out of their own sight. */
+  private callHelp(target: Entity, sourceId: EntityId | null): void {
+    if (this.tick - (target.calledTick ?? -100) < 10) return;
+    const foe = this.get(sourceId);
+    if (!foe || foe.kind !== 'unit' || !this.areEnemies(target.team, foe.team)) return;
+    target.calledTick = this.tick;
+    this.spatial.query(target.x, target.y, BALANCE.helpRadius, (u) => {
+      if (u.kind !== 'unit' || u.dead || u.owner !== target.owner || u.air || u.guard || u.order.type !== 'idle') return;
+      if (!u.def.weapon || !canTarget(u.def.weapon, foe) || Math.hypot(u.x - target.x, u.y - target.y) > BALANCE.helpRadius) return;
+      u.alarm = { id: foe.id, until: this.tick + BALANCE.helpTicks };
+    });
   }
 
   /** Per-unit-type statistics record of a player (created on first use). */
@@ -994,6 +1012,7 @@ export class World {
     updateProjectiles(this);
     updateResearch(this);
     updateRepair(this);
+    updateBridges(this);
     updateUpgrades(this);
     updateUnitUpgrades(this);
     updateSupport(this);
@@ -1166,7 +1185,10 @@ export class World {
   /** Effective vision radius of an entity right now (weather, darkness, high ground). */
   visionOf(e: Entity, mul = this.visionMul()): number {
     const base = e.vision + (this.onHill(e) ? BALANCE.hillVision : 0);
-    return Math.max(Math.min(base, DAY_NIGHT.minVision), base * mul);
+    const seen = Math.max(Math.min(base, DAY_NIGHT.minVision), base * mul);
+    // v0.30: anti-air sites have a radar: night and weather never keep them from seeing as far as they shoot.
+    const w = e.kind === 'building' && e.complete ? e.def.weapon : null;
+    return w?.canTargetAir ? Math.max(seen, w.range + this.rangeBonus(e) + 1) : seen;
   }
 
   /** Movement multiplier from weather (aircraft are unaffected). */

@@ -486,7 +486,15 @@ export class Effects {
               });
           break;
         }
+        case 'bridge': {
+          if (!e.down || !this.visible(e.x, e.y)) break;
+          const b = this.world.bridges[e.id];
+          for (let i = 0; i < 7; i++)
+            this.pending.push({ x: b.tx + Math.random() * b.w, y: b.ty + Math.random() * b.h, size: 0.8 + Math.random() * 0.8, wait: i * 0.09 });
+          break;
+        }
         case 'terrainDestroyed': {
+          if (e.was === 'water' || e.kind === 'water') break;
           const x = e.tx + 0.5;
           const y = e.ty + 0.5;
           if (!this.visible(x, y)) break;

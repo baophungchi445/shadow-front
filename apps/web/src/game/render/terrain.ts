@@ -363,8 +363,8 @@ export function buildTerrain(scene: Phaser.Scene, world: World): TerrainLayer {
       ];
       tg.fillStyle(shade(TILE_COLORS[kind], 0.8 + hash2(tx, ty) * 0.1));
       tg.fillPoints(d, true);
-      // Charred stumps / rubble.
-      for (let k = 0; k < 5; k++) {
+      // Charred stumps / rubble (a bridge leaves none on the water, nor on its new road).
+      for (let k = 0; k < (kind === 'water' || kind === 'road' ? 0 : 5); k++) {
         const a = hash2(tx * 13 + k, ty * 7);
         const b = hash2(tx * 5, ty * 11 + k);
         tg.fillStyle(kind === 'grass' ? 0x2a2418 : 0x55534e, 0.85);
@@ -375,8 +375,10 @@ export function buildTerrain(scene: Phaser.Scene, world: World): TerrainLayer {
           kind === 'grass' ? 3 : 4,
         );
       }
-      tg.fillStyle(0x1c1712, 0.3);
-      tg.fillEllipse(cx, cy, 44, 20);
+      if (kind !== 'water' && kind !== 'road') {
+        tg.fillStyle(0x1c1712, 0.3);
+        tg.fillEllipse(cx, cy, 44, 20);
+      }
       rt.draw(tg, 0, 0);
       tg.destroy();
     },

@@ -4,6 +4,22 @@
 
 - **Radar Station shows the whole map** for its team while it has enough power. Without power, stunned or destroyed, the fog returns.
 - **Recon Scan** needs the War Factory instead of the Radar Station: it is the look ahead before there is a radar.
+- **Extractors no longer run dry in a minute**: they reach ore within 5 tiles (3.5 before) and keep 40% of their income (deep mining) once it is used up. The income per minute is shown under the credits, the ore left in the extractor panel, and a message says when a field is empty.
+- **Right-click a tile in the sidebar** to take back one unit from the queue, a building under construction or a placement, with a full refund.
+- **Fixed: anti-air sites stayed silent at night and in bad weather** because they could not see the helicopters shooting at them. They now have a radar of their own.
+- **Missile defences fire at aircraft on their own**: the Missile Defense Battery got anti-air missiles (11 tiles), the Missile Launcher can now hit aircraft too.
+- **Faster combat aircraft**: fighters +35%, bombers +70%, attack helicopters and gunships +30%; jets turn tighter to match.
+- **Order units without the money**: they wait in the queue (up to 20 per building) and are bought one by one as soon as there are credits.
+- **Mines work visibly**: ore travels up the conveyor, excavators dig, winding wheels and the kiln turn; slower without power or ore.
+- **Bridges can be destroyed and repaired** (Urban Conflict, River Crossing, Industrial Zone and own maps with roads over water): shell one with *Fire at spot* (Ctrl + right-click), bombs or a missile; it falls with everything on it and ships can pass. Click it with *Repair building* (up to 500 credits) or park an Engineer beside it (free). Bridges are models of their own in 3D.
+- **Troops defend on their own**: idle units within 12 tiles of anything under fire go after the attacker and return to their post afterwards (they used to react only to what they saw themselves). *Hold* keeps them in place.
+- **Attack goes on**: after destroying the target you clicked, units look for the next enemy in sight within 16 tiles, and if there is none, advance to where the target stood. A building stays the target when it slips out of sight.
+- **Vehicles and ships fire on the move** at whatever comes into range.
+- **Stronger strike aircraft**: helicopter rockets explode and do 2.8 times the damage to infantry; Rafale and Su-30MK2V hit ground targets 4 to 10 times harder; bombers carry 33% more; gunships also hurt vehicles.
+- **Stronger tanks**: about 30% more damage, and their shells explode: the target takes the full hit, enemies around it part of it (radius 0.8 light, 1.1 main, 1.5 heavy tank).
+- **Repair buttons** in the sidebar: *Repair building* turns the mouse into a wrench, *Repair all* repairs everything that is damaged.
+- **New sounds**: twelve weapon sounds instead of five, layered explosions, left / right placement, distance muffling, and engines for tracks, wheels, jets, rotors, drones and ships.
+- **Voices**: units answer when selected and ordered, in the language of their nation when the browser has such a voice (else in English); an announcer reads the most important messages. New *Voice volume* setting.
 
 ## 0.29.0
 

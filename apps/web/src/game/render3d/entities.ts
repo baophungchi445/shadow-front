@@ -175,6 +175,23 @@ function outlineModel(model: Model): Model {
   return { ...model, parts };
 }
 
+/** Distance between the lumps on a conveyor (they move on by one, then start again). */
+const LUMPS = 0.16;
+
+/** Pose of a moving part of a mine, into `_p`. */
+function machinery(p: ModelPart, t: number): void {
+  _p.identity();
+  if (p.pivot === 'belt') {
+    const d = (t * 0.07) % LUMPS;
+    _p.makeTranslation(Math.cos(p.rest) * d, Math.sin(p.rest) * d, 0);
+  } else if (p.pivot === 'wheel') _p.makeRotationZ(t * 0.9);
+  else if (p.pivot === 'kiln') _p.makeRotationAxis(_axis.set(Math.cos(p.rest), Math.sin(p.rest), 0), t * 0.5);
+  // Over the heap, a short stop at both ends, back again.
+  else _p.makeRotationY(0.65 * Math.max(-1, Math.min(1, 1.5 * Math.sin(t * 0.4))));
+  _p.setPosition(p.origin.x + _p.elements[12], p.origin.y + _p.elements[13], p.origin.z);
+}
+const _axis = new THREE.Vector3();
+
 class ModelBatch {
   readonly parts: PartBatch[];
   constructor(model: Model, mats: Record<ModelPart['tint'], THREE.Material>, parent: THREE.Object3D, shadows = true) {
@@ -192,8 +209,8 @@ class ModelBatch {
       if (p.pivot.startsWith('thigh') || p.pivot.startsWith('shin')) m = this.leg(base, p, gait);
       else if (p.pivot !== 'hull') {
         const a = p.pivot === 'turret' || p.pivot === 'gun' ? turret : p.pivot === 'spin' ? rotor * 0.08 : p.pivot === 'rotor2' ? -rotor : rotor;
-        _q.setFromAxisAngle(Y, a);
-        _p.compose(p.origin, _q, _s);
+        if (p.pivot === 'belt' || p.pivot === 'wheel' || p.pivot === 'kiln' || p.pivot === 'dig') machinery(p, rotor);
+        else _p.compose(p.origin, _q.setFromAxisAngle(Y, a), _s);
         m = _m.multiplyMatrices(base, _p);
         if (kick && p.pivot === 'gun') m.multiply(_p.makeTranslation(-kick, 0, 0));
       }
@@ -585,6 +602,8 @@ export class EntityRenderer {
     // Wrecks: burnt-out hulls that sink into the ground before they disappear.
     this.wrecks = this.wrecks.filter((wk) => wk.until > time);
     for (const wk of this.wrecks) {
+      // Fallen off a bridge: down to the river bed.
+      if (this.terrain.isWater(wk.x, wk.y)) wk.h += (this.terrain.heightAt(wk.x, wk.y) - 0.25 - wk.h) * 0.03;
       const sink = Math.max(0, 2 - (wk.until - time)) * 0.12;
       _q.setFromEuler(new THREE.Euler(wk.tilt, -wk.yaw, wk.tilt * 0.5, 'YXZ'));
       _m.compose(_v.set(wk.x, wk.h - sink, wk.y), _q, _s);
@@ -719,11 +738,14 @@ export class EntityRenderer {
     const model = this.modelOf(b);
     const nation = this.factionOf(b);
     if (s.complete && isNation(nation)) this.nationFlags.push(nation, model, _base);
-    this.outline(model, b, -(s.turret - yaw), s.complete ? time * 3 : 0);
+    // Mines run slower without power and once their ore is used up.
+    const rate = b.def.needsOre ? (b.dry ? 0.45 : 1) * (this.world.isLowPower(b.owner) ? 0.5 : 1) : 1;
+    const turn = s.complete ? time * 3 * rate : 0;
+    this.outline(model, b, -(s.turret - yaw), turn);
     this.batch(model).push(
       _base,
       -(s.turret - yaw),
-      s.complete ? time * 3 : 0,
+      turn,
       this.bPaints[b.owner],
       // Construction sites are bare concrete: no team markings yet.
       s.complete ? this.teamColors[b.owner] : this.bPaints[b.owner],

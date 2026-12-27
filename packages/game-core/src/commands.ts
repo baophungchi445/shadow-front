@@ -12,6 +12,7 @@ import {
 } from '@shadow-front/game-data';
 import type { World } from './world';
 import { canTarget } from './combat';
+import { bridgeRepairError } from './systems/bridges';
 import { captureError } from './systems/capture';
 import { useAbility } from './systems/abilities';
 import { learnPower, usePower } from './systems/powers';
@@ -284,7 +285,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       const p = world.players[cmd.player];
       // Queued units and running research are refunded in full, like a cancel.
       let refund = Math.round(b.def.cost * BALANCE.sellRefund * (b.hp / b.maxHp));
-      for (const u of b.queue) refund += world.unitCost(cmd.player, u);
+      for (const u of b.queue.slice(0, b.queue.length - (b.unpaid ?? 0))) refund += world.unitCost(cmd.player, u);
       if (b.research) refund += RESEARCH[b.research.id].cost;
       if (b.upgrading !== null) refund += b.def.upgrade?.cost ?? 0;
       if (b.unitUpgrade) refund += unitUpgradeCost(b.unitUpgrade.unit);
@@ -317,17 +318,29 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (world.overCap(cmd.player, cmd.unit)) return fail(`Unit limit reached (${world.unitCap})`);
       const cost = world.unitCost(cmd.player, cmd.unit);
       const p = world.players[cmd.player];
-      if (p.credits < cost) return fail('Insufficient credits');
-      p.credits -= cost;
-      p.stats.creditsSpent += cost;
+      // Behind units that wait for money it waits too, so the order stays.
+      if (b.unpaid || p.credits < cost) {
+        if (!cmd.wait) return fail('Insufficient credits');
+        b.unpaid = (b.unpaid ?? 0) + 1;
+      } else {
+        p.credits -= cost;
+        p.stats.creditsSpent += cost;
+      }
       b.queue.push(cmd.unit);
       return ok;
     }
     case 'cancel': {
       const b = ownedBuilding(world, cmd.player, cmd.producer);
       if (!b || b.queue.length === 0) return fail('Queue empty');
-      const unit = b.queue.pop()!;
-      if (b.queue.length === 0) b.queueProgress = 0;
+      const at = cmd.unit ? b.queue.lastIndexOf(cmd.unit) : b.queue.length - 1;
+      if (at < 0) return fail('Queue empty');
+      const paid = b.queue.length - (b.unpaid ?? 0);
+      const [unit] = b.queue.splice(at, 1);
+      if (at === 0) b.queueProgress = 0;
+      if (at >= paid) {
+        b.unpaid!--;
+        return ok;
+      }
       const cost = world.unitCost(cmd.player, unit);
       world.players[cmd.player].credits += cost;
       world.players[cmd.player].stats.creditsSpent -= cost;
@@ -370,6 +383,17 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       world.players[cmd.player].credits += cost;
       world.players[cmd.player].stats.creditsSpent -= cost;
       b.research = null;
+      return ok;
+    }
+    case 'repairBridge': {
+      const b = world.bridges[cmd.bridge];
+      if (!cmd.on && b?.repair === cmd.player) {
+        b.repair = null;
+        return ok;
+      }
+      const err = bridgeRepairError(world, cmd.player, b);
+      if (err) return fail(err);
+      b.repair = cmd.player;
       return ok;
     }
     case 'repair': {

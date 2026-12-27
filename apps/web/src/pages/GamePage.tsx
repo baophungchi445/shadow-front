@@ -19,7 +19,7 @@ import { FullscreenButton, VolumeSlider } from './InfoPages';
 import { ObjectivesPanel } from '../components/hud/ObjectivesPanel';
 import { FpsCounter } from '../components/hud/FpsCounter';
 import { GraphicsSettings } from '../components/GraphicsSettings';
-import { useT } from '../i18n';
+import { translate, useT } from '../i18n';
 
 // Each renderer is a large download: only the one in use is loaded.
 const PhaserGame = lazy(() => import('../game/PhaserGame').then((m) => ({ default: m.PhaserGame })));
@@ -121,6 +121,14 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
   useEffect(() => {
     controller.sfx.setVolume(settings.volume);
   }, [controller, settings.volume]);
+
+  useEffect(() => {
+    const v = controller.voices;
+    v.volume = settings.voiceVolume;
+    v.language = settings.language;
+    v.translate = (s) => translate(settings.language, s);
+    v.onRadio = (on) => controller.sfx.play(on ? 'radioOn' : 'radioOff');
+  }, [controller, settings.voiceVolume, settings.language]);
 
   useEffect(() => {
     controller.formation = settings.formation;

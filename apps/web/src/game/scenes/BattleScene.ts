@@ -1,3 +1,4 @@
+import type { Hearing } from '../audio';
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
 import { ABILITIES, BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
@@ -209,6 +210,10 @@ export class BattleScene extends Phaser.Scene {
       }
       return;
     }
+    if (c.commandMode === 'repair') {
+      c.repairClick(this.pick(p), this.worldAt(p));
+      return;
+    }
     if (c.commandMode === 'attackMove') {
       this.issueContextCommand(p, true);
       c.commandMode = 'none';
@@ -413,6 +418,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateCamera(delta);
     this.syncViews();
     this.consumeEvents();
+    this.ctrl.hearEngines((x, y) => this.hear(x, y));
     this.drawProjectiles();
     this.drawOverlays();
     this.drawPlacementGhost();
@@ -542,6 +548,13 @@ export class BattleScene extends Phaser.Scene {
     return Math.max(0, 1 - d / r);
   }
 
+  /** Loudness and side of a place, as seen by the camera. */
+  private hear(x: number, y: number): Hearing {
+    const cam = this.cameras.main;
+    const pan = ((worldToScreen(x, y).x - cam.midPoint.x) * cam.zoom * 2) / this.scale.width;
+    return { gain: this.audibility(x, y), pan };
+  }
+
   private consumeEvents(): void {
     const world = this.ctrl.world;
     const team = this.ctrl.team;
@@ -550,7 +563,7 @@ export class BattleScene extends Phaser.Scene {
       switch (e.type) {
         case 'shot': {
           if (!world.fog.isVisible(team, e.x, e.y)) break;
-          sfx.play(e.weapon, this.audibility(e.x, e.y));
+          sfx.shot(e.weapon, world.get(e.from), this.hear(e.x, e.y));
           const uv = this.unitViews.get(e.from);
           const bv = this.buildingViews.get(e.from);
           const m = uv ? uv.muzzle() : bv ? bv.muzzle() : null;
@@ -564,7 +577,12 @@ export class BattleScene extends Phaser.Scene {
             this.fx.explosion(s.x, s.y, 5);
             for (let i = 0; i < 10; i++) this.fx.explosion(s.x + Math.cos(i * 0.628) * 110, s.y + Math.sin(i * 0.628) * 55, 1.6);
             sfx.play('explosionBig', 1);
-          } else this.fx.impact(s.x, s.y, e.weapon, e.splash);
+          } else {
+            this.fx.impact(s.x, s.y, e.weapon, e.splash);
+            const at = this.hear(e.x, e.y);
+            if (e.splash >= 1.6) sfx.play('explosion', at.gain, at.pan);
+            else if (e.weapon === 'shell' && e.splash > 0) sfx.play('explosion', at.gain * 0.35, at.pan);
+          }
           break;
         }
         case 'terrainDestroyed': {
@@ -597,7 +615,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'smoke': {
           if (!world.fog.isVisible(team, e.x, e.y)) break;
-          sfx.play('explosion', this.audibility(e.x, e.y) * 0.3);
+          sfx.play('smoke', this.audibility(e.x, e.y), this.hear(e.x, e.y).pan);
           break;
         }
         case 'destroyed': {
@@ -608,6 +626,7 @@ export class BattleScene extends Phaser.Scene {
           sfx.play(
             e.kind === 'building' ? 'explosionBig' : 'explosion',
             this.audibility(e.x, e.y) * (e.big ? 1 : 0.5),
+            this.hear(e.x, e.y).pan,
           );
           const scorch = QUALITY[this.settings.graphicsQuality].scorch;
           if (

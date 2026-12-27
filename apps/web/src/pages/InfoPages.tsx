@@ -54,6 +54,7 @@ export function VolumeSlider() {
     <div className="space-y-3">
       {row('Effects volume', settings.volume, (v) => updateSettings({ volume: v }), 'sfx-volume')}
       {row('Music volume', settings.musicVolume, (v) => updateSettings({ musicVolume: v }), 'music-volume')}
+      {row('Voice volume', settings.voiceVolume, (v) => updateSettings({ voiceVolume: v }), 'voice-volume')}
     </div>
   );
 }

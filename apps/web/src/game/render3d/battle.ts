@@ -1,3 +1,4 @@
+import type { Hearing } from '../audio';
 import * as THREE from 'three';
 import type { EntityId, GameEvent } from '@shadow-front/shared-types';
 import type { Entity } from '@shadow-front/game-core';
@@ -70,7 +71,7 @@ export class Battle3D {
     this.fow = new FogOfWarLayer(world.map.width, world.map.height);
     this.fow.enabled = true;
     this.fow.update(world.fog.visibleGrid(ctrl.team), world.fog.exploredGrid(ctrl.team));
-    this.terrain = new Terrain(world.map, this.fow, this.mood === 'snow');
+    this.terrain = new Terrain(world.map, this.fow, this.mood === 'snow', world.bridges);
     this.terrainVersion = world.terrainVersion;
     this.entities = new EntityRenderer(world, this.terrain, this.fow);
     this.entities.viewTeam = ctrl.team;
@@ -187,6 +188,7 @@ export class Battle3D {
     this.stage.followShadow(this.rig.target, this.rig.distance);
     // Events first: a destroyed unit's last position must still be known for its explosion and wreck.
     this.consumeEvents(c.drainRenderEvents());
+    c.hearEngines((x, y) => this.hear(x, y));
     this.entities.update(this.alpha, this.clock, this.rig.camera);
     this.effects.update(step, this.alpha, this.clock, this.rig.target);
     this.overlay.update(this.rig.camera, this.rig.distance, this.clock, this.input.placementTile(), this.input.aimPoint());
@@ -245,6 +247,13 @@ export class Battle3D {
     return Math.max(0, 1 - d / (this.rig.distance * 0.95));
   }
 
+  /** Loudness and side of a place, as seen by the camera. */
+  private hear(x: number, y: number): Hearing {
+    const m = this.rig.camera.matrixWorld.elements;
+    const side = (x - this.rig.target.x) * m[0] + (y - this.rig.target.z) * m[2];
+    return { gain: this.audibility(x, y), pan: side / (this.rig.distance * 0.7) };
+  }
+
   private consumeEvents(events: GameEvent[]): void {
     if (!events.length) return;
     const { world, team, sfx } = this.ctrl;
@@ -254,14 +263,16 @@ export class Battle3D {
       if (e.type === 'hit' && e.splash >= 4) sfx.play('explosionBig', 1);
       if (e.type === 'intercepted') sfx.play('explosion', Math.max(0.4, this.audibility(e.x, e.y)));
       if (!('x' in e) || !world.fog.isVisible(team, e.x, e.y)) continue;
-      const loud = this.audibility(e.x, e.y);
-      if (e.type === 'shot') sfx.play(e.weapon, loud);
+      const at = this.hear(e.x, e.y);
+      const loud = at.gain;
+      if (e.type === 'shot') sfx.shot(e.weapon, world.get(e.from), at);
       else if (e.type === 'crit') this.overlay.marker(e.x, e.y, 0xffe14a);
-      else if (e.type === 'hit' && e.splash >= 1.6) sfx.play('explosion', loud);
+      else if (e.type === 'hit' && e.splash >= 1.6) sfx.play('explosion', loud, at.pan);
+      else if (e.type === 'hit' && e.weapon === 'shell' && e.splash > 0) sfx.play('explosion', loud * 0.35, at.pan);
       else if (e.type === 'ability' && e.player === this.ctrl.humanId && ABILITIES[e.unit].target === 'self') sfx.play('built', loud * 0.35);
-      else if (e.type === 'smoke') sfx.play('explosion', loud * 0.3);
+      else if (e.type === 'smoke') sfx.play('smoke', loud, at.pan);
       else if (e.type === 'destroyed')
-        sfx.play(e.kind === 'building' ? 'explosionBig' : 'explosion', loud * (e.big ? 1 : 0.5));
+        sfx.play(e.kind === 'building' ? 'explosionBig' : 'explosion', loud * (e.big ? 1 : 0.5), at.pan);
     }
   }
 
