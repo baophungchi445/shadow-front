@@ -1,4 +1,5 @@
 import type { AbilityDef, UnitTypeId, WeaponDef } from '@shadow-front/shared-types';
+import { NATION_ABILITIES } from './nationUnits';
 
 const S = 20;
 const GROUND = { range: 0, canTargetGround: true, canTargetAir: false } as const;
@@ -11,6 +12,7 @@ const shells = (w: Pick<WeaponDef, 'type' | 'damage' | 'splash' | 'projectileSpe
 
 /** v0.25: the special ability of every unit, free of charge and limited only by its cooldown (ticks). */
 export const ABILITIES: Record<UnitTypeId, AbilityDef> = {
+  ...NATION_ABILITIES,
   // ---------------------------------------------------------------- infantry
   rifleman: {
     name: 'Dig In',

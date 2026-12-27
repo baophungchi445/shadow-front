@@ -5,7 +5,7 @@ import type { Model } from './models';
 /** Ground vehicles: chunky hulls, wide tracks, big guns. +X = front. */
 
 /** A pair of tracks: `x0..x1` long, `h` high, `w` wide, outer edge at `z`. */
-function tracks(k: Kit, x0: number, x1: number, h: number, w: number, z: number, wheels: number, skirt: Mat | null = PAINT): void {
+export function tracks(k: Kit, x0: number, x1: number, h: number, w: number, z: number, wheels: number, skirt: Mat | null = PAINT): void {
   for (const s of [-1, 1]) {
     const c = s * (z - w / 2);
     const r = (y: number, a: number, b: number) => ({ y, x0: x0 + a, x1: x1 - b, z0: c - w / 2, z1: c + w / 2 });
@@ -23,14 +23,14 @@ function tracks(k: Kit, x0: number, x1: number, h: number, w: number, z: number,
   }
 }
 
-function wheels(k: Kit, xs: number[], r: number, z: number, w = 0.1): void {
+export function wheels(k: Kit, xs: number[], r: number, z: number, w = 0.1): void {
   for (const x of xs)
     for (const s of [-1, 1]) {
       k.rod(RUBBER, 'z', r, r, w, x, r, s * z, 14).rod(STEEL, 'z', r * 0.58, r * 0.5, 0.02, x, r, s * (z + w / 2 + 0.006), 10).rod(TEAM, 'z', r * 0.25, r * 0.2, 0.03, x, r, s * (z + w / 2 + 0.014), 8);
     }
 }
 
-function gun(k: Kit, x: number, y: number, z: number, len: number, r: number): void {
+export function gun(k: Kit, x: number, y: number, z: number, len: number, r: number): void {
   k.rod(IRON, 'x', r * 1.9, r * 1.6, len * 0.22, x + len * 0.1, y, z).recoiling(() => barrel(k, x, y, z, len, r));
 }
 
@@ -40,23 +40,23 @@ function barrel(k: Kit, x: number, y: number, z: number, len: number, r: number)
 }
 
 /** Kit carried outside: tool boxes, rolled canvas, jerrycans, a tow cable. */
-function stowage(k: Kit, x: number, y: number, z: number): void {
+export function stowage(k: Kit, x: number, y: number, z: number): void {
   k.box(SAND, 0.13, 0.07, 0.08, x, y, z, 0.012).box(IRON, 0.135, 0.014, 0.084, x, y + 0.03, z, 0).rod(SAND, 'x', 0.03, 0.03, 0.16, x + 0.17, y + 0.03, z, 7).box(PAINT_DARK, 0.05, 0.08, 0.06, x - 0.11, y, z, 0.01);
 }
 
 /** Commander's hatch with periscopes. */
-function hatch(k: Kit, x: number, y: number, z: number, r = 0.055): void {
+export function hatch(k: Kit, x: number, y: number, z: number, r = 0.055): void {
   k.cyl(PAINT_DARK, r, r * 0.9, 0.025, x, y, z, 10).cyl(IRON, r * 0.6, r * 0.6, 0.012, x, y + 0.024, z, 8);
   for (const a of [0, 120, 240]) k.at(x, y + 0.012, z, a, () => k.box(GLASS, 0.018, 0.022, 0.022, r, 0, 0, 0));
 }
 
 /** Row of add-on armour bricks along x. */
-function bricks(k: Kit, x: number, y: number, z: number, n: number): void {
+export function bricks(k: Kit, x: number, y: number, z: number, n: number): void {
   for (let i = 0; i < n; i++) k.box(PAINT_LIGHT, 0.072, 0.06, 0.03, x + i * 0.08, y, z, 0.01);
 }
 
 /** Truck cab at the front of a vehicle. */
-function cab(k: Kit, x: number, y: number, w: number): void {
+export function cab(k: Kit, x: number, y: number, w: number): void {
   k.loft(PAINT, [
     { y, x0: x - 0.17, x1: x + 0.2, z0: -w / 2, z1: w / 2, c: 0.03 },
     { y: y + 0.17, x0: x - 0.17, x1: x + 0.18, z0: -w / 2, z1: w / 2, c: 0.03 },

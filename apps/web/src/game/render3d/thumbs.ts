@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { BUILDABLE, UNITS } from '@shadow-front/game-data';
+import { BUILDABLE, UNITS, availableTo, isNation } from '@shadow-front/game-data';
 import type { BuildingTypeId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { useThumbs } from '../../stores/thumbStore';
 import { buildingPaint, uniformPaint, unitPaint } from './entities';
 import { buildingModel, unitModel, type Model } from './models';
+import { clothGeometry, flagTexture } from './nationCloth';
 import { armour } from './surface';
 
 const SIZE = 112;
@@ -42,6 +43,9 @@ export function renderThumbs(faction: FactionId, color: number): () => void {
   const soldierMats = materials(uniformPaint(faction, color));
   const buildingMats = materials(buildingPaint(faction, color));
 
+  const cloth = isNation(faction) ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }) : null;
+  const clothShape = clothGeometry();
+
   const shoot = (model: Model, mats: typeof unitMats): string => {
     const group = new THREE.Group();
     for (const p of model.parts) {
@@ -49,6 +53,13 @@ export function renderThumbs(faction: FactionId, color: number): () => void {
       mesh.position.copy(p.origin);
       if (p.pivot.startsWith('shin'))
         mesh.position.add(model.parts.find((q) => q.pivot === `thigh${p.pivot.slice(-1)}`)!.origin);
+      group.add(mesh);
+    }
+    for (const f of cloth ? (model.flags ?? []) : []) {
+      const mesh = new THREE.Mesh(clothShape, cloth!);
+      mesh.position.set(f.x, f.y, f.z);
+      mesh.rotation.y = Math.PI / 5;
+      mesh.scale.setScalar(f.size);
       group.add(mesh);
     }
     scene.add(group);
@@ -62,8 +73,8 @@ export function renderThumbs(faction: FactionId, color: number): () => void {
   };
 
   const jobs: [string, () => string][] = [
-    ...(['headquarters', ...BUILDABLE] as BuildingTypeId[]).map((t): [string, () => string] => [t, () => shoot(buildingModel(t), buildingMats)]),
-    ...(Object.keys(UNITS) as UnitTypeId[]).map((t): [string, () => string] => [t, () => shoot(unitModel(t), UNITS[t].category === 'infantry' ? soldierMats : unitMats)]),
+    ...(['headquarters', ...BUILDABLE] as BuildingTypeId[]).map((t): [string, () => string] => [t, () => shoot(buildingModel(t, faction), buildingMats)]),
+    ...(Object.keys(UNITS) as UnitTypeId[]).filter((t) => UNITS[t].faction || availableTo(t, faction)).map((t): [string, () => string] => [t, () => shoot(unitModel(t, faction), UNITS[t].category === 'infantry' ? soldierMats : unitMats)]),
   ];
   let timer = 0;
   let done = false;
@@ -72,6 +83,9 @@ export function renderThumbs(faction: FactionId, color: number): () => void {
     done = true;
     clearTimeout(timer);
     for (const m of [...Object.values(unitMats), ...Object.values(soldierMats), ...Object.values(buildingMats)]) m.dispose();
+    cloth?.map?.dispose();
+    cloth?.dispose();
+    clothShape.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   };
@@ -82,6 +96,8 @@ export function renderThumbs(faction: FactionId, color: number): () => void {
     if (jobs.length) timer = window.setTimeout(next, 16);
     else finish();
   };
-  next();
+  // The flag on the poles has to be there before the first picture.
+  if (cloth && isNation(faction)) cloth.map = flagTexture(faction, () => !done && next());
+  else next();
   return finish;
 }

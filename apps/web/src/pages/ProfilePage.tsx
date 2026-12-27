@@ -17,6 +17,7 @@ import type { UnitTypeId } from '@shadow-front/shared-types';
 import { FACTIONS, FACTION_IDS, UNITS, UNIT_IDS } from '@shadow-front/game-data';
 import { useApp } from '../stores/appStore';
 import { Icon, hex } from '../components/Icon';
+import { Flag } from '../components/Flag';
 import { Avatar } from '../components/Avatar';
 import { useT } from '../i18n';
 import { MISSION_LABEL } from './labels';
@@ -122,15 +123,16 @@ export function ProfilePage() {
             </section>
             <section>
               <div className="panel-title mb-1">{t('Emblem')}</div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {FACTION_IDS.map((f: FactionId) => (
                   <button
                     key={f}
                     title={t(FACTIONS[f].name)}
                     onClick={() => updateProfile({ emblem: f })}
-                    className={`h-8 w-8 rounded border-2 ${profile.emblem === f ? 'border-gray-100' : 'border-transparent'}`}
-                    style={{ background: hex(FACTIONS[f].color) }}
-                  />
+                    className={`h-8 w-8 overflow-hidden rounded border-2 ${profile.emblem === f ? 'border-gray-100' : 'border-transparent'}`}
+                  >
+                    <Flag faction={f} className="block h-full w-full" />
+                  </button>
                 ))}
               </div>
               <div className="mt-1 text-xs text-gray-500">{t(FACTIONS[profile.emblem].name)}</div>
@@ -229,10 +231,7 @@ export function ProfilePage() {
                       title={t(FACTIONS[f].name)}
                     >
                       <div className="flex items-center gap-1 text-[11px] text-gray-300">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ background: hex(FACTIONS[f].color) }}
-                        />
+                        <Flag faction={f} className="h-2.5 w-4" />
                         <span className="truncate">{t(FACTIONS[f].name)}</span>
                       </div>
                       <div className="font-display text-lg font-bold text-gray-100">

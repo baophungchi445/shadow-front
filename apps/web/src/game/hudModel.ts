@@ -216,6 +216,8 @@ export interface HudSnapshot {
   paused: boolean;
   speed: number;
   placing: BuildingTypeId | null;
+  /** Wall being drawn: null until its first end is set. */
+  wall: { count: number; cost: number } | null;
   commandMode: string;
   selection: SelectionInfo;
   build: BuildOption[];
@@ -558,6 +560,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
     paused: c.paused,
     speed: c.speed,
     placing: c.placing,
+    wall: c.wallStart ? { count: c.wallCount, cost: c.wallCount * BUILDINGS.wall.cost } : null,
     commandMode: c.commandMode,
     selection,
     build,

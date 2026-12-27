@@ -99,8 +99,8 @@ export const VI_DATA: Record<string, string> = {
   'Huge vision radius (20 tiles) around your base: see attacks coming.':
     'Tầm nhìn rất rộng (20 ô) quanh căn cứ: thấy địch tới từ xa.',
   Wall: 'Tường',
-  'Cheap, sturdy concrete block that blocks ground units. Shift+click to place several.':
-    'Khối bê tông rẻ, chắc, chặn quân mặt đất. Giữ Shift + bấm để đặt nhiều.',
+  'Cheap, sturdy concrete wall that blocks ground units. Click one end, then the other; Shift+click to go on from there.':
+    'Tường bê tông rẻ, chắc, chặn quân mặt đất. Bấm một đầu rồi bấm đầu kia; giữ Shift + bấm để xây tiếp từ đó.',
   'Missile Launcher': 'Bệ tên lửa',
   'Long-range anti-ground missile battery. Outranges tanks; cannot hit aircraft.':
     'Bệ tên lửa tầm xa đánh mặt đất. Bắn xa hơn xe tăng; không bắn được máy bay.',
@@ -208,20 +208,20 @@ export const VI_DATA: Record<string, string> = {
     'Lô cốt cho tối đa 4 bộ binh bắn ra an toàn (càng nhiều quân càng mạnh). Lô cốt trống không bắn.',
 
   'Field Hospital': 'Bệnh viện dã chiến',
-  'Western Alliance only. Heals every friendly infantry unit within 6 tiles.':
-    'Chỉ Liên minh phương Tây. Chữa mọi bộ binh phe ta trong 6 ô.',
+  'Western Alliance and USA only. Heals every friendly infantry unit within 6 tiles.':
+    'Chỉ Liên minh phương Tây và Mỹ. Chữa mọi bộ binh phe ta trong 6 ô.',
   'Howitzer Emplacement': 'Trận địa lựu pháo',
-  'Eastern Legion only. Fixed heavy artillery: shells ground targets up to 13 tiles away. Cannot fire up close.':
-    'Chỉ Quân đoàn phương Đông. Pháo hạng nặng cố định: bắn mục tiêu mặt đất xa tới 13 ô. Không bắn được ở gần.',
+  'Eastern Legion, Russia and Vietnam only. Fixed heavy artillery: shells ground targets up to 13 tiles away. Cannot fire up close.':
+    'Chỉ Quân đoàn phương Đông, Nga và Việt Nam. Pháo hạng nặng cố định: bắn mục tiêu mặt đất xa tới 13 ô. Không bắn được ở gần.',
   'Repair Bay': 'Trạm sửa chữa',
-  'Pacific Technology only. Repairs every friendly vehicle, aircraft and building within 5 tiles.':
-    'Chỉ Công nghệ Thái Bình Dương. Sửa mọi xe, máy bay và công trình phe ta trong 5 ô.',
+  'Pacific Technology and China only. Repairs every friendly vehicle, aircraft and building within 5 tiles.':
+    'Chỉ Công nghệ Thái Bình Dương và Trung Quốc. Sửa mọi xe, máy bay và công trình phe ta trong 5 ô.',
   'Oil Derrick': 'Giàn khoan dầu',
-  'Desert Corps only. Pumps 4 credits/s anywhere, no ore needed, never runs dry.':
-    'Chỉ Quân đoàn Sa mạc. Bơm 4 tiền / giây ở bất kỳ đâu, không cần quặng, không bao giờ cạn.',
+  'Desert Corps and France only. Pumps 4 credits/s anywhere, no ore needed, never runs dry.':
+    'Chỉ Quân đoàn Sa mạc và Pháp. Bơm 4 tiền / giây ở bất kỳ đâu, không cần quặng, không bao giờ cạn.',
   Bastion: 'Pháo đài',
-  'Iron Republic only. Massively armored fortress with a long-barrelled cannon.':
-    'Chỉ Cộng hòa Sắt. Pháo đài bọc giáp cực dày với khẩu pháo nòng dài.',
+  'Iron Republic and United Kingdom only. Massively armored fortress with a long-barrelled cannon.':
+    'Chỉ Cộng hòa Sắt và Anh. Pháo đài bọc giáp cực dày với khẩu pháo nòng dài.',
 
   // ------------------------------------------------------------ research
   'Composite Armor': 'Giáp composite',
@@ -233,16 +233,17 @@ export const VI_DATA: Record<string, string> = {
   'Efficient Extraction': 'Khai thác hiệu quả',
   'Resource Extractors produce +30% credits.': 'Máy khai thác cho +30% tiền.',
   'Combat Medkits': 'Túi cứu thương chiến trường',
-  'Western Alliance: infantry gain +25% max HP.': 'Liên minh phương Tây: bộ binh +25% máu tối đa.',
+  'Western Alliance and USA: infantry gain +25% max HP.': 'Liên minh phương Tây và Mỹ: bộ binh +25% máu tối đa.',
   'Reactive Armor': 'Giáp phản ứng nổ',
-  'Eastern Legion: heavy-armored units take 15% less damage.': 'Quân đoàn phương Đông: unit giáp nặng nhận ít hơn 15% sát thương.',
+  'Eastern Legion, Russia and Vietnam: heavy-armored units take 15% less damage.':
+    'Quân đoàn phương Đông, Nga và Việt Nam: unit giáp nặng nhận ít hơn 15% sát thương.',
   'Nano Repair': 'Tự sửa nano',
-  'Pacific Technology: vehicles and aircraft regenerate 0.5% HP per second.':
-    'Công nghệ Thái Bình Dương: xe và máy bay hồi 0,5% máu mỗi giây.',
+  'Pacific Technology and China: vehicles and aircraft regenerate 0.5% HP per second.':
+    'Công nghệ Thái Bình Dương và Trung Quốc: xe và máy bay hồi 0,5% máu mỗi giây.',
   'Turbo Engines': 'Động cơ tăng áp',
-  'Desert Corps: vehicles and artillery move 15% faster.': 'Quân đoàn Sa mạc: xe và pháo đi nhanh hơn 15%.',
+  'Desert Corps and France: vehicles and artillery move 15% faster.': 'Quân đoàn Sa mạc và Pháp: xe và pháo đi nhanh hơn 15%.',
   'Fortified Structures': 'Công trình gia cố',
-  'Iron Republic: all buildings gain +25% max HP.': 'Cộng hòa Sắt: mọi công trình +25% máu tối đa.',
+  'Iron Republic and United Kingdom: all buildings gain +25% max HP.': 'Cộng hòa Sắt và Anh: mọi công trình +25% máu tối đa.',
 
   // ------------------------------------------------------------ factions & AI personalities
   'Western Alliance': 'Liên minh phương Tây',
@@ -255,6 +256,149 @@ export const VI_DATA: Record<string, string> = {
   'Rapid Assault': 'Tấn công thần tốc',
   'Iron Republic': 'Cộng hòa Sắt',
   'Defensive Warfare': 'Chiến tranh phòng thủ',
+
+  // ------------------------------------------------------------ nations (v0.28)
+  'United States': 'Mỹ',
+  'Air Supremacy': 'Làm chủ bầu trời',
+  Russia: 'Nga',
+  'Massed Armor': 'Thiết giáp áp đảo',
+  China: 'Trung Quốc',
+  'Long-range Firepower': 'Hỏa lực tầm xa',
+  'United Kingdom': 'Anh',
+  'Unbreakable Defense': 'Phòng thủ kiên cố',
+  France: 'Pháp',
+  'Fast Expedition': 'Viễn chinh thần tốc',
+  Vietnam: 'Việt Nam',
+  "People's War": 'Chiến tranh nhân dân',
+  'USA. Thick composite armor and a 120 mm gun. Expensive.': 'Mỹ. Giáp composite dày và pháo 120 mm. Đắt.',
+  'USA. Stealth air-superiority fighter with heavier missiles. Cannot attack the ground.':
+    'Mỹ. Tiêm kích tàng hình chiếm ưu thế trên không, tên lửa mạnh hơn. Không đánh được mặt đất.',
+  'USA. Tough tank hunter with Hellfire missiles.': 'Mỹ. Trực thăng diệt tăng lì đòn với tên lửa Hellfire.',
+  'USA. Stealth flying wing with an enormous bomb load. The most expensive aircraft of all.':
+    'Mỹ. Máy bay cánh bay tàng hình mang lượng bom khổng lồ. Đắt nhất trong mọi máy bay.',
+  'Navy SEAL': 'Đặc nhiệm Navy SEAL',
+  'USA. Special forces: fast, and accurate at every distance.': 'Mỹ. Đặc nhiệm: nhanh và bắn chuẩn ở mọi cự ly.',
+  'Russia. Cheap, low tank with reactive armor; fires guided missiles through its barrel.':
+    'Nga. Xe tăng thấp, rẻ, giáp phản ứng nổ; bắn được tên lửa có điều khiển qua nòng.',
+  'Russia. Very agile stealth fighter with a strong airframe. Cannot attack the ground.':
+    'Nga. Tiêm kích tàng hình rất cơ động, khung chắc. Không đánh được mặt đất.',
+  'Russia. Two rotors above each other: fast and hard to bring down.':
+    'Nga. Hai cánh quạt chồng nhau: nhanh và khó bắn hạ.',
+  'Russia. Thermobaric rockets on a tank hull burn down everything in an area. Short range.':
+    'Nga. Rocket nhiệt áp trên thân xe tăng, thiêu rụi cả một vùng. Tầm ngắn.',
+  Spetsnaz: 'Đặc nhiệm Spetsnaz',
+  'Russia. Assault troops with steel visors: tough, but slower.':
+    'Nga. Lính xung kích đội mũ có mặt nạ thép: lì đòn nhưng chậm hơn.',
+  'China. Hard-hitting 125 mm gun and a strong engine, thinner sides.':
+    'Trung Quốc. Pháo 125 mm rất mạnh, động cơ khỏe, giáp hông mỏng hơn.',
+  'J-20 Mighty Dragon': 'J-20 Uy Long',
+  'China. Stealth fighter with long-range missiles. Cannot attack the ground.':
+    'Trung Quốc. Tiêm kích tàng hình mang tên lửa tầm xa. Không đánh được mặt đất.',
+  'Z-10 Thunderbolt': 'Z-10 Phích Lịch',
+  'China. Slim, cheap attack helicopter for large formations.':
+    'Trung Quốc. Trực thăng tấn công thon, rẻ, hợp đánh theo đội hình lớn.',
+  'PHL-16 Rocket Artillery': 'Pháo phản lực PHL-16',
+  'China. Truck with heavy guided rockets, the longest reach of all artillery. Weak armor.':
+    'Trung Quốc. Xe tải mang rocket hạng nặng có điều khiển, bắn xa nhất trong các loại pháo. Giáp yếu.',
+  'Sea Dragon Commando': 'Đặc nhiệm Giao Long',
+  'China. Marine commandos who fire faster at short range.':
+    'Trung Quốc. Đặc nhiệm thủy quân lục chiến, bắn nhanh ở cự ly gần.',
+  'United Kingdom. The best protected tank, and a gun that reaches further. Slow.':
+    'Anh. Xe tăng bọc giáp tốt nhất, pháo bắn xa hơn. Chậm.',
+  'United Kingdom. Nimble interceptor that fires missiles in quick succession. Cannot attack the ground.':
+    'Anh. Tiêm kích đánh chặn nhanh nhẹn, bắn tên lửa liên tiếp. Không đánh được mặt đất.',
+  'United Kingdom. Small, very fast helicopter with light missiles.': 'Anh. Trực thăng nhỏ, rất nhanh, mang tên lửa nhẹ.',
+  'United Kingdom. Armored scout on tracks with a 40 mm cannon. Also fires at aircraft.':
+    'Anh. Xe trinh sát bọc giáp bánh xích, pháo 40 mm. Bắn được cả máy bay.',
+  'SAS Trooper': 'Đặc nhiệm SAS',
+  'United Kingdom. Quiet raiders who reach further and see more.': 'Anh. Lính tập kích thầm lặng, bắn xa hơn và nhìn xa hơn.',
+  'France. Fast tank with an autoloader. Lighter armor.': 'Pháp. Xe tăng nhanh, nạp đạn tự động. Giáp nhẹ hơn.',
+  'France. Does everything: fights aircraft and also attacks ground targets.':
+    'Pháp. Đa năng: vừa không chiến vừa đánh mục tiêu mặt đất.',
+  'France. Light helicopter that fires from further away.': 'Pháp. Trực thăng nhẹ, bắn từ xa hơn.',
+  'CAESAR Howitzer': 'Pháo tự hành CAESAR',
+  'France. Gun on a truck: shoots quickly and is gone before the answer comes. No armor.':
+    'Pháp. Pháo đặt trên xe tải: bắn nhanh rồi rút trước khi bị phản pháo. Không có giáp.',
+  'Foreign Legionnaire': 'Lính Lê dương',
+  'France. Hardened volunteers: cheaper than other special forces.':
+    'Pháp. Lính tình nguyện dày dạn: rẻ hơn đặc nhiệm nước khác.',
+  'Vietnam. Modernized classic: reactive armor, new sights, and cheap enough to attack in numbers.':
+    'Việt Nam. Xe tăng kinh điển được hiện đại hóa: giáp phản ứng nổ, kính ngắm mới, đủ rẻ để đánh số đông.',
+  'Vietnam. Heavy two-seat fighter: fights aircraft and also strikes ground targets. Large and expensive.':
+    'Việt Nam. Tiêm kích hạng nặng hai chỗ: vừa không chiến vừa đánh mặt đất. To và đắt.',
+  'Vietnam. Flying tank that also carries four soldiers. Heavy and not very agile.':
+    'Việt Nam. "Xe tăng bay" chở thêm được 4 lính. Nặng, kém linh hoạt.',
+  'BM-21 Grad': 'Pháo phản lực BM-21 Grad',
+  'Vietnam. Forty rockets on a truck: covers a wide area, not precisely. No armor.':
+    'Việt Nam. Bốn mươi ống rocket trên xe tải: phủ vùng rộng, không chính xác. Không có giáp.',
+  'Dac Cong Sapper': 'Đặc công',
+  'Vietnam. Commandos who slip through the defenses; best against infantry and at short range.':
+    'Việt Nam. Lính đặc công luồn qua phòng tuyến; mạnh nhất khi đánh bộ binh ở cự ly gần.',
+  'Trophy System': 'Hệ thống Trophy',
+  'Shoots down incoming rounds for 8 s: 55% less damage taken.': 'Bắn chặn đạn bay tới trong 8 giây: nhận ít hơn 55% sát thương.',
+  Supercruise: 'Bay siêu hành trình',
+  'Disappears from enemy sight for 8 s and flies 25% faster.': 'Biến mất khỏi tầm nhìn của địch 8 giây và bay nhanh hơn 25%.',
+  'Hellfire Salvo': 'Loạt tên lửa Hellfire',
+  'Four guided missiles at one target.': 'Bốn tên lửa có điều khiển vào một mục tiêu.',
+  'Stealth Bombing Run': 'Ném bom tàng hình',
+  'Invisible for 12 s unless an enemy is close. Dropping bombs gives it away for a moment.':
+    'Tàng hình 12 giây trừ khi có địch ở gần. Thả bom sẽ lộ vị trí trong chốc lát.',
+  'Breach and Clear': 'Đột nhập càn quét',
+  'Fires 60% faster and runs 20% faster for 7 s.': 'Bắn nhanh hơn 60% và chạy nhanh hơn 20% trong 7 giây.',
+  'Refleks Missile': 'Tên lửa Refleks',
+  'One guided missile through the barrel, with a long reach against vehicles and buildings.':
+    'Một tên lửa có điều khiển bắn qua nòng pháo, tầm xa, đánh xe và công trình.',
+  'Cobra Maneuver': 'Động tác Rắn hổ mang',
+  'Shakes off pursuers for 5 s: 70% less damage taken.': 'Cắt đuôi kẻ bám theo trong 5 giây: nhận ít hơn 70% sát thương.',
+  'Vikhr Barrage': 'Loạt tên lửa Vikhr',
+  'Six supersonic missiles at an area.': 'Sáu tên lửa siêu thanh vào một vùng.',
+  'Thermobaric Storm': 'Bão nhiệt áp',
+  'Empties the launcher: sixteen rockets set a wide area on fire.': 'Xả hết giàn phóng: mười sáu rocket đốt cháy một vùng rộng.',
+  'Iron Will': 'Ý chí thép',
+  'Shrugs off wounds for 8 s: 50% less damage taken.': 'Phớt lờ vết thương trong 8 giây: nhận ít hơn 50% sát thương.',
+  'Laser Dazzler': 'Laser gây chói',
+  'Blinds the crews of vehicles and turrets in a small area for 4 s.': 'Làm lóa kíp lái xe và ụ súng trong vùng nhỏ 4 giây.',
+  'Long-range Lock': 'Khóa mục tiêu tầm xa',
+  '+3 range for 8 s.': '+3 tầm bắn trong 8 giây.',
+  'Swarm Tactics': 'Chiến thuật bầy đàn',
+  'Fires 50% faster for 8 s.': 'Bắn nhanh hơn 50% trong 8 giây.',
+  'Fire Dragon Missile': 'Tên lửa Hỏa Long',
+  'One heavy ballistic missile over a very long distance.': 'Một tên lửa đạn đạo hạng nặng bắn rất xa.',
+  'Surprise Assault': 'Đột kích bất ngờ',
+  'Invisible for 8 s unless an enemy is close, and 30% faster.': 'Tàng hình 8 giây trừ khi có địch ở gần, và nhanh hơn 30%.',
+  'Hull Down': 'Núp thân xe',
+  'Digs in for 12 s: half damage and +1.5 range. Moving ends it.': 'Cố thủ 12 giây: nhận nửa sát thương, +1,5 tầm bắn. Di chuyển thì hết tác dụng.',
+  'Quick Reaction Alert': 'Báo động khẩn',
+  'Flies 40% faster and fires 40% faster for 6 s.': 'Bay nhanh hơn 40% và bắn nhanh hơn 40% trong 6 giây.',
+  'Martlet Swarm': 'Bầy tên lửa Martlet',
+  'Ten light missiles at an area.': 'Mười tên lửa nhẹ vào một vùng.',
+  'Sensor Sweep': 'Quét cảm biến',
+  'Shows an area within 12 tiles for 12 s.': 'Soi sáng một vùng trong phạm vi 12 ô trong 12 giây.',
+  'Who Dares Wins': 'Dám làm sẽ thắng',
+  'Invisible for 15 s unless an enemy is close. Each shot gives the position away for a moment.':
+    'Tàng hình 15 giây trừ khi có địch ở gần. Mỗi phát bắn sẽ lộ vị trí trong chốc lát.',
+  'Fire on the Move': 'Vừa chạy vừa bắn',
+  'Drives 40% faster and loads 30% faster for 7 s.': 'Chạy nhanh hơn 40% và nạp đạn nhanh hơn 30% trong 7 giây.',
+  'AASM Hammer Bombs': 'Bom Búa AASM',
+  'Drops four guided bombs on a ground target.': 'Thả bốn bom có điều khiển xuống mục tiêu mặt đất.',
+  'Pop-up Attack': 'Bật lên tấn công',
+  'Hides behind the terrain for 6 s: 40% less damage taken, +1.5 range.':
+    'Nấp sau địa hình 6 giây: nhận ít hơn 40% sát thương, +1,5 tầm bắn.',
+  'Shoot and Scoot': 'Bắn rồi rút',
+  'Leaves its position 80% faster for 6 s.': 'Rời trận địa nhanh hơn 80% trong 6 giây.',
+  'Honneur et Fidélité': 'Danh dự và Trung thành',
+  'Never gives ground: fires 40% faster and takes 25% less damage for 7 s. Moving ends it.':
+    'Không lùi một bước: bắn nhanh hơn 40%, nhận ít hơn 25% sát thương trong 7 giây. Di chuyển thì hết tác dụng.',
+  'Mass Assault': 'Tổng tiến công',
+  'Drives 35% faster and takes 30% less damage for 7 s.': 'Chạy nhanh hơn 35% và nhận ít hơn 30% sát thương trong 7 giây.',
+  'Kh-29 Strike': 'Tên lửa Kh-29',
+  'Two heavy guided missiles at one ground target.': 'Hai tên lửa hạng nặng có điều khiển vào một mục tiêu mặt đất.',
+  'Strafing Run': 'Bắn quét tầm thấp',
+  'Forty-tube Salvo': 'Loạt bắn bốn mươi nòng',
+  'Twenty rockets rain on a very wide area within seconds.': 'Hai mươi rocket trút xuống một vùng rất rộng trong vài giây.',
+  'Shadow Infiltration': 'Luồn sâu bí mật',
+  'Invisible for 20 s unless an enemy is close. Each shot gives the position away for a moment.':
+    'Tàng hình 20 giây trừ khi có địch ở gần. Mỗi phát bắn sẽ lộ vị trí trong chốc lát.',
   'Aggressive. Early attacks with fast production.': 'Hung hăng. Tấn công sớm, sản xuất nhanh.',
   'Defensive. Strong base and late counter-attacks.': 'Phòng thủ. Căn cứ vững, phản công muộn.',
   'Air force and reconnaissance.': 'Không quân và trinh sát.',
@@ -410,7 +554,7 @@ export const VI_DATA: Record<string, string> = {
   'Campaign Complete': 'Hoàn thành chiến dịch',
   'Complete every campaign mission.': 'Hoàn thành mọi nhiệm vụ chiến dịch.',
   'Master of Arms': 'Bậc thầy binh khí',
-  'Win with all five factions.': 'Thắng với cả năm phe.',
+  'Win with five different factions or nations.': 'Thắng với năm phe hoặc quốc gia khác nhau.',
   'Win a match': 'Thắng 1 trận',
   'Destroy 30 enemies': 'Tiêu diệt 30 địch',
   'Build 25 units': 'Sản xuất 25 unit',

@@ -153,6 +153,12 @@ export const UNIT_SUPPLY: Record<UnitTypeId, number> = {
   'landing-craft': 2,
   submarine: 3,
   'kamikaze-drone': 1,
+  'm1a2-abrams': 3, 'f22-raptor': 3, 'ah64-apache': 3, 'b2-spirit': 5, 'navy-seal': 1,
+  't90m-proryv': 3, 'su57-felon': 3, 'ka52-alligator': 3, 'tos1a-solntsepyok': 3, spetsnaz: 1,
+  'type-99a': 3, 'j20-dragon': 3, 'z10-thunderbolt': 3, 'phl16-mlrs': 3, 'sea-dragon': 1,
+  'challenger-3': 3, 'eurofighter-typhoon': 3, 'aw159-wildcat': 3, ajax: 2, 'sas-trooper': 1,
+  'leclerc-xlr': 3, 'rafale-f4': 3, 'tiger-had': 3, 'caesar-howitzer': 3, legionnaire: 1,
+  t54m3: 2, su30mk2v: 3, 'mi24-hind': 3, 'bm21-grad': 3, 'dac-cong': 1,
 };
 
 /** Population cap options offered in match setup (0 = unlimited) and the default. */

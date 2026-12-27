@@ -3,6 +3,9 @@ import {
   BUILDINGS,
   FACTIONS,
   MAP_IDS,
+  NATION_IDS,
+  availableTo,
+  factionBuilding,
   SURVIVAL,
   TILE_BLOCKED,
   UNITS,
@@ -12,13 +15,32 @@ import {
 } from './index';
 
 describe('game-data', () => {
-  it('has five factions, 6+ buildings, at least the 8-unit MVP shared roster plus one unit per faction', () => {
-    expect(Object.keys(FACTIONS)).toHaveLength(5);
+  it('has five factions and six nations, 6+ buildings, the shared roster, one unit per faction and five per nation', () => {
+    expect(Object.keys(FACTIONS)).toHaveLength(11);
+    expect(NATION_IDS).toEqual(['usa', 'russia', 'china', 'uk', 'france', 'vietnam']);
     expect(Object.keys(BUILDINGS).length).toBeGreaterThanOrEqual(6);
     const all = Object.values(UNITS);
     const shared = all.filter((u) => !u.faction).length;
     expect(shared).toBeGreaterThanOrEqual(8);
-    expect(all.length - shared).toBe(5);
+    expect(all.length - shared).toBe(5 + 30);
+  });
+
+  it('a nation builds its own version of a common unit instead of the common one', () => {
+    for (const n of NATION_IDS) {
+      const own = Object.values(UNITS).filter((u) => u.faction === n);
+      expect(own.filter((u) => u.replaces)).toHaveLength(4);
+      for (const u of own) {
+        expect(availableTo(u.id, n)).toBe(true);
+        expect(availableTo(u.id, 'western')).toBe(false);
+        if (!u.replaces) continue;
+        expect(availableTo(u.replaces, n)).toBe(false);
+        expect(availableTo(u.replaces, 'western')).toBe(true);
+        expect(u.producedBy).toBe(UNITS[u.replaces].producedBy);
+      }
+      for (const base of ['main-battle-tank', 'fighter-jet', 'attack-helicopter'] as const)
+        expect(own.some((u) => u.replaces === base)).toBe(true);
+      expect(factionBuilding(n)).toBe(factionBuilding(FACTIONS[n].bloc!));
+    }
   });
 
   it('every unit producer is a producing building', () => {

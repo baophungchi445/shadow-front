@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MatchConfig } from '@shadow-front/shared-types';
 import { TICK_RATE } from '@shadow-front/game-data';
+import { MouseLock } from '../game/mouseLock';
 import { GameController, type MatchState } from '../game/GameController';
 import { dropAutosave, writeSave } from '../game/saves';
 import { snapshotHud } from '../game/hudModel';
@@ -142,6 +143,24 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
     return () => window.removeEventListener('keydown', onKey);
   }, [controller, setMenuOpen]);
 
+  // The mouse stays in the match, except while the menu is open.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!settings.lockMouse || menuOpen || !root.current) return;
+    const lock = new MouseLock(root.current, (seen) => {
+      // Esc frees the mouse and the browser may keep the key press to itself: do what the key does in the game.
+      const busy = controller.placing || controller.commandMode !== 'none' || controller.treeOpen || controller.selection.size > 0;
+      if (busy || seen) {
+        if (!seen) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+        pushToast({ text: 'Mouse released: click the battlefield to continue', tone: 'info' });
+        return;
+      }
+      controller.paused = true;
+      setMenuOpen(true);
+    });
+    return () => lock.dispose();
+  }, [controller, settings.lockMouse, menuOpen, pushToast, setMenuOpen]);
+
   const openMenu = (open: boolean) => {
     controller.paused = open;
     setMenuOpen(open);
@@ -167,7 +186,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-graphite-950">
+    <div ref={root} className="relative h-full w-full overflow-hidden bg-graphite-950">
       <Suspense fallback={null}>
         {settings.renderer === '3d' ? (
           <ThreeGame

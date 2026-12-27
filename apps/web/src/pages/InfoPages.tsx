@@ -23,7 +23,8 @@ import {
   rebind,
   type HotkeyAction,
 } from '../game/keybinds';
-import { Icon, hex } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { Flag } from '../components/Flag';
 import { LANGUAGES, useT, type Language } from '../i18n';
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -58,7 +59,10 @@ export function ArmyPage() {
             <div key={id} className="flex gap-3 rounded border border-graphite-700 bg-graphite-850 p-2.5">
               <Icon id={id} className="h-10 w-10 shrink-0 text-mil-400" />
               <div className="text-xs text-gray-400">
-                <div className="font-display text-base font-semibold text-gray-100">{t(u.name)}</div>
+                <div className="flex items-center gap-1.5 font-display text-base font-semibold text-gray-100">
+                  {u.faction && <Flag faction={u.faction} />}
+                  {t(u.name)}
+                </div>
                 <div>
                   ◆{u.cost} · {(u.buildTime / TICK_RATE).toFixed(0)}s · HP {u.hp} · {u.armor} armor
                 </div>
@@ -126,7 +130,7 @@ export function ArmyPage() {
           </table>
         </div>
         <div>
-          <div className="panel-title mb-2">{t('Factions')}</div>
+          <div className="panel-title mb-2">{t('Nations and factions')}</div>
           <div className="space-y-1.5">
             {FACTION_IDS.map((f) => {
               const d = FACTIONS[f];
@@ -142,10 +146,7 @@ export function ArmyPage() {
               ].filter(Boolean);
               return (
                 <div key={f} className="flex items-start gap-2 text-xs">
-                  <span
-                    className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ background: hex(d.color) }}
-                  />
+                  <Flag faction={f} className="mt-0.5 h-3.5 w-5" />
                   <div>
                     <span className="font-semibold text-gray-100">{t(d.name)}</span>{' '}
                     <span className="text-gray-500">— {t(d.style)}</span>
@@ -212,8 +213,9 @@ const FIXED_CONTROLS: [string, string][] = [
   ['Mouse wheel', 'Zoom'],
   ['[ / ]', 'Turn camera 90° (3D)'],
   ['- / =', 'Game speed 0.5× – 3×'],
-  ['Shift + click (placing)', 'Place several buildings (walls)'],
-  ['Esc', 'Cancel placement / command / selection'],
+  ['Click, click / drag (walls)', 'Build a wall from one end to the other'],
+  ['Shift + click (placing)', 'Place several buildings, carry on a wall'],
+  ['Esc', 'Cancel placement / command / selection, release the mouse'],
 ];
 
 /** Rebindable hotkeys: click a key, then press the new key (Esc cancels). */
@@ -316,6 +318,15 @@ export function SettingsPage() {
             type="checkbox"
             checked={settings.edgeScroll}
             onChange={(e) => updateSettings({ edgeScroll: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between">
+          <span>{t('Keep the mouse inside the game')}</span>
+          <input
+            type="checkbox"
+            checked={settings.lockMouse}
+            onChange={(e) => updateSettings({ lockMouse: e.target.checked })}
+            data-testid="lock-mouse"
           />
         </label>
         <label className="flex items-center justify-between">

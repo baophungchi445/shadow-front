@@ -15,7 +15,7 @@ Target match length: 20–35 minutes.
 | Camera               | 2.5D isometric                                              |
 | Art style            | Stylized realism (placeholders until production art exists) |
 | Setting              | Modern warfare                                              |
-| Factions             | 5                                                           |
+| Factions             | 5, and 6 nations (v0.28)                                    |
 | Combat               | Hybrid (auto-engage + direct commands)                      |
 | Economy              | Classic RTS (Credits + Power)                               |
 | Multiplayer priority | Co-op vs AI                                                 |
@@ -40,6 +40,21 @@ All factions share the base roster and differ through stat modifiers, colour, pr
 | Pacific Technology | Technology      | +25% vision, drones/air −10% cost           |
 | Desert Corps       | Rapid assault   | +20% speed for vehicles, −10% HP            |
 | Iron Republic      | Defensive       | Buildings/defenses +30% HP, units −5% speed |
+
+Nations (v0.28, `NationId`): real countries, each tied to a related faction (`FactionDef.bloc`) whose special building and technology
+it shares. The units below replace the common version (`UnitDef.replaces`); special forces are extra.
+
+| Nation         | Bloc    | Tank         | Fighter             | Helicopter       | Signature          | Special forces |
+| -------------- | ------- | ------------ | ------------------- | ---------------- | ------------------ | -------------- |
+| United States  | Western | M1A2 Abrams  | F-22 Raptor         | AH-64 Apache     | B-2 Spirit         | Navy SEAL      |
+| Russia         | Eastern | T-90M Proryv | Su-57 Felon         | Ka-52 Alligator  | TOS-1A             | Spetsnaz       |
+| China          | Pacific | Type 99A     | J-20                | Z-10             | PHL-16             | Sea Dragon     |
+| United Kingdom | Iron    | Challenger 3 | Eurofighter Typhoon | AW159 Wildcat    | Ajax               | SAS            |
+| France         | Desert  | Leclerc XLR  | Rafale              | Tiger HAD        | CAESAR             | Legionnaire    |
+| Vietnam        | Eastern | T-54M3       | Su-30MK2V           | Mi-24 Hind       | BM-21 Grad         | Dac Cong       |
+
+3D models by nation: `nationForces.ts` (own units), `nationShared.ts` (common units), `nationSoldiers.ts`, `nationBuildings.ts`,
+`nationFlags.ts` (flags).
 
 No faction may be strictly dominant; modifiers are balanced as +/− pairs.
 

@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { BuildingTypeId, EntityId, UnitTypeId } from '@shadow-front/shared-types';
 import { ABILITIES, BALANCE, BUILDINGS, RESEARCH, UNITS } from '@shadow-front/game-data';
+import { EdgeScroll } from '../edgeScroll';
 import { Hotkeys } from '../hotkeys';
+import { showScroll } from '../mouseLock';
 import type { HotkeyAction } from '../keybinds';
 import { frontOf, mapScreenBounds, powerStats, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
@@ -54,8 +56,9 @@ export class BattleScene extends Phaser.Scene {
   private dragStart: { x: number; y: number } | null = null;
   private dragging = false;
   private panDrag: { x: number; y: number } | null = null;
-  /** Edge scrolling only after the pointer has actually entered the canvas. */
   private pointerInside = false;
+  private edge!: EdgeScroll;
+  private abort = new AbortController();
   private lastClick = { time: 0, id: -1 };
   private hotkeys!: Hotkeys;
   private alpha = 0;
@@ -130,7 +133,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.removeAllListeners();
     window.removeEventListener('keydown', this.onKeyDom);
     this.game.canvas?.removeEventListener('pointerleave', this.onLeave);
-    this.game.canvas?.removeEventListener('pointerenter', this.onEnter);
+    this.abort.abort();
   }
 
   private onKeyDom = (e: KeyboardEvent) => this.hotkeys.onKey(e);
@@ -138,9 +141,6 @@ export class BattleScene extends Phaser.Scene {
   private onLeave = () => {
     this.pointerInside = false;
   };
-  // Edge scrolling starts on the first pointer move inside the canvas: when the canvas appears under a still
-  // mouse, `pointerenter` fires but Phaser still reports the pointer at (0, 0), which would scroll left.
-  private onEnter = () => undefined;
 
   // ---------------------------------------------------------------- input
 
@@ -149,11 +149,21 @@ export class BattleScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false) as Record<string, Phaser.Input.Keyboard.Key>;
     this.game.canvas.addEventListener('pointerleave', this.onLeave);
-    this.game.canvas.addEventListener('pointerenter', this.onEnter);
+    this.abort = new AbortController();
+    this.edge = new EdgeScroll(this.game.canvas, this.abort.signal);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointerDown(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onPointerMove(p));
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onPointerUp(p));
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.ctrl.placing && p.leftButtonReleased()) {
+        const t = this.placementTile(p, this.ctrl.placing);
+        if (this.ctrl.releasePlacement(t.tx, t.ty, (p.event as MouseEvent).shiftKey)) {
+          const s = worldToScreen(t.tx + 0.5, t.ty);
+          this.fx.marker(s.x, s.y, 0x7fb24a);
+        }
+      }
+      this.onPointerUp(p);
+    });
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) =>
       this.onWheel(p, dy),
     );
@@ -425,14 +435,11 @@ export class BattleScene extends Phaser.Scene {
     if (k.D.isDown || k.RIGHT.isDown) dx += 1;
     if (k.W.isDown || k.UP.isDown) dy -= 1;
     if (k.S.isDown || k.DOWN.isDown) dy += 1;
-    if (this.settings.edgeScroll && this.pointerInside && !this.panDrag && !this.dragStart) {
-      const p = this.input.activePointer;
-      const m = 14;
-      if (p.x < m) dx -= 1;
-      if (p.x > this.scale.width - m) dx += 1;
-      if (p.y < m) dy -= 1;
-      if (p.y > this.scale.height - m) dy += 1;
-    }
+    const scrolls = this.settings.edgeScroll && !this.panDrag && !this.dragStart && !this.ctrl.paused;
+    const edge = scrolls ? this.edge.direction() : { dx: 0, dy: 0 };
+    showScroll(edge.dx, edge.dy);
+    dx += edge.dx;
+    dy += edge.dy;
     // Scrolling by hand cancels a camera move towards an order.
     if (dx || dy || this.panDrag) cam.panEffect.reset();
     cam.scrollX += dx * speed;
@@ -867,6 +874,23 @@ export class BattleScene extends Phaser.Scene {
     const type = c.placing;
     const def = BUILDINGS[type];
     const { tx, ty } = this.placementTile(this.input.activePointer, type);
+    if (type === 'wall') {
+      const plan = c.wallPlan(tx, ty);
+      for (const t of plan) {
+        const s = worldToScreen(t.tx + 0.5, t.ty + 0.5);
+        g.fillStyle(t.error ? 0xe04848 : 0x7fb24a, 0.35);
+        g.fillPoints([{ x: s.x, y: s.y - 16 }, { x: s.x + 32, y: s.y }, { x: s.x, y: s.y + 16 }, { x: s.x - 32, y: s.y }], true);
+      }
+      // Back to front, so nearer sections cover those behind.
+      for (const t of plan.filter((q) => !q.error).sort((a, b) => a.tx + a.ty - b.tx - b.ty)) {
+        const s = worldToScreen(t.tx + 0.5, t.ty + 0.5);
+        g.save();
+        g.translateCanvas(s.x, s.y);
+        drawBuilding(g, type, this.colorOf(c.humanId), 1, 0, 0);
+        g.restore();
+      }
+      return;
+    }
     const err = c.world.placementError(c.humanId, type, tx, ty);
     const ok = !err && c.human.credits >= def.cost;
     for (let j = ty; j < ty + def.h; j++)

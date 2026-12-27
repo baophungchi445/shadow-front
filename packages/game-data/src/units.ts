@@ -1,8 +1,9 @@
-import type { FactionId, UnitDef, UnitTypeId } from '@shadow-front/shared-types';
+import type { FactionId, NationUnitId, UnitDef, UnitTypeId } from '@shadow-front/shared-types';
 import { UNIT_UPGRADE } from './balance';
+import { nationUnits } from './nationUnits';
 
 /** Base unit roster. Faction modifiers are applied at spawn time by game-core. */
-export const UNITS: Record<UnitTypeId, UnitDef> = {
+const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
   rifleman: {
     id: 'rifleman',
     name: 'Rifleman',
@@ -687,12 +688,17 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
   },
 };
 
+export const UNITS: Record<UnitTypeId, UnitDef> = { ...COMMON, ...nationUnits(COMMON) };
+
 export const UNIT_IDS = Object.keys(UNITS) as UnitTypeId[];
+
+/** Common units a nation has its own version of: `faction:unit`. */
+const REPLACED = new Set(UNIT_IDS.filter((u) => UNITS[u].replaces).map((u) => `${UNITS[u].faction}:${UNITS[u].replaces}`));
 
 /** True when a commander of `faction` may produce `unit`. */
 export function availableTo(unit: UnitTypeId, faction: FactionId): boolean {
   const f = UNITS[unit].faction;
-  return !f || f === faction;
+  return f ? f === faction : !REPLACED.has(`${faction}:${unit}`);
 }
 
 /** Credits needed to upgrade a unit type (see UNIT_UPGRADE). */

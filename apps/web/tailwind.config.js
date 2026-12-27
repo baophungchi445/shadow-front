@@ -23,5 +23,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `data-hover`: hover styles for the game's own cursor (src/game/mouseLock.ts).
+    ({ addVariant }) => addVariant('hover', ['&:hover', '&[data-hover]']),
+  ],
 };

@@ -20,6 +20,7 @@ import {
   PERSONALITIES,
   UNITS,
   availableTo,
+  researchAvailableTo,
   factionBuilding,
   mulberry32,
   type Rng,
@@ -686,7 +687,7 @@ export class AICommander {
   private unitScore(type: UnitTypeId): number {
     const def = UNITS[type];
     // Faction-specific units are the faction's signature: every personality likes them.
-    let s = this.pers.unitWeights[type] ?? (def.faction ? 2 : 0.3);
+    let s = this.pers.unitWeights[type] ?? (def.replaces ? (this.pers.unitWeights[def.replaces] ?? 0.3) : def.faction ? 2 : 0.3);
     if (def.deploysTo) return -1; // forward bases are a human tool for now
     if (def.category === 'naval') {
       const own = this.world.playerUnits(this.playerId);
@@ -1858,7 +1859,7 @@ export class AICommander {
       // Personality order first, then the faction's own technology.
       const order = [
         ...this.pers.researchOrder,
-        ...RESEARCH_IDS.filter((r) => RESEARCH[r].faction === p.faction),
+        ...RESEARCH_IDS.filter((r) => RESEARCH[r].faction && researchAvailableTo(r, p.faction)),
       ];
       const next = order.find((r) => !w.hasResearch(this.playerId, r) && !busy.has(r));
       if (lab && next && p.credits >= RESEARCH[next].cost + 300) {
@@ -1952,7 +1953,7 @@ export class AICommander {
       const units = w.playerUnits(this.playerId).filter((u) => !u.guard);
       scout =
         units.find((u) => u.type === 'recon-drone') ??
-        units.find((u) => u.type === 'recon-vehicle') ??
+        units.find((u) => (u.def.replaces ?? u.type) === 'recon-vehicle') ??
         units.find((u) => u.type === 'rifleman');
       this.scoutId = scout?.id ?? null;
     }

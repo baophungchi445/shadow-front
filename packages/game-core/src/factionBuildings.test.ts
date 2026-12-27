@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FactionId, MatchConfig } from '@shadow-front/shared-types';
-import { BUILDABLE, BUILDINGS, FACTION_IDS, factionBuilding } from '@shadow-front/game-data';
+import { BUILDABLE, BUILDINGS, FACTION_IDS, factionBuilding, buildingAvailableTo } from '@shadow-front/game-data';
 import { World } from './world';
 
 const config = (faction: FactionId): MatchConfig => ({
@@ -32,7 +32,7 @@ function base(w: World) {
 describe('faction buildings (v0.10)', () => {
   it('every faction has exactly one own building, buildable only by that faction', () => {
     for (const f of FACTION_IDS) {
-      const own = BUILDABLE.filter((b) => BUILDINGS[b].faction === f);
+      const own = BUILDABLE.filter((b) => BUILDINGS[b].faction && buildingAvailableTo(b, f));
       expect(own).toHaveLength(1);
       expect(factionBuilding(f)).toBe(own[0]);
     }

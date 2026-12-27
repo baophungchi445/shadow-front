@@ -83,6 +83,7 @@ MVP implements RUSH, FORTRESS, EAGLE, WARLORD (SHADOW falls back to balanced wei
 ## 6e. v0.6
 
 - Production only offers units available to the AI's faction; every personality favours its faction unit.
+- Nation units take the production weight of the unit they replace (v0.28).
 - Support units: at most 2 medics and 2 engineers, only with ≥ 6 combat units, picked occasionally (15%) so they never crowd out combat units.
 - Defensive personalities (defenses ≥ 2) add a Missile Launcher after the Research Center; Hard/Insane build a Radar Station. Walls are never built
   by the AI (they could block its own paths).

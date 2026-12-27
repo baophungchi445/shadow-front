@@ -1,4 +1,5 @@
 import type { BuildingDef, BuildingTypeId, FactionId } from '@shadow-front/shared-types';
+import { sharesWith } from './factions';
 
 export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
   headquarters: {
@@ -219,7 +220,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     requires: ['barracks'],
     weapon: null,
     hotkey: 'L',
-    description: 'Cheap, sturdy concrete block that blocks ground units. Shift+click to place several.',
+    description: 'Cheap, sturdy concrete wall that blocks ground units. Click one end, then the other; Shift+click to go on from there.',
   },
   'missile-silo': {
     id: 'missile-silo',
@@ -327,7 +328,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     support: { heals: 'infantry', rate: 5, range: 6 },
     faction: 'western',
     hotkey: 'H',
-    description: 'Western Alliance only. Heals every friendly infantry unit within 6 tiles.',
+    description: 'Western Alliance and USA only. Heals every friendly infantry unit within 6 tiles.',
   },
   howitzer: {
     id: 'howitzer',
@@ -355,7 +356,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     upgrade: { cost: 600, time: 300, hp: 1.4, damage: 1.3 },
     faction: 'eastern',
     hotkey: 'H',
-    description: 'Eastern Legion only. Fixed heavy artillery: shells ground targets up to 13 tiles away. Cannot fire up close.',
+    description: 'Eastern Legion, Russia and Vietnam only. Fixed heavy artillery: shells ground targets up to 13 tiles away. Cannot fire up close.',
   },
   'repair-bay': {
     id: 'repair-bay',
@@ -373,7 +374,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     support: { heals: 'mechanical', rate: 12, range: 5 },
     faction: 'pacific',
     hotkey: 'H',
-    description: 'Pacific Technology only. Repairs every friendly vehicle, aircraft and building within 5 tiles.',
+    description: 'Pacific Technology and China only. Repairs every friendly vehicle, aircraft and building within 5 tiles.',
   },
   'oil-derrick': {
     id: 'oil-derrick',
@@ -391,7 +392,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     income: 4,
     faction: 'desert',
     hotkey: 'H',
-    description: 'Desert Corps only. Pumps 4 credits/s anywhere, no ore needed, never runs dry.',
+    description: 'Desert Corps and France only. Pumps 4 credits/s anywhere, no ore needed, never runs dry.',
   },
   bastion: {
     id: 'bastion',
@@ -417,7 +418,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     upgrade: { cost: 700, time: 320, hp: 1.4, damage: 1.3 },
     faction: 'iron',
     hotkey: 'H',
-    description: 'Iron Republic only. Massively armored fortress with a long-barrelled cannon.',
+    description: 'Iron Republic and United Kingdom only. Massively armored fortress with a long-barrelled cannon.',
   },
 };
 
@@ -447,11 +448,10 @@ export const BUILDABLE: BuildingTypeId[] = [
 
 /** True when a commander of `faction` may build `building`. */
 export function buildingAvailableTo(building: BuildingTypeId, faction: FactionId): boolean {
-  const f = BUILDINGS[building].faction;
-  return !f || f === faction;
+  return sharesWith(faction, BUILDINGS[building].faction);
 }
 
 /** The faction's own building, if any. */
 export function factionBuilding(faction: FactionId): BuildingTypeId | undefined {
-  return BUILDABLE.find((b) => BUILDINGS[b].faction === faction);
+  return BUILDABLE.find((b) => BUILDINGS[b].faction && buildingAvailableTo(b, faction));
 }

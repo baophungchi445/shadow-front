@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { MapDef, Weather } from '@shadow-front/shared-types';
 
@@ -12,13 +13,14 @@ export type TimeOfDay = 'day' | 'dusk' | 'night';
 
 export const QUALITY_SETTINGS: Record<
   Quality,
-  { pixelRatio: number; shadows: number; ao: boolean; bloom: boolean; msaa: number; particles: number; lights: number; keepEvery: number }
+  { pixelRatio: number; superSample: number; shadows: number; ao: boolean; bloom: boolean; msaa: number; particles: number; lights: number; keepEvery: number }
 > = {
   // Measured on an Intel UHD 730 (v0.19): an MSAA half-float post chain and bloom cost about half the frame rate. Low
   // draws straight to the screen (native anti-aliasing); Medium has bloom but drops it when the GPU cannot keep up.
-  low: { pixelRatio: 0.85, shadows: 0, ao: false, bloom: false, msaa: 0, particles: 1200, lights: 0, keepEvery: 3 },
-  medium: { pixelRatio: 1.25, shadows: 2048, ao: false, bloom: true, msaa: 2, particles: 3000, lights: 2, keepEvery: 2 },
-  high: { pixelRatio: 2, shadows: 4096, ao: true, bloom: true, msaa: 4, particles: 6000, lights: 8, keepEvery: 1 },
+  // `superSample`: drawn at least this much finer than the screen, which smooths what MSAA cannot (textures, glints).
+  low: { pixelRatio: 1, superSample: 1, shadows: 0, ao: false, bloom: false, msaa: 0, particles: 1200, lights: 0, keepEvery: 3 },
+  medium: { pixelRatio: 1.25, superSample: 1, shadows: 2048, ao: false, bloom: true, msaa: 4, particles: 3000, lights: 2, keepEvery: 2 },
+  high: { pixelRatio: 2, superSample: 1.5, shadows: 4096, ao: true, bloom: true, msaa: 4, particles: 6000, lights: 8, keepEvery: 1 },
 };
 
 interface Lighting {
@@ -193,10 +195,26 @@ export class Stage {
     pm.dispose();
   }
 
+  /** Pixels drawn per CSS pixel at full scale. */
+  private baseRatio(): number {
+    const s = QUALITY_SETTINGS[this.quality];
+    return Math.max(s.superSample, Math.min(window.devicePixelRatio || 1, s.pixelRatio));
+  }
+
+  /** The lowest useful `setScale`: supersampling may go entirely, below that only a little sharpness. */
+  get minScale(): number {
+    return 0.85 / QUALITY_SETTINGS[this.quality].superSample;
+  }
+
+  /** False when post-processing is off: colours then go to the screen as they are drawn. */
+  get hasPost(): boolean {
+    return this.composer !== null;
+  }
+
   setQuality(q: Quality): void {
     this.quality = q;
     const s = QUALITY_SETTINGS[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.pixelRatio) * this.scale);
+    this.renderer.setPixelRatio(this.baseRatio() * this.scale);
     this.renderer.shadowMap.enabled = s.shadows > 0;
     this.sun.castShadow = s.shadows > 0;
     if (s.shadows) {
@@ -236,6 +254,8 @@ export class Stage {
         composer.addPass(this.bloom);
       }
       composer.addPass(new OutputPass());
+      // MSAA works before tone mapping, so bright edges stay jagged: smooth the finished picture as well.
+      composer.addPass(new SMAAPass(w, h));
       this.composer = composer;
     }
     this.resize();
@@ -269,7 +289,7 @@ export class Stage {
   /** Changes the render resolution without rebuilding anything else. */
   setScale(scale: number): void {
     this.scale = scale;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY_SETTINGS[this.quality].pixelRatio) * scale);
+    this.renderer.setPixelRatio(this.baseRatio() * scale);
     this.resize();
   }
 

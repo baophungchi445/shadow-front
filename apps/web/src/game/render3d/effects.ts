@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GameEvent, PowerId, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
 import { ABILITIES, INTERCEPT_TICKS } from '@shadow-front/game-data';
 import type { World } from '@shadow-front/game-core';
-import { buildingModel, unitModel } from './models';
 import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
 import type { FogOfWarLayer } from './fow';
 import type { Terrain } from './terrain';
@@ -603,7 +602,7 @@ export class Effects {
     const a = Math.atan2(ty - p.y, tx - p.x);
     const air = ent.kind === 'unit' && ent.air;
     const soldier = ent.kind === 'unit' && ent.def.category === 'infantry';
-    const tip = ent.kind === 'unit' ? unitModel(ent.type).muzzle : undefined;
+    const tip = ent.kind === 'unit' ? this.entities.modelOf(ent).muzzle : undefined;
     const reach = tip?.[0] ?? (ent.kind === 'building' ? 0.9 : soldier ? 0.18 : 0.5);
     const dx = Math.cos(a);
     const dy = Math.sin(a);
@@ -787,7 +786,7 @@ export class Effects {
       const t = Math.min(1, Math.hypot(x - p.startX, y - p.startY) / total);
       const src = this.entities.positions.get(p.sourceId);
       const shooter = this.world.entities.get(p.sourceId);
-      const lift = (shooter?.kind === 'unit' ? unitModel(shooter.type).muzzle?.[1] : 0.55) ?? 0.35;
+      const lift = (shooter?.kind === 'unit' ? this.entities.modelOf(shooter).muzzle?.[1] : 0.55) ?? 0.35;
       const h0 = (src?.h ?? this.terrain.heightAt(p.startX, p.startY)) + lift;
       const tgtEnt = p.targetId !== null ? this.entities.positions.get(p.targetId) : undefined;
       const h1 = (tgtEnt?.h ?? Math.max(0, this.terrain.heightAt(p.tx, p.ty))) + (p.air ? 0 : 0.25);
@@ -909,7 +908,7 @@ export class Effects {
         if (hurt > 0.65) this.fire.emit(x, pos.h + 0.7, y, 0, 0.6, 0, 0.4, 0.45, 0.15, FIRE0, FIRE1);
       }
       // Chimneys.
-      const stacks = buildingModel(b.type).chimneys;
+      const stacks = this.entities.modelOf(b).chimneys;
       if (stacks?.length && Math.random() < dt * 5 && this.visible(b.x, b.y)) {
         const yaw = buildingYaw(b.w, b.h, b.facing);
         const [cx, cy, cz] = stacks[Math.floor(Math.random() * stacks.length)];

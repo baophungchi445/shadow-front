@@ -8,20 +8,20 @@ import type { Model } from './models';
 
 /** Soldiers, aircraft and ships. +X = front, +Z = right-hand side; ships float at y = 0. */
 
-const SKIN: Mat = ['fixed', 0.52, 0.28, 0.17];
-const VEST: Mat = ['fixed', 0.1, 0.11, 0.055];
-const LEATHER: Mat = ['fixed', 0.09, 0.05, 0.028];
-const CROSS: Mat = ['fixed', 0.7, 0.02, 0.02];
-const LAMP: Mat = ['glow', 2.2, 1.9, 1.3];
-const RED: Mat = ['glow', 3, 0.2, 0.1];
-const GREEN: Mat = ['glow', 0.2, 2.4, 0.5];
+export const SKIN: Mat = ['fixed', 0.52, 0.28, 0.17];
+export const VEST: Mat = ['fixed', 0.1, 0.11, 0.055];
+export const LEATHER: Mat = ['fixed', 0.09, 0.05, 0.028];
+export const CROSS: Mat = ['fixed', 0.7, 0.02, 0.02];
+export const LAMP: Mat = ['glow', 2.2, 1.9, 1.3];
+export const RED: Mat = ['glow', 3, 0.2, 0.1];
+export const GREEN: Mat = ['glow', 0.2, 2.4, 0.5];
 
 // ------------------------------------------------------------------------------------------- soldiers
 const HIP = 0.31;
 const KNEE = 0.165;
 
 /** Legs, coat, belt and head without headgear. Broad shoulders and big boots keep the figure readable from above. */
-function body(k: Kit, vest: Mat): void {
+export function body(k: Kit, vest: Mat): void {
   for (const s of [-1, 1]) {
     const x = s * 0.03;
     const z = s * 0.062;
@@ -44,7 +44,7 @@ function body(k: Kit, vest: Mat): void {
 }
 
 /** Arms holding something in front of the chest: `front` = left hand, `back` = right hand. */
-function arms(k: Kit, front: [number, number, number], back: [number, number, number]): void {
+export function arms(k: Kit, front: [number, number, number], back: [number, number, number]): void {
   const limb = (z: number, hand: [number, number, number]) => {
     const elbow: [number, number, number] = [0.05, 0.385, z * 1.2];
     k.bar(PAINT, 0.04, [0, 0.49, z], elbow, 6).bar(PAINT, 0.034, elbow, hand, 6).box(LEATHER, 0.055, 0.05, 0.05, hand[0], hand[1] - 0.025, hand[2], 0.012);
@@ -58,7 +58,7 @@ function helmet(k: Kit, mat: Mat, band: Mat | null = TEAM): void {
   if (band) k.cyl(band, 0.083, 0.081, 0.02, 0.004, 0.622, 0, 10);
 }
 
-function pack(k: Kit, mat: Mat): void {
+export function pack(k: Kit, mat: Mat): void {
   k.box(mat, 0.09, 0.17, 0.17, -0.12, 0.36, 0, 0.025).rod(SAND, 'z', 0.032, 0.032, 0.2, -0.115, 0.55, 0, 8);
 }
 
@@ -125,11 +125,11 @@ const SOLDIERS: Partial<Record<UnitTypeId, (k: Kit) => void>> = {
 };
 
 // ------------------------------------------------------------------------------------------- aircraft
-type XZ = [number, number];
-const mirror = (pts: XZ[], s: number): XZ[] => pts.map(([x, z]) => [x, z * s]);
+export type XZ = [number, number];
+export const mirror = (pts: XZ[], s: number): XZ[] => pts.map(([x, z]) => [x, z * s]);
 
 /** Main rotor: mast, hub and blades turning around (x, z). */
-function rotor(k: Kit, pivot: 'rotor' | 'rotor2', x: number, y: number, z: number, r: number, blades: number): void {
+export function rotor(k: Kit, pivot: 'rotor' | 'rotor2', x: number, y: number, z: number, r: number, blades: number): void {
   k.cyl(IRON, 0.035, 0.03, 0.07, x, y - 0.06, z, 8);
   k.on(pivot, x, y, z, () => {
     k.cyl(STEEL, 0.06, 0.045, 0.035, x, y, z, 10);
@@ -139,11 +139,11 @@ function rotor(k: Kit, pivot: 'rotor' | 'rotor2', x: number, y: number, z: numbe
 }
 
 /** Rocket pod under a wing. */
-function pod(k: Kit, x: number, y: number, z: number, r = 0.055, len = 0.24): void {
+export function pod(k: Kit, x: number, y: number, z: number, r = 0.055, len = 0.24): void {
   k.rod(PAINT_DARK, 'x', r, r, len, x, y, z, 10).rod(TEAM, 'x', r * 1.06, r * 1.06, len * 0.2, x, y, z, 10).rod(BLACK, 'x', r * 0.8, r * 0.8, 0.012, x + len / 2, y, z, 8);
 }
 
-function missile(k: Kit, x: number, y: number, z: number, len: number, r: number): void {
+export function missile(k: Kit, x: number, y: number, z: number, len: number, r: number): void {
   k.rod(WHITE, 'x', r, r, len, x, y, z, 8).rod(CROSS, 'x', r, r * 0.1, len * 0.22, x + len * 0.61, y, z, 8).box(IRON, len * 0.16, 0.012, r * 4.5, x - len * 0.42, y - 0.006, z, 0).box(IRON, len * 0.16, r * 4.5, 0.012, x - len * 0.42, y - r * 2.2, z, 0);
 }
 
@@ -293,7 +293,7 @@ const AIRCRAFT: Partial<Record<UnitTypeId, [number, (k: Kit) => void]>> = {
 
 // ------------------------------------------------------------------------------------------- ships
 /** Hull with a pointed bow from `x0` (stern) to `x1`, deck at `y`, half width `w`. */
-function hull(k: Kit, x0: number, x1: number, w: number, y: number, bow: number): void {
+export function hull(k: Kit, x0: number, x1: number, w: number, y: number, bow: number): void {
   const deck = (i: number, yy: number, up = 0): [number, number, number][] => [
     [x1 - i * 1.6, yy + up, 0], [x1 - bow * 0.45 - i, yy + up * 0.6, w * 0.62 - i], [x1 - bow - i * 0.5, yy, w - i], [x0 + i, yy, w * 0.88 - i],
     [x0 + i, yy, -w * 0.88 + i], [x1 - bow - i * 0.5, yy, -w + i], [x1 - bow * 0.45 - i, yy + up * 0.6, -w * 0.62 + i],
@@ -303,7 +303,7 @@ function hull(k: Kit, x0: number, x1: number, w: number, y: number, bow: number)
 }
 
 /** Naval gun turret at (x, z) with one or two barrels. */
-function turret(k: Kit, x: number, y: number, z: number, s: number, barrels: number): void {
+export function turret(k: Kit, x: number, y: number, z: number, s: number, barrels: number): void {
   k.cyl(IRON, 0.15 * s, 0.15 * s, 0.03, x, y, z, 14).loft(PAINT_LIGHT, [
     { y: y + 0.03, x0: x - 0.16 * s, x1: x + 0.12 * s, z0: z - 0.12 * s, z1: z + 0.12 * s, c: 0.04 * s },
     { y: y + 0.03 + 0.09 * s, x0: x - 0.16 * s, x1: x + 0.14 * s, z0: z - 0.13 * s, z1: z + 0.13 * s, c: 0.05 * s },
@@ -317,7 +317,7 @@ function turret(k: Kit, x: number, y: number, z: number, s: number, barrels: num
   });
 }
 
-function raft(k: Kit, x: number, y: number, z: number): void {
+export function raft(k: Kit, x: number, y: number, z: number): void {
   k.rod(['fixed', 0.8, 0.2, 0.03], 'x', 0.028, 0.028, 0.1, x, y, z, 6);
 }
 

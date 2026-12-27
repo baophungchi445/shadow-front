@@ -1,4 +1,5 @@
 import { FACTIONS } from '@shadow-front/game-data';
+import { Flag } from '../components/Flag';
 import { CAMPAIGN, getMission } from '@shadow-front/game-core';
 import type { FactionId } from '@shadow-front/shared-types';
 import { useApp } from '../stores/appStore';
@@ -139,7 +140,12 @@ export function ResultsPage() {
                   {p.isAI ? <span className="ml-1 text-xs text-gray-500">AI</span> : null}
                   {p.defeated ? <span className="ml-2 text-xs text-alert-500">{t('eliminated')}</span> : null}
                 </td>
-                <td className="text-gray-400">{t(FACTIONS[p.faction as FactionId].name)}</td>
+                <td className="text-gray-400">
+                  <span className="flex items-center gap-1.5">
+                    <Flag faction={p.faction as FactionId} />
+                    {t(FACTIONS[p.faction as FactionId].name)}
+                  </span>
+                </td>
                 <td className="text-gray-400">{p.raider ? t('Enemy') : p.team + 1}</td>
                 <td className="text-right">{p.stats.unitsBuilt}</td>
                 <td className="text-right">{p.stats.unitsLost}</td>

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Model, ModelPart, Pivot, Tint } from './models';
+import type { FlagMount, Model, ModelPart, Pivot, Tint } from './models';
 
 /** Colour and tint of a piece: `paint` / `team` colours are multiplied by the faction paint / player colour. */
 export type Mat = readonly [Tint, number, number, number];
@@ -54,6 +54,8 @@ export class Kit {
   private m = new THREE.Matrix4();
   /** Mouths of chimneys. */
   readonly chimneys: P3[] = [];
+  /** Where national flags hang: top of the hoist, width, and the part they move with. */
+  readonly flags: FlagMount[] = [];
 
   /** Everything added in `f` is moved and turned (degrees around the vertical axis). */
   at(x: number, y: number, z: number, turn: number, f: () => void, scale = 1): this {
@@ -305,6 +307,12 @@ export class Kit {
     return this.cyl(STEEL, 0.014, 0.01, h, x, y, z, 6).ball(BRASS, 0.022, x, y + h, z).box(TEAM, 0.26, 0.16, 0.012, x + 0.14, y + h - 0.18, z, 0);
   }
 
+  /** Place for a waving national flag of width `size` (drawn by NationFlags); (x, y, z) is the top of the pole. */
+  banner(x: number, y: number, z: number, size: number): this {
+    this.flags.push({ x, y, z, size, turret: this.pivot === 'turret' ? this.origins.get('turret')! : undefined });
+    return this;
+  }
+
   crate(x: number, z: number, s: number, turn = 0, y = 0.08): this {
     return this.at(x, y, z, turn, () => {
       this.box(SAND, s, s * 0.8, s, 0, 0, 0, 0.01).box(IRON, s * 1.03, s * 0.1, s * 1.03, 0, s * 0.34, 0, 0);
@@ -328,6 +336,6 @@ export class Kit {
       geometry.translate(-origin.x, -origin.y, -origin.z);
       parts.push({ pivot, tint, origin: origin.clone(), rest: 0, geometry });
     }
-    return { parts, radius, chimneys: this.chimneys };
+    return { key: '', parts, radius, chimneys: this.chimneys, flags: this.flags };
   }
 }

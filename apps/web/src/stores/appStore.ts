@@ -39,6 +39,8 @@ export type Screen =
 
 export interface Settings {
   edgeScroll: boolean;
+  /** The mouse cannot leave the match (v0.28). */
+  lockMouse: boolean;
   /** The camera moves to where units are sent. */
   followOrders: boolean;
   scrollSpeed: number;
@@ -72,6 +74,7 @@ const SETTINGS_KEY = 'shadow-front.settings';
 function loadSettings(): Settings {
   const defaults: Settings = {
     edgeScroll: true,
+    lockMouse: true,
     followOrders: true,
     scrollSpeed: 1,
     showFps: false,

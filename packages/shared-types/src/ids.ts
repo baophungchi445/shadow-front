@@ -5,9 +5,21 @@ export type PlayerId = number;
 /** Alliance index. Players with the same team share vision and never fight. */
 export type TeamId = number;
 
-export type FactionId = 'western' | 'eastern' | 'pacific' | 'desert' | 'iron';
+/** v0.28: real nations, with their own weapons, buildings and soldiers. */
+export type NationId = 'usa' | 'russia' | 'china' | 'uk' | 'france' | 'vietnam';
+export type FactionId = 'western' | 'eastern' | 'pacific' | 'desert' | 'iron' | NationId;
+
+/** Units only one nation has: tank, fighter, helicopter, one more weapon and its special forces. */
+export type NationUnitId =
+  | 'm1a2-abrams' | 'f22-raptor' | 'ah64-apache' | 'b2-spirit' | 'navy-seal'
+  | 't90m-proryv' | 'su57-felon' | 'ka52-alligator' | 'tos1a-solntsepyok' | 'spetsnaz'
+  | 'type-99a' | 'j20-dragon' | 'z10-thunderbolt' | 'phl16-mlrs' | 'sea-dragon'
+  | 'challenger-3' | 'eurofighter-typhoon' | 'aw159-wildcat' | 'ajax' | 'sas-trooper'
+  | 'leclerc-xlr' | 'rafale-f4' | 'tiger-had' | 'caesar-howitzer' | 'legionnaire'
+  | 't54m3' | 'su30mk2v' | 'mi24-hind' | 'bm21-grad' | 'dac-cong';
 
 export type UnitTypeId =
+  | NationUnitId
   | 'rifleman'
   | 'at-soldier'
   | 'recon-vehicle'

@@ -31,6 +31,7 @@ export class Overlay {
   private points: { flag: FlagPole; label: THREE.Sprite }[] = [];
   private flags: FlagPole[] = [];
   private ghost: { type: BuildingTypeId; group: THREE.Group } | null = null;
+  private readonly wallGhosts: THREE.Group[] = [];
   private readonly ghostMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,
@@ -413,6 +414,38 @@ export class Overlay {
     });
   }
 
+  /** Every section of the wall being drawn; those that cannot be built stay red marks on the ground. */
+  private drawWall(at: { tx: number; ty: number } | null): void {
+    let used = 0;
+    if (at)
+      for (const t of this.ctrl.wallPlan(at.tx, at.ty)) {
+        this.ground.rect(t.tx + 0.03, t.ty + 0.03, 0.94, 0.94, t.error ? BAD : OK, 0.45);
+        if (t.error) continue;
+        let g = this.wallGhosts[used];
+        if (!g) {
+          g = this.ghostOf('wall');
+          this.wallGhosts.push(g);
+        }
+        used++;
+        g.visible = true;
+        g.position.set(t.tx + 0.5, this.surface(t.tx + 0.5, t.ty + 0.5), t.ty + 0.5);
+      }
+    this.ghostMat.color.setHex(0xc8ffb0);
+    for (let i = used; i < this.wallGhosts.length; i++) this.wallGhosts[i].visible = false;
+  }
+
+  /** See-through model of a building, added to the scene. */
+  private ghostOf(type: BuildingTypeId): THREE.Group {
+    const group = new THREE.Group();
+    for (const part of buildingModel(type, this.ctrl.human.faction).parts) {
+      const m = new THREE.Mesh(part.geometry, this.ghostMat);
+      m.position.copy(part.origin);
+      group.add(m);
+    }
+    this.group.add(group);
+    return group;
+  }
+
   private drawPlacement(at: { tx: number; ty: number } | null, k: number): void {
     const c = this.ctrl;
     const type = c.placing;
@@ -420,7 +453,8 @@ export class Overlay {
       this.group.remove(this.ghost.group);
       this.ghost = null;
     }
-    if (!type || !at) return;
+    if (type === 'wall' || this.wallGhosts.length) this.drawWall(type === 'wall' ? at : null);
+    if (!type || !at || type === 'wall') return;
     const def = BUILDINGS[type];
     const { tx, ty } = at;
     const ok = !c.world.placementError(c.humanId, type, tx, ty) && c.human.credits >= def.cost;
@@ -439,16 +473,7 @@ export class Overlay {
         const free = ok && c.world.grid.walkable(i, j) && tiles[j * width + i] !== 'ore';
         this.ground.rect(i + 0.03, j + 0.03, 0.94, 0.94, free ? OK : BAD, 0.45);
       }
-    if (!this.ghost) {
-      const group = new THREE.Group();
-      for (const part of buildingModel(type).parts) {
-        const m = new THREE.Mesh(part.geometry, this.ghostMat);
-        m.position.copy(part.origin);
-        group.add(m);
-      }
-      this.group.add(group);
-      this.ghost = { type, group };
-    }
+    if (!this.ghost) this.ghost = { type, group: this.ghostOf(type) };
     this.ghostMat.color.setHex(ok ? 0xc8ffb0 : 0xff9088);
     const facing = c.facingFor(tx, ty);
     const cx = tx + def.w / 2;

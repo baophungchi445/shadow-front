@@ -7,7 +7,7 @@ import type { Model } from './models';
 /** Buildings: heavy industry with armoured legs, chimneys, domes and roller doors. Doors face +X. */
 
 /** Foundation plate of a w × d tiles plot. */
-function plinth(k: Kit, w: number, d = w): void {
+export function plinth(k: Kit, w: number, d = w): void {
   const x = w / 2 - 0.07;
   const z = d / 2 - 0.07;
   const r = (y: number, i: number) => ({ y, x0: -x + i, x1: x - i, z0: -z + i, z1: z - i, c: 0.16 });

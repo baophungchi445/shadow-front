@@ -1,5 +1,6 @@
 import { useApp } from '../stores/appStore';
 import { GRAPHICS_QUALITIES, QUALITY, type GraphicsQuality, type RendererKind } from '../game/render/quality';
+import { gpu } from '../game/gpu';
 import { useT } from '../i18n';
 
 /** 2D / 3D switch and the quality of the active renderer (Settings page and pause menu). */
@@ -7,6 +8,7 @@ export function GraphicsSettings() {
   const { settings, updateSettings } = useApp();
   const t = useT();
   const is3d = settings.renderer === '3d';
+  const chip = is3d ? gpu() : null;
   return (
     <>
       <label className="flex items-center justify-between gap-4">
@@ -25,7 +27,7 @@ export function GraphicsSettings() {
         className="flex items-center justify-between gap-4"
         title={t(
           is3d
-            ? 'Low: no shadows (slow machines). Medium: shadows and flash lights. High: ambient occlusion and glow — needs a dedicated graphics card.'
+            ? 'Low: no shadows (slow machines). Medium: shadows and glow. High: also ambient occlusion and the smoothest edges — needs a dedicated graphics card.'
             : 'Low: few particles, no scorch marks, no anti-aliasing (for slow machines). Anti-aliasing changes apply from the next match.',
         )}
       >
@@ -46,6 +48,18 @@ export function GraphicsSettings() {
           ))}
         </select>
       </label>
+      {chip && (
+        <div className="text-xs opacity-70" data-testid="gpu">
+          {t('Drawn by')}: {chip.name}
+          {chip.integrated && (
+            <p className="mt-1">
+              {t(
+                'This is a graphics chip built into the processor. If your computer also has a graphics card: Windows Settings › System › Display › Graphics, add your browser, choose High performance, then restart the browser.',
+              )}
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }

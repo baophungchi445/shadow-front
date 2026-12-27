@@ -2,15 +2,13 @@ import type { EntityId } from '@shadow-front/shared-types';
 import { BUILDINGS } from '@shadow-front/game-data';
 import type { Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
+import { EdgeScroll } from '../edgeScroll';
 import { Hotkeys } from '../hotkeys';
+import { showScroll } from '../mouseLock';
 import type { SceneSettings } from '../scenes/BattleScene';
 import type { CameraRig } from './camera';
 
 const DRAG_THRESHOLD = 6;
-/** Scroll zone along the screen edges (px): the closer to the edge, the faster. */
-const EDGE = 48;
-/** Over HUD panels only the very edge scrolls, so buttons near it stay usable. */
-const EDGE_HUD = 8;
 
 /** What the input needs to know about the picture on screen. All coordinates are canvas pixels. */
 export interface View {
@@ -25,8 +23,7 @@ export interface View {
 export class BattleInput {
   /** Pointer position on the canvas, or null when it is elsewhere (HUD, outside the window). */
   pointer: { x: number; y: number } | null = null;
-  /** Pointer anywhere in the window, for edge scrolling; null outside it. */
-  private edge: { x: number; y: number; zone: number } | null = null;
+  private readonly edge: EdgeScroll;
   private readonly keys = new Set<string>();
   private readonly hotkeys: Hotkeys;
   private readonly abort = new AbortController();
@@ -58,12 +55,7 @@ export class BattleInput {
     canvas.addEventListener('pointercancel', () => this.cancelDrag(), o);
     canvas.addEventListener('pointerleave', () => (this.pointer = null), o);
     canvas.addEventListener('wheel', (e) => this.onWheel(e), { ...o, passive: false });
-    window.addEventListener(
-      'pointermove',
-      (e) => (this.edge = { ...this.at(e), zone: e.target === canvas ? EDGE : EDGE_HUD }),
-      o,
-    );
-    document.documentElement.addEventListener('pointerleave', () => (this.edge = null), o);
+    this.edge = new EdgeScroll(canvas, this.abort.signal);
     window.addEventListener('keydown', (e) => this.onKeyDown(e), o);
     window.addEventListener('keyup', (e) => this.keys.delete(e.code), o);
     window.addEventListener('blur', () => this.keys.clear(), o);
@@ -96,7 +88,8 @@ export class BattleInput {
     c.sfx.unlock();
     // Take the focus back from HUD fields and keep receiving the drag over HUD panels.
     (document.activeElement as HTMLElement | null)?.blur();
-    this.canvas.setPointerCapture(e.pointerId);
+    // A locked mouse cannot be captured; MouseLock does the same for it.
+    if (!document.pointerLockElement) this.canvas.setPointerCapture(e.pointerId);
     if (e.button === 1) {
       e.preventDefault();
       this.pan = p;
@@ -178,6 +171,11 @@ export class BattleInput {
 
   private onUp(e: PointerEvent): void {
     if (e.button === 1) this.pan = null;
+    if (e.button === 0 && this.ctrl.placing) {
+      this.pointer = this.at(e);
+      const t = this.placementTile();
+      if (t && this.ctrl.releasePlacement(t.tx, t.ty, e.shiftKey)) this.view.marker(t.tx + 0.5, t.ty + 0.5, 0x7fb24a);
+    }
     if (e.button !== 0 || !this.dragStart) return;
     const p = this.at(e);
     const a = this.dragStart;
@@ -285,13 +283,11 @@ export class BattleInput {
     if (k.has('KeyD') || k.has('ArrowRight')) dx++;
     if (k.has('KeyW') || k.has('ArrowUp')) dy--;
     if (k.has('KeyS') || k.has('ArrowDown')) dy++;
-    const m = this.edge;
-    if (this.settings.edgeScroll && m && !this.pan && !this.dragStart && !this.ctrl.paused) {
-      // 0 at the inner border of the zone .. 1 at the screen edge.
-      const near = (d: number) => (d < m.zone ? 0.25 + 0.75 * (1 - Math.max(0, d) / m.zone) : 0);
-      dx += near(this.canvas.clientWidth - 1 - m.x) - near(m.x);
-      dy += near(this.canvas.clientHeight - 1 - m.y) - near(m.y);
-    }
+    const scrolls = this.settings.edgeScroll && !this.pan && !this.dragStart && !this.ctrl.paused;
+    const edge = scrolls ? this.edge.direction() : { dx: 0, dy: 0 };
+    showScroll(edge.dx, edge.dy);
+    dx += edge.dx;
+    dy += edge.dy;
     const speed = this.rig.distance * 0.75 * dt * this.settings.scrollSpeed;
     if (dx || dy) this.rig.panScreen(dx * speed, dy * speed);
 

@@ -120,6 +120,8 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **Support units**: Medic heals 8 HP/s to the most wounded friendly infantry within 3 tiles; Engineer repairs 15 HP/s to vehicles and completed
   buildings within 3 tiles (free).
 - **Faction units** (`UnitDef.faction`, only that faction can produce them): Western Ranger, Eastern MLRS, Pacific Gunship, Desert Light Tank, Iron IFV.
+- **Nation units** (v0.28, `nationUnits.ts`): `UnitDef.replaces` hides the common unit for that nation (`availableTo`); `sharesWith` gives a
+  nation the building and technology of its bloc.
 - **Buildings**: Radar Station (vision 20), Wall (blocks ground units, 50 credits), Missile Launcher (rocket, range 12, splash 1, ground only).
 - **Domination** (`mission: 'domination'`): every owned point gives its team 1 point per second; first team to 1500 wins; annihilation still applies.
 - **Random map** (`mapId: 'random'`, `mapSeed`): 3 themes, obstacles, lakes, ridges, ore, 3 points, 180° symmetry; candidates failing
@@ -215,6 +217,8 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **Destructible terrain** (`World.damageTerrain`, event `terrainDestroyed`): splash impacts damage forest (260) and urban (700) tiles by
   `damage × multiplier × DAMAGE_TABLE[type].building`, falling off to 50% at the edge. Destroyed forest → grass, urban → concrete (both
   walkable); the nav grid version bumps so paths are recomputed. Each World owns a copy of the map tiles.
+- **Mouse** (client, `mouseLock.ts`): Pointer Lock on the match page, a drawn cursor, and every mouse event sent on to the element below it;
+  hover styles use `data-hover`. `edgeScroll.ts` scrolls within 48 px of an edge (8 px over HUD panels), in 3D and 2D.
 - **Building facing** (`Building.facing` 0..3 = +y, +x, −y, −x; `build.facing`; `frontOf`): units leave through the front edge and the
   default rally point is in front. The client rotates the placement with the Retreat key; the AI faces producers toward the map centre.
 - **Avatar** (`Profile.avatar`): one of 8 glyphs (`AVATAR_ICONS`) on one of 8 colours (`AVATAR_COLORS`).

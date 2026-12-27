@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FactionId, MatchConfig } from '@shadow-front/shared-types';
-import { FACTION_IDS, UNITS, UNIT_IDS, availableTo } from '@shadow-front/game-data';
+import { FACTION_IDS, UNITS, UNIT_IDS, availableTo, isNation } from '@shadow-front/game-data';
 import { World } from './world';
 
 const config = (faction: FactionId = 'western'): MatchConfig => ({
@@ -19,8 +19,8 @@ const run = (w: World, n: number) => {
 };
 
 describe('faction-specific units', () => {
-  it('every faction has exactly one signature unit', () => {
-    for (const f of FACTION_IDS) expect(UNIT_IDS.filter((u) => UNITS[u].faction === f)).toHaveLength(1);
+  it('every faction has exactly one signature unit, every nation five', () => {
+    for (const f of FACTION_IDS) expect(UNIT_IDS.filter((u) => UNITS[u].faction === f)).toHaveLength(isNation(f) ? 5 : 1);
   });
 
   it('only the owning faction can produce its signature unit', () => {

@@ -17,10 +17,11 @@ import { WATER_Y, Terrain } from './terrain';
 const HUD_LIFT = 45;
 const HUD_SIDE = 136;
 
-/** Dynamic resolution: lowered a little below ~30 FPS (more would show jagged edges), tried higher again when the frame rate has been steady for a while. */
+/** Dynamic resolution: below ~30 FPS the glow goes first, then a little resolution (more would show jagged edges), tried higher again when the frame rate has been steady for a while. */
 const SLOW_MS = 34;
 const FAST_MS = 21;
-const MIN_SCALE = 0.85;
+/** Slow seconds in a row before the glow is given up. */
+const SLOW_SECONDS = 3;
 
 /** Rebuilding the ground after trees or city blocks fall is not free: at most this often (seconds). */
 const TERRAIN_REFRESH = 3;
@@ -51,7 +52,7 @@ export class Battle3D {
   private terrainWait = 0;
   private daylight = -1;
   private scale = 1;
-  private pace = { ms: 0, frames: 0, steady: 0, retry: 6 };
+  private pace = { ms: 0, frames: 0, steady: 0, slow: 0, retry: 6 };
   private readonly ray = new THREE.Raycaster();
   private readonly v = new THREE.Vector3();
 
@@ -153,7 +154,7 @@ export class Battle3D {
     // Beyond the map there is only the dark of the unexplored.
     this.stage.scene.background = new THREE.Color(0x030405);
     this.entities.glow.setScalar(this.stage.lighting.glow);
-    this.entities.poolLight = 0.1 + 0.16 * (1 - d);
+    this.entities.poolLight = 0.15 + 1.05 * (1 - d);
   }
 
   private readonly loop = (now: number): void => {
@@ -205,17 +206,22 @@ export class Battle3D {
     const avg = p.ms / p.frames;
     p.ms = p.frames = 0;
     p.steady = avg < FAST_MS ? p.steady + 1 : 0;
+    p.slow = avg > SLOW_MS ? p.slow + 1 : 0;
+    // The glow costs far more than sharpness: without it the picture is drawn straight to the screen, still smoothed.
+    if (this.stage.hasPost && this.quality !== 'high' && p.slow) {
+      if (p.slow >= SLOW_SECONDS && this.stage.dropPost()) p.slow = 0;
+      return;
+    }
+    const min = this.stage.minScale;
     let next = this.scale;
-    if (avg > SLOW_MS && this.scale > MIN_SCALE) {
-      next = Math.max(MIN_SCALE, this.scale * 0.88);
+    if (avg > SLOW_MS && this.scale > min) {
+      next = Math.max(min, this.scale * 0.88);
       // The last increase was too much: wait longer before the next try.
       p.retry = Math.min(60, p.retry * 1.5);
     } else if (p.steady >= p.retry && this.scale < 1) {
       next = Math.min(1, this.scale / 0.92);
       p.steady = 0;
     }
-    // Still too slow at the lowest resolution: give up the glow.
-    if (avg > SLOW_MS && this.scale <= MIN_SCALE) this.stage.dropPost();
     if (next === this.scale) return;
     this.scale = next;
     this.stage.setScale(next);
@@ -226,7 +232,7 @@ export class Battle3D {
     this.quality = this.settings.graphicsQuality3d;
     // Judge the new level afresh, from full resolution.
     this.scale = 1;
-    this.pace = { ms: 0, frames: 0, steady: 0, retry: 6 };
+    this.pace = { ms: 0, frames: 0, steady: 0, slow: 0, retry: 6 };
     this.stage.setScale(1);
     this.stage.setQuality(this.quality);
     this.effects.setQuality(QUALITY_SETTINGS[this.quality]);

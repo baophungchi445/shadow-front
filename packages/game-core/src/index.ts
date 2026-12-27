@@ -14,3 +14,4 @@ export { abilityWait, stunnable, wounded } from './systems/abilities';
 export { captureError } from './systems/capture';
 export * from './progression';
 export * from './save';
+export * from './walls';

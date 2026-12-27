@@ -1,4 +1,5 @@
 import type { FactionId, ResearchDef, ResearchId } from '@shadow-front/shared-types';
+import { sharesWith } from './factions';
 
 /** Technologies researched at the Research Center. Effects are applied by game-core (see RESEARCH_EFFECTS). */
 export const RESEARCH: Record<ResearchId, ResearchDef> = {
@@ -36,7 +37,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     name: 'Combat Medkits',
     cost: 1000,
     time: 500,
-    description: 'Western Alliance: infantry gain +25% max HP.',
+    description: 'Western Alliance and USA: infantry gain +25% max HP.',
     faction: 'western',
   },
   'reactive-armor': {
@@ -44,7 +45,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     name: 'Reactive Armor',
     cost: 1400,
     time: 600,
-    description: 'Eastern Legion: heavy-armored units take 15% less damage.',
+    description: 'Eastern Legion, Russia and Vietnam: heavy-armored units take 15% less damage.',
     faction: 'eastern',
   },
   'nano-repair': {
@@ -52,7 +53,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     name: 'Nano Repair',
     cost: 1400,
     time: 600,
-    description: 'Pacific Technology: vehicles and aircraft regenerate 0.5% HP per second.',
+    description: 'Pacific Technology and China: vehicles and aircraft regenerate 0.5% HP per second.',
     faction: 'pacific',
   },
   'turbo-engines': {
@@ -60,7 +61,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     name: 'Turbo Engines',
     cost: 1000,
     time: 500,
-    description: 'Desert Corps: vehicles and artillery move 15% faster.',
+    description: 'Desert Corps and France: vehicles and artillery move 15% faster.',
     faction: 'desert',
   },
   'fortified-structures': {
@@ -68,7 +69,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     name: 'Fortified Structures',
     cost: 1200,
     time: 550,
-    description: 'Iron Republic: all buildings gain +25% max HP.',
+    description: 'Iron Republic and United Kingdom: all buildings gain +25% max HP.',
     faction: 'iron',
   },
 };
@@ -91,6 +92,5 @@ export const RESEARCH_EFFECTS = {
 
 /** True when a commander of `faction` may research `id`. */
 export function researchAvailableTo(id: ResearchId, faction: FactionId): boolean {
-  const f = RESEARCH[id].faction;
-  return !f || f === faction;
+  return sharesWith(faction, RESEARCH[id].faction);
 }

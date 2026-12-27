@@ -124,6 +124,8 @@ export const VI: Record<string, string> = {
 
   // ------------------------------------------------------------ settings
   'Edge scrolling': 'Cuộn khi chuột chạm mép màn hình',
+  'Keep the mouse inside the game': 'Giữ chuột trong màn hình game',
+  'Mouse released: click the battlefield to continue': 'Đã thả chuột: bấm vào chiến trường để chơi tiếp',
   'Camera follows move orders': 'Camera đi theo lệnh di chuyển quân',
   'Camera scroll speed': 'Tốc độ cuộn camera',
   'Show FPS counter': 'Hiện số khung hình (FPS)',
@@ -137,8 +139,11 @@ export const VI: Record<string, string> = {
     'Mô hình từ poly.pizza, đã đổi màu, giảm chi tiết và ghép lại cho game này. Cảm ơn các tác giả!',
   'Battlefield graphics': 'Đồ họa chiến trường',
   '2D (classic, fastest)': '2D (bản cũ, nhẹ nhất)',
-  'Low: no shadows (slow machines). Medium: shadows and flash lights. High: ambient occlusion and glow — needs a dedicated graphics card.':
-    'Thấp: không bóng đổ (máy yếu). Vừa: có bóng đổ và ánh chớp. Cao: thêm đổ bóng khe và quầng sáng — cần card đồ họa rời.',
+  'Low: no shadows (slow machines). Medium: shadows and glow. High: also ambient occlusion and the smoothest edges — needs a dedicated graphics card.':
+    'Thấp: không có bóng đổ (máy yếu). Vừa: có bóng đổ và quầng sáng. Cao: thêm đổ bóng khe và viền mịn nhất — cần card đồ họa rời.',
+  'Drawn by': 'Đang vẽ bằng',
+  'This is a graphics chip built into the processor. If your computer also has a graphics card: Windows Settings › System › Display › Graphics, add your browser, choose High performance, then restart the browser.':
+    'Đây là chip đồ họa tích hợp trong CPU. Nếu máy có card rời: vào Cài đặt Windows › Hệ thống › Màn hình › Đồ họa (System › Display › Graphics), thêm trình duyệt, chọn Hiệu suất cao (High performance), rồi mở lại trình duyệt.',
   '3D graphics are not available on this device: using 2D': 'Máy này không chạy được đồ họa 3D: chuyển sang 2D',
   Low: 'Thấp',
   Medium: 'Vừa',
@@ -176,10 +181,12 @@ export const VI: Record<string, string> = {
   'Mouse wheel': 'Con lăn chuột',
   Zoom: 'Phóng to / thu nhỏ',
   'Game speed 0.5× – 3×': 'Tốc độ game 0,5× – 3×',
+  'Click, click / drag (walls)': 'Bấm 2 đầu / kéo chuột (tường)',
+  'Build a wall from one end to the other': 'Xây tường từ đầu này tới đầu kia',
+  'Place several buildings, carry on a wall': 'Đặt nhiều công trình, xây tiếp tường',
   'Shift + click (placing)': 'Shift + chuột (khi đặt công trình)',
-  'Place several buildings (walls)': 'Đặt nhiều công trình liên tiếp (tường)',
   Esc: 'Esc',
-  'Cancel placement / command / selection': 'Hủy đặt công trình / lệnh / lựa chọn',
+  'Cancel placement / command / selection, release the mouse': 'Hủy đặt công trình / lệnh / lựa chọn, thả chuột',
 
   // ------------------------------------------------------------ army codex / multiplayer
   'Army Codex': 'Sổ tay quân đội',
@@ -187,6 +194,8 @@ export const VI: Record<string, string> = {
   Buildings: 'Công trình',
   'Counter table (damage multiplier)': 'Bảng khắc chế (hệ số sát thương)',
   Factions: 'Các phe',
+  Nations: 'Quốc gia',
+  'Nations and factions': 'Quốc gia và phe',
   Unarmed: 'Không vũ khí',
   'from {name}': 'từ {name}',
   Multiplayer: 'Nhiều người chơi',
@@ -472,6 +481,8 @@ export const VI: Record<string, string> = {
   'Click to cancel last item (refund)': 'Bấm để hủy mục cuối (hoàn tiền)',
   Construction: 'Xây dựng',
   'Placing… right-click / Esc to cancel': 'Đang đặt… chuột phải / Esc để hủy',
+  'Wall ×{n} · {cost} credits — click the other end': 'Tường ×{n} · {cost} tiền — bấm vào đầu kia',
+  'Click one end of the wall, then the other · right-click / Esc to cancel': 'Bấm một đầu tường, rồi bấm đầu kia · chuột phải / Esc để hủy',
   'Placing… {key}: rotate · right-click / Esc to cancel': 'Đang đặt… {key}: xoay · chuột phải / Esc để hủy',
   '{cost} credits, {power} power': '{cost} tiền, {power} điện',
 };

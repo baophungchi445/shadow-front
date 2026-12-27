@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.28.0
+
+- **Six nations** next to the five classic factions: United States, Russia, China, United Kingdom, France and Vietnam. Each has
+  five weapons of its own (30 new units with 30 new abilities): its tank, fighter, helicopter, one signature weapon and its
+  special forces, for example M1A2 Abrams, Su-57, J-20, Challenger 3, Rafale and T-54M3. They replace the common version, except the
+  special forces, which are extra.
+- **Every nation looks different** in 3D: own architecture for every building, own walls and defenses, own uniforms, helmets
+  and rifles, and own vehicles, aircraft, drones and ships also where nations share the same unit type.
+- **National flags** wave over buildings and vehicles and mark the nations in the menus. A captured building keeps its style and
+  hoists the new owner's flag.
+- Nations share the special building and technology of a related faction. AI commanders play nations as well.
+- The simple 2D view draws nations with the common shapes.
+- **The mouse stays in the game** during a match, with a cursor of its own: rest it at any screen edge to scroll there, faster
+  the closer it is. Esc or the menu releases it, a click takes it back; in fullscreen a short Esc only cancels. Can be turned
+  off in the settings. Edge scrolling in 2D now also works at the right and bottom, over the console.
+- **Smoother picture** in 3D: Low draws at full resolution, Medium and High smooth edges twice, High also draws finer than the
+  screen. On a slow graphics chip the glow is dropped before sharpness. The graphics settings show which chip draws the game.
+- **Calmer bases at night**: lamps light the ground without washing it out, and walls no longer glow.
+- **Walls are built from end to end**: click one end, then the other (or drag); the sections in between are built at once, round
+  a corner if needed. The preview shows every section and the console the price. Obstacles are skipped, walls already standing
+  are joined. Shift+click carries on from the last end; right-click or Esc takes the first end back.
+
 ## 0.27.0
 
 - **Saved games**: *Save game* in the pause menu, and *Continue* / *Saved games* in the main menu. A match carries on exactly

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FactionId, MatchConfig } from '@shadow-front/shared-types';
-import { BUILDINGS, FACTION_IDS, RESEARCH, RESEARCH_EFFECTS, RESEARCH_IDS } from '@shadow-front/game-data';
+import { BUILDINGS, FACTION_IDS, RESEARCH, RESEARCH_EFFECTS, RESEARCH_IDS, researchAvailableTo } from '@shadow-front/game-data';
 import { World } from './world';
 
 const config = (faction: FactionId = 'western'): MatchConfig => ({
@@ -21,7 +21,7 @@ const run = (w: World, n: number) => {
 describe('faction technologies', () => {
   it('each faction has exactly one, and others cannot research it', () => {
     for (const f of FACTION_IDS)
-      expect(RESEARCH_IDS.filter((r) => RESEARCH[r].faction === f)).toHaveLength(1);
+      expect(RESEARCH_IDS.filter((r) => RESEARCH[r].faction && researchAvailableTo(r, f))).toHaveLength(1);
     const w = new World(config('western'));
     const hq = w.playerBuildings(0)[0];
     const lab = w.createBuilding(0, 'research-center', hq.tx, hq.ty + 4, true);

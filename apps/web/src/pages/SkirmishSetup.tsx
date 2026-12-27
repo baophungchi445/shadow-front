@@ -15,6 +15,7 @@ import {
   FACTIONS,
   FACTION_IDS,
   MAP_IDS,
+  NATION_IDS,
   PERSONALITIES,
   PLAYER_COLORS,
   SURVIVAL,
@@ -22,12 +23,14 @@ import {
   WEATHER_IDS,
   customMapErrors,
   getMap,
+  isNation,
   toMapDef,
 } from '@shadow-front/game-data';
 import { loadCustomMaps } from '../game/customMaps';
 import { useApp } from '../stores/appStore';
 import { TILE_COLORS } from '../game/render/terrain';
 import { hex } from '../components/Icon';
+import { Flag } from '../components/Flag';
 import { useT } from '../i18n';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'insane'];
@@ -263,7 +266,7 @@ export function SkirmishSetup() {
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_380px] gap-6">
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
             <section>
               <div className="panel-title mb-2">{t('You')}</div>
               <div className="flex gap-2">
@@ -274,17 +277,34 @@ export function SkirmishSetup() {
                   onChange={(e) => setName(e.target.value)}
                 />
                 <select
-                  className="field flex-1"
+                  className="field min-w-0 flex-1"
                   value={faction}
                   onChange={(e) => setFaction(e.target.value as FactionId)}
                 >
-                  {FACTION_IDS.map((f) => (
-                    <option key={f} value={f}>
-                      {t(FACTIONS[f].name)} — {t(FACTIONS[f].style)}
-                    </option>
+                  {([['Nations', NATION_IDS], ['Factions', FACTION_IDS.filter((f) => !isNation(f))]] as const).map(([group, ids]) => (
+                    <optgroup key={group} label={t(group)}>
+                      {ids.map((f) => (
+                        <option key={f} value={f}>
+                          {t(FACTIONS[f].name)} — {t(FACTIONS[f].style)}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
-                <span className="field w-20 text-center text-gray-400">{t('Team 1')}</span>
+                <span className="field w-20 shrink-0 whitespace-nowrap text-center text-gray-400">{t('Team 1')}</span>
+              </div>
+              <div className="mt-2 flex items-center gap-1.5" data-testid="nation-flags">
+                <span className="mr-1 text-xs text-gray-400">{t('Nations')}</span>
+                {NATION_IDS.map((n) => (
+                  <button
+                    key={n}
+                    title={`${t(FACTIONS[n].name)} — ${t(FACTIONS[n].style)}`}
+                    onClick={() => setFaction(n)}
+                    className={`rounded border-2 p-0.5 ${faction === n ? 'border-gray-100' : 'border-transparent hover:border-graphite-500'}`}
+                  >
+                    <Flag faction={n} className="h-6 w-9" />
+                  </button>
+                ))}
               </div>
               <div className="mt-2 flex items-center gap-1.5" data-testid="army-color">
                 <span className="mr-1 text-xs text-gray-400">{t('Army colour')}</span>
@@ -318,7 +338,10 @@ export function SkirmishSetup() {
                     setAis([
                       ...ais,
                       {
-                        faction: FACTION_IDS[(ais.length + 1) % 5],
+                        // Nations face nations; otherwise the next classic faction.
+                        faction: isNation(faction)
+                          ? NATION_IDS[(NATION_IDS.indexOf(faction) + ais.length + 1) % NATION_IDS.length]
+                          : FACTION_IDS[(ais.length + 1) % 5],
                         difficulty: 'normal',
                         personality: 'rush',
                         team: 1,
@@ -332,19 +355,20 @@ export function SkirmishSetup() {
               <div className="flex flex-col gap-2">
                 {ais.map((a, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 rounded-sm"
-                      style={{ background: hex(FACTIONS[a.faction].color) }}
-                    />
+                    <Flag faction={a.faction} />
                     <select
-                      className="field w-44"
+                      className="field w-44 min-w-0 shrink"
                       value={a.faction}
                       onChange={(e) => update(i, { faction: e.target.value as FactionId })}
                     >
-                      {FACTION_IDS.map((f) => (
-                        <option key={f} value={f}>
-                          {t(FACTIONS[f].name)}
-                        </option>
+                      {([['Nations', NATION_IDS], ['Factions', FACTION_IDS.filter((f) => !isNation(f))]] as const).map(([group, ids]) => (
+                        <optgroup key={group} label={t(group)}>
+                          {ids.map((f) => (
+                            <option key={f} value={f}>
+                              {t(FACTIONS[f].name)}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                     <select

@@ -24,6 +24,9 @@ import {
   getMission,
   restoreWorld,
   saveWorld,
+  ownWallAt,
+  planWall,
+  type Tile,
   type WorldState,
   missionTracker,
   type Building,
@@ -161,7 +164,13 @@ export class GameController {
   readonly humanId: PlayerId;
   readonly events = new Emitter<ControllerEvents>();
   selection = new Set<EntityId>();
-  placing: BuildingTypeId | null = null;
+  private placingType: BuildingTypeId | null = null;
+  /** First end of the wall being drawn; the second click (or letting go after a drag) builds up to there. */
+  wallStart: Tile | null = null;
+  /** The mouse button that set the first end is still down. */
+  private wallDrag = false;
+  /** Sections the wall under the pointer would add, for the console. */
+  wallCount = 0;
   /** Front side of the building being placed (0..3, see Building.facing); rotated with the Retreat key. */
   placingFacing = 0;
   commandMode: CommandMode = 'none';
@@ -263,6 +272,18 @@ export class GameController {
         speed: this.speed,
       },
     };
+  }
+
+  /** Building type being placed. */
+  get placing(): BuildingTypeId | null {
+    return this.placingType;
+  }
+
+  set placing(type: BuildingTypeId | null) {
+    this.placingType = type;
+    this.wallStart = null;
+    this.wallDrag = false;
+    this.wallCount = 0;
   }
 
   get human() {
@@ -930,8 +951,60 @@ export class GameController {
     this.commandMode = 'none';
   }
 
+  /** One step back: forgets the first end of a wall, otherwise stops placing. */
   cancelPlacement(): void {
-    this.placing = null;
+    this.placing = this.wallStart ? 'wall' : null;
+  }
+
+  /** The wall from its first end to (tx, ty), or the single section there before the first end is set. */
+  wallPlan(tx: number, ty: number): ReturnType<typeof planWall> {
+    const to = { tx, ty };
+    const plan = planWall(this.world, this.humanId, this.wallStart ?? to, to);
+    this.wallCount = plan.filter((t) => !t.error).length;
+    return plan;
+  }
+
+  /** First click: one end. Second click: builds everything in between. */
+  private clickWall(tx: number, ty: number, keepPlacing: boolean): boolean {
+    if (this.wallStart) return this.buildWall(tx, ty, keepPlacing);
+    const err = this.world.placementError(this.humanId, 'wall', tx, ty);
+    // A new wall may carry on from one that stands.
+    if (err && !ownWallAt(this.world, this.humanId, tx, ty)) {
+      this.message(err, 'warn');
+      this.sfx.play('error');
+      return false;
+    }
+    this.wallStart = { tx, ty };
+    this.wallDrag = true;
+    this.sfx.play('click');
+    return true;
+  }
+
+  private buildWall(tx: number, ty: number, keepPlacing: boolean): boolean {
+    const plan = this.wallPlan(tx, ty);
+    let built = 0;
+    for (const t of plan)
+      if (!t.error && this.world.issue({ type: 'build', player: this.humanId, building: 'wall', tx: t.tx, ty: t.ty }).ok)
+        built++;
+    if (!built) {
+      const err = plan.find((t) => t.error)?.error;
+      if (err) this.message(err, 'warn');
+      this.sfx.play('error');
+      return false;
+    }
+    this.sfx.play('click');
+    this.placing = keepPlacing ? 'wall' : null;
+    // Shift: the next stretch starts where this one ended.
+    if (keepPlacing) this.wallStart = { tx, ty };
+    return true;
+  }
+
+  /** Mouse button up while placing: a wall dragged from one end to the other is built. */
+  releasePlacement(tx: number, ty: number, keepPlacing = false): boolean {
+    const from = this.wallDrag ? this.wallStart : null;
+    this.wallDrag = false;
+    if (!from || (from.tx === tx && from.ty === ty)) return false;
+    return this.buildWall(tx, ty, keepPlacing);
   }
 
   /** Turns the building being placed a quarter turn (its front: exit and default rally side). */
@@ -949,6 +1022,7 @@ export class GameController {
 
   place(tx: number, ty: number, keepPlacing = false): boolean {
     if (!this.placing) return false;
+    if (this.placing === 'wall') return this.clickWall(tx, ty, keepPlacing);
     const ok = this.issue({
       type: 'build',
       player: this.humanId,

@@ -524,7 +524,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'all-factions',
     title: 'Master of Arms',
-    description: 'Win with all five factions.',
+    description: 'Win with five different factions or nations.',
     check: (p) => Object.values(p.stats.factionWins).filter((n) => (n ?? 0) > 0).length >= 5,
   },
 ];

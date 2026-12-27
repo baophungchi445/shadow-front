@@ -1,9 +1,14 @@
 import type * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { BuildingTypeId, UnitTypeId } from '@shadow-front/shared-types';
+import { UNITS, isNation } from '@shadow-front/game-data';
+import type { BuildingTypeId, FactionId, NationId, UnitTypeId } from '@shadow-front/shared-types';
 import { structure } from './structures';
 import { extra, force } from './forces';
 import { vehicle } from './vehicles';
+import { nationStructure } from './nationBuildings';
+import { nationForce } from './nationForces';
+import { nationShared } from './nationShared';
+import { nationSoldier } from './nationSoldiers';
 import modelsUrl from './assets/models.glb?url';
 
 /**
@@ -32,7 +37,19 @@ export interface ModelPart {
   geometry: THREE.BufferGeometry;
 }
 
+/** Top of a flag pole; `turret` = the point the flag turns around with the turret. */
+export interface FlagMount {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  turret?: THREE.Vector3;
+}
+
 export interface Model {
+  /** Name of the model: things with the same key are drawn together. */
+  key: string;
+  flags?: FlagMount[];
   parts: ModelPart[];
   /** Footprint radius (team ring under units). */
   radius: number;
@@ -60,7 +77,7 @@ export function loadModels(): Promise<void> {
         const hips = new Map(parts.filter((p) => p.pivot.startsWith('thigh')).map((p) => [p.pivot.slice(-1), p.origin]));
         for (const p of parts) if (p.pivot.startsWith('shin')) p.origin.sub(hips.get(p.pivot.slice(-1))!);
         const id = node.userData.id as string;
-        const m: Model = { parts, radius: (node.userData.radius as number) ?? 0.5 };
+        const m: Model = { key: id, parts, radius: (node.userData.radius as number) ?? 0.5 };
         models.set(id, m);
       }
     },
@@ -82,7 +99,11 @@ function model(id: string): Model {
 /** Models made in code are built when they are first needed. */
 function made(id: string, build: () => Model | null): Model {
   let m = built.get(id);
-  if (!m) built.set(id, (m = build() ?? model(id)));
+  if (!m) {
+    m = build() ?? model(id);
+    m.key = id;
+    built.set(id, m);
+  }
   return m;
 }
 const built = new Map<string, Model>();
@@ -102,9 +123,19 @@ function armed(m: Model | null): Model | null {
   return m;
 }
 
-export const unitModel = (type: UnitTypeId): Model => made(`u:${type}`, () => armed(vehicle(type) ?? force(type)));
+/** Unit as `faction` builds it: nations have their own vehicles, aircraft, ships and uniforms. */
+export function unitModel(type: UnitTypeId, faction?: FactionId): Model {
+  const own = UNITS[type].faction ?? faction;
+  const n: NationId | null = own && isNation(own) ? own : null;
+  return made(n ? `u:${type}:${n}` : `u:${type}`, () =>
+    armed((n && (nationForce(type) ?? nationSoldier(type, n) ?? nationShared(type, n))) || (vehicle(type) ?? force(type))),
+  );
+}
 /** Models of things that are not units: parachute, transport plane. */
 export const extraModel = (name: Parameters<typeof extra>[0]): Model => made(`x:${name}`, () => extra(name));
-export const buildingModel = (type: BuildingTypeId): Model => made(`b:${type}`, () => structure(type));
+export function buildingModel(type: BuildingTypeId, faction?: FactionId): Model {
+  const n = faction && isNation(faction) ? faction : null;
+  return made(n ? `b:${type}:${n}` : `b:${type}`, () => (n && nationStructure(type, n)) || structure(type));
+}
 /** Scenery with a single part, 1 tile high: pine, rock, crystal, city0…city4. */
 export const propGeometry = (name: string): THREE.BufferGeometry => model(`p:${name}`).parts[0].geometry;

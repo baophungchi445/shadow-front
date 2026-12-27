@@ -106,10 +106,14 @@ export function Sidebar({
       </div>
 
       <div className="console-well flex min-h-0 flex-1 flex-col p-1.5">
-        <div className="panel-title mb-1 truncate">
+        <div className="panel-title mb-1">
           {hud.placing ? (
             <span className="normal-case tracking-normal text-warn-400">
-              {t('Placing… {key}: rotate · right-click / Esc to cancel', { key: rotateKey })}
+              {hud.wall
+                ? t('Wall ×{n} · {cost} credits — click the other end', { n: hud.wall.count, cost: hud.wall.cost })
+                : hud.placing === 'wall'
+                  ? t('Click one end of the wall, then the other · right-click / Esc to cancel')
+                  : t('Placing… {key}: rotate · right-click / Esc to cancel', { key: rotateKey })}
             </span>
           ) : (
             t(TABS.find((x) => x.id === tab)!.label)

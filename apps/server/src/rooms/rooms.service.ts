@@ -13,7 +13,7 @@ import type {
   RoomSummary,
 } from '@shadow-front/shared-types';
 
-const FACTIONS: FactionId[] = ['western', 'eastern', 'pacific', 'desert', 'iron'];
+const FACTIONS: FactionId[] = ['western', 'eastern', 'pacific', 'desert', 'iron', 'usa', 'russia', 'china', 'uk', 'france', 'vietnam'];
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'insane'];
 const PERSONALITIES: Personality[] = ['rush', 'fortress', 'eagle', 'shadow', 'warlord'];
 const MAPS: MapId[] = ['desert-storm', 'urban-conflict'];

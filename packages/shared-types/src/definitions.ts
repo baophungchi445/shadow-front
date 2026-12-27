@@ -115,6 +115,8 @@ export interface UnitDef {
   description: string;
   /** Only this faction can produce the unit (faction-specific roster). */
   faction?: FactionId;
+  /** v0.28: takes the place of this common unit for `faction`. */
+  replaces?: UnitTypeId;
   /** Unit whose model / icon is reused for rendering (placeholder art). */
   look?: UnitTypeId;
   /** Unarmed support: heals / repairs nearby friendlies automatically. */
@@ -179,6 +181,8 @@ export interface BuildingDef {
 
 export interface FactionDef {
   id: FactionId;
+  /** v0.28: nations share the special building and technology of this faction. */
+  bloc?: FactionId;
   name: string;
   style: string;
   color: number;
