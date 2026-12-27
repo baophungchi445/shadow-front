@@ -20,6 +20,7 @@
 - **Sell button** in the sidebar: click it, then your buildings; the one under the pointer is marked and shows what you get for it.
 - **More factories, faster units**: every further Barracks, War Factory, Airfield or Naval Yard makes all of that type 30% faster (up to 5: ×2.2), besides having its own queue. The sidebar shows the speed.
 - **Cleaner selection**: selected units have one soft ring instead of two rings and a jagged rim; aircraft carry theirs with them in the air. Slimmer health bars.
+- **Explored ground stays bright** once your units have been there, also on the minimap. Enemies there still show only while one of yours sees them.
 - **Repair buttons** in the sidebar: *Repair building* turns the mouse into a wrench, *Repair all* repairs everything that is damaged.
 - **New sounds**: twelve weapon sounds instead of five, layered explosions, left / right placement, distance muffling, and engines for tracks, wheels, jets, rotors, drones and ships.
 - **Voices**: units answer when selected and ordered, in the language of their nation when the browser has such a voice (else in English); an announcer reads the most important messages. New *Voice volume* setting.

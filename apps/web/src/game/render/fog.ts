@@ -37,7 +37,7 @@ export class FogLayer {
     const { width, height } = this.world.map;
     const data = ctx.createImageData(width, height);
     for (let i = 0; i < width * height; i++) {
-      const a = vis[i] ? 0 : exp[i] ? 120 : 245;
+      const a = vis[i] || exp[i] ? 0 : 245;
       data.data[i * 4] = 6;
       data.data[i * 4 + 1] = 9;
       data.data[i * 4 + 2] = 12;

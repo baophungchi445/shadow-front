@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * Fog of war for every lit material (v0.19 prototype): a per-tile texture (0 = never seen, 0.5 = explored, 1 = visible)
- * is sampled at the fragment's world position with linear filtering, so the edge of vision is soft. Explored ground
- * is darkened and desaturated, unexplored ground is near black.
+ * Fog of war for every lit material (v0.19 prototype): a per-tile texture (0 = never seen, 1 = seen at some time)
+ * is sampled at the fragment's world position with linear filtering, so the edge is soft. Unexplored ground is near
+ * black; explored ground stays bright for good (enemies out of sight are hidden by the renderers).
  */
 export class FogOfWarLayer {
   readonly texture: THREE.DataTexture;
@@ -47,7 +47,7 @@ export class FogOfWarLayer {
     const d = this.data;
     const l = this.level;
     for (let i = 0; i < d.length; i++) {
-      l[i] += ((visible[i] ? 255 : explored[i] ? 120 : 0) - l[i]) * k;
+      l[i] += ((visible[i] || explored[i] ? 255 : 0) - l[i]) * k;
       d[i] = Math.round(l[i]);
     }
     this.texture.needsUpdate = true;

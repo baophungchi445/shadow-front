@@ -81,7 +81,7 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
       if (vis && exp) {
         const fimg = fctx.createImageData(mw, mh);
         for (let i = 0; i < mw * mh; i++) {
-          fimg.data[i * 4 + 3] = vis[i] ? 0 : exp[i] ? 110 : 235;
+          fimg.data[i * 4 + 3] = vis[i] || exp[i] ? 0 : 235;
         }
         fctx.putImageData(fimg, 0, 0);
         ctx.imageSmoothingEnabled = true;

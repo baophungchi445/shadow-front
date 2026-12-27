@@ -294,6 +294,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 - Per team: `explored` (ever seen) and `visible` (seen now) bitsets, recomputed at 4 Hz from vision radius of units and buildings.
 - Allies share vision.
+- Explored ground is drawn at full brightness for good (v0.30), only unexplored ground is dark.
 - Enemies outside `visible` are not rendered and are not available to the AI.
 
 ## 7. Victory
