@@ -759,7 +759,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     buildTime: 700,
     hp: 2600,
     speed: 0.045,
-    vision: 12,
+    vision: 28,
     radius: 0.9,
     weapon: {
       type: 'missile',

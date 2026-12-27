@@ -91,6 +91,13 @@ describe('aircraft carrier (v0.30)', () => {
     expect(wingOf(w, c).every(jetReady)).toBe(true);
   });
 
+  it('sees as far as its jets reach', () => {
+    const { w } = sea();
+    w.scans.length = 0;
+    w.updateFog();
+    expect(w.isVisibleTo(0, { team: 1, x: 47, y: 24 } as Unit)).toBe(true);
+  });
+
   it('attacks by itself what comes into range, and bombs a spot on the ground', () => {
     const { w, c, foe } = sea();
     const t = foe('patrol-boat', 33, 24);

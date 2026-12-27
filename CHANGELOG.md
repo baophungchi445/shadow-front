@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before).
+- **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before). The ship itself sees 28 tiles far (12 before).
 
 ## 0.32.0
 
