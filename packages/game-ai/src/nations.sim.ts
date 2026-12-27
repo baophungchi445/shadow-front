@@ -1,6 +1,6 @@
 /**
  * Which nation wins how often (v0.31)? Every pair of nations plays the same match twice, once from each corner.
- * SHARD=0/8 plays every eighth match, SEEDS=1,2 repeats with other maps and commanders, ONLY=usa,china limits the nations,
+ * SHARD=0/8 plays every eighth match, SEEDS=1,2 repeats with other maps and commanders, ONLY=usa,china limits the nations (with PAIR=1 to matches between these),
  * MINUTES=30 ends undecided matches. Prints `@ nationA nationB winner seconds map personality powersA powersB` per match,
  * `! nation power uses` per commander power, then `% nation type dealt spent` per kind of unit: worth of the enemy things it destroyed, and what it cost.
  */
@@ -21,7 +21,7 @@ it('nations against each other', () => {
   for (const seed of env('SEEDS', '1').split(',').map(Number))
     for (const a of NATION_IDS)
       for (const b of NATION_IDS) {
-        if (a === b || (!only.includes(a) && !only.includes(b)) || n++ % of !== shard) continue;
+        if (a === b || (!only.includes(a) && !only.includes(b)) || (process.env.PAIR && (!only.includes(a) || !only.includes(b))) || n++ % of !== shard) continue;
         // The same setting for a against b and b against a.
         const pair = NATION_IDS.indexOf(a) + NATION_IDS.indexOf(b) + seed;
         const mapId = MAPS[pair % MAPS.length];

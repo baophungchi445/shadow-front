@@ -179,7 +179,7 @@ describe('AI commander adapts in a match (v0.17)', () => {
     expect(wanted()).toBe(false);
     seen.air = 2;
     expect(wanted()).toBe(true);
-    for (let i = 0; i < 2; i++) world.createUnit(0, 'sam-vehicle', hq.x + 5, hq.y + i);
+    world.createUnit(0, 'sam-vehicle', hq.x + 5, hq.y);
     expect(wanted()).toBe(false);
   });
 

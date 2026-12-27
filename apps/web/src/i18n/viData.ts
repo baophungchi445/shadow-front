@@ -37,8 +37,8 @@ export const VI_DATA: Record<string, string> = {
   'Recon Drone': 'Drone trinh sát',
   'Unarmed drone with very large vision radius.': 'Drone không vũ khí, tầm nhìn rất rộng.',
   Sniper: 'Lính bắn tỉa',
-  'Long-range marksman. Picks off infantry from far away; useless against armor.':
-    'Xạ thủ tầm xa. Hạ bộ binh từ rất xa; vô dụng với xe bọc thép.',
+  'Long-range marksman. Fells most infantry with one shot from far away; useless against armor.':
+    'Xạ thủ tầm xa. Một phát hạ gần hết các loại bộ binh từ rất xa; vô dụng với xe bọc thép.',
   Medic: 'Quân y',
   'Unarmed. Heals nearby wounded infantry.': 'Không vũ khí. Chữa bộ binh bị thương ở gần.',
   Engineer: 'Công binh',

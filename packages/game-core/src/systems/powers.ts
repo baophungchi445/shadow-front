@@ -243,6 +243,11 @@ export function airlift(world: World, pid: PlayerId, at: { x: number; y: number 
   if (strike.blasts.length) world.strikes.push(strike);
 }
 
+/** v0.32: a strike that belongs to the story of a campaign mission. */
+export function storyStrike(world: World, pid: PlayerId, power: 'cruise-missile' | 'thermobaric-barrage', at: { x: number; y: number }, blasts: number): void {
+  world.strikes.push(plan(world, world.players[pid], power, { ...POWERS[power].levels[0], count: blasts }, at.x, at.y));
+}
+
 // ---------------------------------------------------------------- every tick
 
 /** Charges every power whose building stands, and lets the strikes under way hit. */

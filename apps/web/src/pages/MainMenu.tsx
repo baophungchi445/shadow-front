@@ -54,6 +54,7 @@ export function MainMenu() {
     { label: 'Play', sub: 'Skirmish or Survival vs AI', action: () => go('skirmish'), primary: !last },
     { label: 'Campaign', sub: 'Tutorial and story missions', action: () => go('campaign') },
     { label: 'Play online', sub: 'With friends, together or against each other', action: () => go('online') },
+    { label: 'Replays', sub: 'Watch your matches again', action: () => go('replays') },
     { label: 'Profile', sub: 'Level, statistics, achievements', action: () => go('profile') },
     { label: 'Army', sub: 'Units, buildings & factions', action: () => go('army') },
     { label: 'Map editor', sub: 'Draw your own battlefield', action: () => go('editor') },

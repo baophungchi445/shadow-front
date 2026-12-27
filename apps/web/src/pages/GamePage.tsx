@@ -2,8 +2,9 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { MatchConfig } from '@shadow-front/shared-types';
 import { TICK_RATE } from '@shadow-front/game-data';
 import { MouseLock } from '../game/mouseLock';
-import { GameController, type MatchState } from '../game/GameController';
+import { GameController, type MatchResult, type MatchState } from '../game/GameController';
 import { dropAutosave, writeSave } from '../game/saves';
+import { writeReplay, type Replay } from '../game/replays';
 import { snapshotHud } from '../game/hudModel';
 import { useApp } from '../stores/appStore';
 import { keyLabel } from '../game/keybinds';
@@ -30,6 +31,28 @@ const ThreeGame = lazy(() => import('../game/ThreeGame').then((m) => ({ default:
 
 /** Match time between automatic saves. */
 const AUTOSAVE_TICKS = 2 * 60 * TICK_RATE;
+
+/** v0.32: the finished match, to be watched again. */
+function replayOf(c: GameController, r: MatchResult): Replay | null {
+  const log = c.recording();
+  if (!log) return null;
+  const playedAt = Date.now();
+  return {
+    info: {
+      id: `replay-${playedAt}`,
+      playedAt,
+      mapName: r.mapName,
+      mission: r.mission,
+      campaignMission: r.campaignMission,
+      online: r.online,
+      victory: r.victory,
+      sec: r.durationSec,
+      seat: c.seat,
+      players: c.world.players.map(({ name, faction, team, color, raider }) => ({ name, faction, team, color, raider })),
+    },
+    log,
+  };
+}
 
 export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchState | null }) {
   const [net] = useState(() => useOnline.getState().match);
@@ -110,8 +133,10 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
     const offMsg = controller.events.on('message', (m) => pushToast(m));
     const offOver = controller.events.on('gameOver', (r) => {
       dropAutosave(controller.config.seed).catch(() => {});
+      const replay = replayOf(controller, r);
+      if (replay) writeReplay(replay).catch((e) => console.warn('The replay could not be kept', e));
       // Let the final explosions play before switching screens.
-      setTimeout(() => finishMatch(r), 2500);
+      setTimeout(() => finishMatch(r, replay), 2500);
       pushToast({ text: r.victory ? 'VICTORY' : 'DEFEAT', tone: r.victory ? 'info' : 'alert' });
     });
     const timer = setInterval(() => setHud(snapshotHud(controller)), 100);

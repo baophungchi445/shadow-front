@@ -87,7 +87,7 @@ export class BattleScene extends Phaser.Scene {
     this.overlay = this.add.graphics().setDepth(40000);
     this.smokeLayer = this.add.graphics().setDepth(30000);
     this.fx = new Effects(this);
-    this.fog = new FogLayer(this, world, this.ctrl.team);
+    this.fog = new FogLayer(this, world, () => this.ctrl.team);
     this.weather = new WeatherLayer(this, world);
     for (const pt of world.points) {
       const s = worldToScreen(pt.x, pt.y);
@@ -494,9 +494,16 @@ export class BattleScene extends Phaser.Scene {
     return this.ctrl.world.players[owner]?.color ?? 0xffffff;
   }
 
+  /** Side shown last: a replay can change it. */
+  private shownTeam: number | null = null;
+
   private syncViews(): void {
     const world = this.ctrl.world;
     const team = this.ctrl.team;
+    if (team !== this.shownTeam) {
+      this.shownTeam = team;
+      for (const [id, v] of this.buildingViews) v.seen = this.ctrl.scouted.has(id);
+    }
     const tick = world.tick;
     for (const e of world.entities.values()) {
       if (e.dead) continue;
@@ -744,7 +751,7 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(1.5, color, alpha * 0.6);
       g.strokeEllipse(s.x, s.y, r * 45, r * 22);
     };
-    const zone = c.campaign?.zone?.(world, c.humanId);
+    const zone = c.campaign?.zone?.(world, c.seat);
     if (zone) target(zone.x, zone.y, zone.radius, 0xffd04a, 0.7, o); // above the fog: it is where to go
     for (const m of c.marks) {
       const age = (performance.now() - m.time) / 1000;

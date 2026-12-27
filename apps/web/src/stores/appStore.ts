@@ -3,6 +3,7 @@ import { FACTIONS, UNITS } from '@shadow-front/game-data';
 import type { MatchConfig } from '@shadow-front/shared-types';
 import type { MatchResult, MatchState } from '../game/GameController';
 import { readSave } from '../game/saves';
+import type { Replay } from '../game/replays';
 import type { Formation } from '@shadow-front/shared-types';
 import { DEFAULT_KEYS, sanitizeKeys, type HotkeyAction } from '../game/keybinds';
 import { FORMATIONS } from '../game/formations';
@@ -35,7 +36,9 @@ export type Screen =
   | 'online'
   | 'editor'
   | 'game'
-  | 'results';
+  | 'results'
+  | 'replays'
+  | 'replay';
 
 export interface Settings {
   edgeScroll: boolean;
@@ -199,6 +202,11 @@ interface AppState {
   /** State to carry on from when `match` is a saved game. */
   saved: MatchState | null;
   result: MatchResult | null;
+  /** v0.32: the match just played, or the one being watched. */
+  replay: Replay | null;
+  /** Where closing the replay leads. */
+  replayBack: Screen;
+  watchReplay: (replay: Replay, back: Screen) => void;
   settings: Settings;
   completedMissions: string[];
   profile: Profile;
@@ -215,7 +223,7 @@ interface AppState {
   startOnline: (match: MatchConfig) => void;
   /** Carries on with a saved game; false when it cannot be read. */
   resumeMatch: (id: string) => Promise<boolean>;
-  finishMatch: (result: MatchResult) => void;
+  finishMatch: (result: MatchResult, replay?: Replay | null) => void;
   updateSettings: (patch: Partial<Settings>) => void;
 }
 
@@ -232,6 +240,9 @@ export const useApp = create<AppState>((set, get) => ({
   match: null,
   saved: null,
   result: null,
+  replay: null,
+  replayBack: 'replays',
+  watchReplay: (replay, replayBack) => set({ replay, replayBack, screen: 'replay' }),
   settings: loadSettings(),
   completedMissions: loadCampaign(),
   profile: loadProfile(),
@@ -273,7 +284,7 @@ export const useApp = create<AppState>((set, get) => ({
       return false;
     }
   },
-  finishMatch: (result) => {
+  finishMatch: (result, replay = null) => {
     let completedMissions = get().completedMissions;
     if (result.victory && result.campaignMission && !completedMissions.includes(result.campaignMission)) {
       completedMissions = [...completedMissions, result.campaignMission];
@@ -305,6 +316,7 @@ export const useApp = create<AppState>((set, get) => ({
         })),
       },
       result,
+      replay,
       screen: 'results',
     });
   },

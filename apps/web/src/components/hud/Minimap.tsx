@@ -112,7 +112,7 @@ export function Minimap({ controller, size = W }: { controller: GameController; 
         ctx.globalAlpha = 1;
       }
       // Where the campaign mission wants the player to go.
-      const zone = controller.campaign?.zone?.(world, controller.humanId);
+      const zone = controller.campaign?.zone?.(world, controller.seat);
       if (zone) {
         ctx.strokeStyle = `rgba(255,208,74,${0.65 + 0.35 * Math.sin(now / 250)})`;
         ctx.lineWidth = 1.8 / k;

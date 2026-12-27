@@ -656,7 +656,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
             title: s.title,
             hint: s.hint,
             done: c.objectives!.done[i],
-            progress: c.objectives!.done[i] ? null : (s.progress?.(w, pid) ?? null),
+            progress: c.objectives!.done[i] ? null : (s.progress?.(w, c.seat) ?? null),
           })),
         }
       : null,

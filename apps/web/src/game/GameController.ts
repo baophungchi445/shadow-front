@@ -18,13 +18,14 @@ import type {
 import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, UNIT_IDS, UNITS } from '@shadow-front/game-data';
 import { canEscort, bridgeAt,
   TutorialTracker,
-  World,
+  type World,
   abilityWait,
   wounded,
   powerCharge,
   powerLevel,
   type Strike,
   getMission,
+  SPECTATOR,
   type MissionDef,
   restoreWorld,
   saveWorld,
@@ -40,10 +41,17 @@ import { canEscort, bridgeAt,
   type Unit,
 } from '@shadow-front/game-core';
 import {
-  AICommander,
+  type AICommander,
+  CHECK_EVERY,
   HASH_EVERY,
   TICKS_PER_TURN,
+  Playback,
+  Recorder,
+  applyOrder,
   applyTurn,
+  playTick,
+  startMatch,
+  type ReplayLog,
   restoreAIs,
   saveAIs,
   worldHash,
@@ -66,6 +74,8 @@ export const MARKS: Record<MarkKind, { color: number; icon: string; text: string
 export const MARK_MS = 8000;
 
 export const GAME_SPEEDS = [0.5, 1, 2, 3] as const;
+/** v0.32: while watching a replay. */
+export const REPLAY_SPEEDS = [0.5, 1, 2, 4, 8, 16] as const;
 
 /** Veterancy rank names (index = rank). */
 export const RANK_NAMES = ['Recruit', 'Veteran', 'Elite', 'Heroic'] as const;
@@ -146,6 +156,15 @@ export interface MatchState {
     camera: { x: number; y: number } | null;
     speed: number;
   };
+  /** v0.32: the match so far, for its replay (missing in older saves: they have none). */
+  replay?: ReplayLog | null;
+}
+
+/** v0.32: a replay as the page showing it keeps it, across the controllers made by jumping back. */
+export interface ReplaySource {
+  log: ReplayLog;
+  /** The match at certain ticks, collected while watching, to jump back to. */
+  snapshots: Map<number, MatchState>;
 }
 
 type Listener<T> = (payload: T) => void;
@@ -202,7 +221,18 @@ export class GameController {
   readonly scouted: Map<EntityId, LastSeen> = new Map();
   /** Point the camera looks at, written by the renderer. */
   cameraAt: { x: number; y: number } | null = null;
-  readonly humanId: PlayerId;
+  /** Slot of the player at this machine (in a replay: of the one who recorded it). */
+  readonly seat: PlayerId;
+  /** The player whose side is shown; differs from `seat` only in a replay. */
+  humanId: PlayerId;
+  /** v0.32: replay without fog of war. */
+  private seesAll = false;
+  private readonly recorder: Recorder | null = null;
+  readonly playback: Playback | null = null;
+  /** Tick a replay is hurrying to. */
+  seekTo: number | null = null;
+  /** The replay has reached its end. */
+  ended = false;
   readonly events = new Emitter<ControllerEvents>();
   selection = new Set<EntityId>();
   private placingType: BuildingTypeId | null = null;
@@ -266,27 +296,26 @@ export class GameController {
     saved?: MatchState | null,
     /** v0.30: the network side of an online match. */
     readonly net: OnlineMatch | null = null,
+    /** v0.32: the match is not played but watched. */
+    readonly replay: ReplaySource | null = null,
   ) {
     // React may build the controller twice from the same state.
     const s = saved ? structuredClone(saved) : null;
-    this.world = s ? restoreWorld(config, s.world) : new World(config);
-    this.humanId =
+    this.seat =
+      replay?.log.seat ??
       net?.seat ??
       Math.max(
         0,
         config.slots.findIndex((s) => s.kind === 'human'),
       );
-    // v0.17: campaign missions that start differently (e.g. a convoy without a base) set the world up first.
-    if (!s) getMission(config.campaignMission)?.setup?.(this.world, this.humanId);
-    // The Survival wave attacker is driven by the simulation's wave system, not an AI Commander,
-    // and the tutorial outpost is passive (its units only defend themselves).
-    this.ais = s
-      ? restoreAIs(this.world, s.ais)
-      : config.mission === 'tutorial' || getMission(config.campaignMission)?.passive
-        ? []
-        : this.world.players
-            .filter((p) => p.isAI && !p.raider)
-            .map((p) => new AICommander(this.world, p.id, { remembered: config.aiMemory }));
+    this.humanId = this.seat;
+    if (s) {
+      this.world = restoreWorld(config, s.world);
+      this.ais = restoreAIs(this.world, s.ais);
+    } else ({ world: this.world, ais: this.ais } = startMatch(config, this.seat));
+    if (replay) this.playback = new Playback(replay.log, this.world.tick);
+    // A match saved by an older version has no beginning to show.
+    else if (!s || s.replay) this.recorder = new Recorder(config, this.seat, s?.replay ?? undefined);
     const mission = getMission(config.campaignMission);
     this.campaign = mission ?? null;
     this.objectives = mission
@@ -294,6 +323,8 @@ export class GameController {
       : config.mission === 'tutorial'
         ? new TutorialTracker()
         : null;
+    // It asks for selections and camera moves, which are not part of a replay.
+    if (replay && config.mission === 'tutorial') this.objectives = null;
     this.objectivesTitle = mission?.title ?? 'Tutorial';
     if (!s) return;
     const p = s.player;
@@ -319,7 +350,7 @@ export class GameController {
 
   /** The match can be saved until it is decided. */
   get saveable(): boolean {
-    return !this.net && !this.finished && this.world.winningTeam === null;
+    return !this.net && !this.replay && !this.finished && this.world.winningTeam === null;
   }
 
   /** The match right now; shares its objects with it, so it must be copied or stored before the next tick. */
@@ -336,6 +367,7 @@ export class GameController {
         camera: this.cameraAt,
         speed: this.speed,
       },
+      replay: this.recorder?.log ?? null,
     };
   }
 
@@ -355,18 +387,20 @@ export class GameController {
     return this.world.players[this.humanId];
   }
 
+  /** Whose eyes the battlefield is seen with. */
   get team() {
-    return this.human.team;
+    return this.seesAll ? SPECTATOR : this.human.team;
   }
 
   /** Advances the fixed-timestep simulation. Returns interpolation alpha in [0, 1). */
   update(dtMs: number): number {
     if (this.paused || this.finished) return 0;
     if (this.net) return this.updateOnline(this.net, dtMs);
+    if (this.replay && this.hurry()) return 0;
     this.accumulator += Math.min(dtMs, 250) * this.speed;
     let steps = 0;
     const maxSteps = 8 * Math.ceil(this.speed);
-    while (this.accumulator >= TICK_MS && steps < maxSteps) {
+    while (this.accumulator >= TICK_MS && steps < maxSteps && !this.ended) {
       this.tick();
       this.accumulator -= TICK_MS;
       steps++;
@@ -377,10 +411,62 @@ export class GameController {
 
   private tick(): void {
     this.beforeTick?.();
-    for (const ai of this.ais) ai.update();
-    this.world.step();
-    if (this.world.winningTeam === null) this.campaign?.script?.(this.world, this.humanId);
-    this.handleEvents(this.world.drainEvents());
+    if (this.replay) this.replayOrders(this.replay);
+    this.recorder?.tick(this.world);
+    this.handleEvents(playTick(this.world, this.ais, this.seat, this.campaign));
+    if (this.replay && (this.world.winningTeam !== null || this.world.tick >= this.replay.log.end)) {
+      this.playback?.check(this.world);
+      this.ended = true;
+      this.seekTo = null;
+    }
+  }
+
+  // ------------------------------------------------------------------ replay
+
+  /** The match as it was played, once it is over. */
+  recording(): ReplayLog | null {
+    return this.recorder && this.finished ? this.recorder.log : null;
+  }
+
+  private replayOrders(r: ReplaySource): void {
+    const { tick } = this.world;
+    if (tick % CHECK_EVERY === 0 && !r.snapshots.has(tick)) r.snapshots.set(tick, structuredClone(this.save()));
+    this.playback?.before(this.world, this.ais);
+  }
+
+  /** Plays towards `seekTo` as fast as the machine can; false when there is nothing to hurry for. */
+  private hurry(): boolean {
+    if (this.seekTo === null) return false;
+    const until = performance.now() + 30;
+    this.catchingUp = true;
+    while (this.seekTo !== null && this.world.tick < this.seekTo && performance.now() < until) {
+      this.tick();
+      this.updateObjectives();
+    }
+    this.catchingUp = false;
+    this.renderEvents = [];
+    this.accumulator = 0;
+    if (this.seekTo !== null && this.world.tick >= this.seekTo) this.seekTo = null;
+    return true;
+  }
+
+  /** The player whose side is shown, or null while everything is. */
+  get view(): PlayerId | null {
+    return this.seesAll ? null : this.humanId;
+  }
+
+  /** Shows a replay from the side of a player, or without fog (null). */
+  setView(player: PlayerId | null): void {
+    if (!this.replay || player === this.view) return;
+    this.seesAll = player === null;
+    if (player !== null) this.humanId = player;
+    this.selection.clear();
+    this.alerts = [];
+    this.scouted.clear();
+    // What this side has seen before is not known; take everything that stands where it has been.
+    for (const b of this.world.buildings())
+      if (b.team !== this.team && this.world.fog.isExplored(this.team, Math.floor(b.x), Math.floor(b.y)))
+        this.scouted.set(b.id, { b, progress: b.progress, complete: b.complete, turret: b.turretFacing });
   }
 
   /** Ticks still to play before the online match is up to date (0 while it runs normally). */
@@ -426,7 +512,9 @@ export class GameController {
     if (this.world.tick % TICKS_PER_TURN === 0) {
       const n = this.world.tick / TICKS_PER_TURN;
       if (n % HASH_EVERY === 0) net.sendHash(n, worldHash(this.world));
-      applyTurn(this.world, this.ais, net.turn(n), (o, r) => {
+      const turn = net.turn(n);
+      for (const o of turn?.orders ?? []) this.recorder?.order(this.world, o);
+      applyTurn(this.world, this.ais, turn, (o, r) => {
         if (o.type === 'seat' && o.player !== this.humanId) {
           const name = this.world.players[o.player].name;
           this.message(o.ai ? `${name} is gone: the computer takes command` : `${name} is back in command`, o.ai ? 'warn' : 'info');
@@ -492,14 +580,16 @@ export class GameController {
   private updateObjectives(): void {
     const o = this.objectives;
     if (!o || o.finished || this.finished) return;
-    const failure = this.campaign?.failed?.(this.world, this.humanId);
+    const failure = this.campaign?.failed?.(this.world, this.seat);
+    // A replay ends when the match did.
+    if (failure && this.replay) return;
     if (failure && this.world.winningTeam === null) {
       this.failure = failure;
       this.message(failure, 'alert');
-      this.world.finish(this.world.players.find((p) => p.team !== this.team)!.team);
+      this.finish(this.world.players.find((p) => p.team !== this.team)!.team);
       return;
     }
-    const done = o.update(this.world, this.humanId, { selectedOwnUnits: this.selectedOwnUnits().length });
+    const done = o.update(this.world, this.seat, { selectedOwnUnits: this.selectedOwnUnits().length });
     if (!done.length) return;
     const next = o.current;
     const last = done[done.length - 1].title;
@@ -512,7 +602,13 @@ export class GameController {
       'info',
     );
     this.sfx.play('built');
-    if (o.finished && this.world.scripted) this.world.finish(this.team);
+    if (o.finished && this.world.scripted && !this.replay) this.finish(this.team);
+  }
+
+  /** The mission decides the match. */
+  private finish(team: number): void {
+    this.recorder?.order(this.world, { type: 'finish', team });
+    this.world.finish(team);
   }
 
   private handleEvents(events: GameEvent[]): void {
@@ -740,7 +836,9 @@ export class GameController {
           this.message(`Wave ${e.wave}: ${e.count} hostiles entering the area`, 'warn');
           break;
         case 'gameOver':
+          if (this.replay) break;
           this.finished = true;
+          this.recorder?.close(this.world);
           this.net?.over();
           this.events.emit('gameOver', this.result());
           break;
@@ -829,8 +927,8 @@ export class GameController {
 
   surrender(): void {
     if (this.net) return this.net.send({ type: 'surrender', player: this.humanId });
-    for (const e of [...this.world.playerBuildings(this.humanId), ...this.world.playerUnits(this.humanId)])
-      this.world.destroy(e);
+    this.recorder?.order(this.world, { type: 'surrender', player: this.humanId });
+    applyOrder(this.world, this.ais, { type: 'surrender', player: this.humanId });
   }
 
   message(text: string, tone: 'info' | 'warn' | 'alert' = 'info'): void {
@@ -868,7 +966,11 @@ export class GameController {
 
   /** Online the order goes to the server and comes back in a turn; here only what is certain to fail is refused at once. */
   private give(cmd: Command): CommandResult {
-    if (!this.net) return this.world.issue(cmd);
+    if (this.replay) return { ok: false, reason: 'This is a replay' };
+    if (!this.net) {
+      this.recorder?.order(this.world, cmd);
+      return this.world.issue(cmd);
+    }
     if (cmd.type === 'build') {
       const reason =
         this.human.credits < BUILDINGS[cmd.building].cost
@@ -881,6 +983,7 @@ export class GameController {
   }
 
   private issue(cmd: Command): boolean {
+    if (this.replay) return false;
     const r = this.give(cmd);
     if (!r.ok) {
       this.message(r.reason, 'warn');
@@ -1405,8 +1508,9 @@ export class GameController {
   /** Cycles through GAME_SPEEDS (dir = +1 faster, -1 slower). */
   stepSpeed(dir: 1 | -1): void {
     if (this.net) return;
-    const i = GAME_SPEEDS.indexOf(this.speed as (typeof GAME_SPEEDS)[number]);
-    const next = GAME_SPEEDS[Math.max(0, Math.min(GAME_SPEEDS.length - 1, (i < 0 ? 1 : i) + dir))];
+    const speeds: readonly number[] = this.replay ? REPLAY_SPEEDS : GAME_SPEEDS;
+    const i = speeds.indexOf(this.speed);
+    const next = speeds[Math.max(0, Math.min(speeds.length - 1, (i < 0 ? 1 : i) + dir))];
     this.speed = next;
     this.message(`Game speed ×${next}`);
   }

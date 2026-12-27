@@ -182,6 +182,7 @@ export class Battle3D {
       this.terrainWait = TERRAIN_REFRESH;
       this.terrain.refresh(world.map);
     }
+    this.entities.viewTeam = c.team;
     this.fow.update(world.fog.visibleGrid(c.team), world.fog.exploredGrid(c.team), Math.min(1, dt * 7));
 
     this.input.update(dt);

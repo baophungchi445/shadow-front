@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { CAMPAIGNS, chapterOf, missionUnlocked } from '@shadow-front/game-core';
 import { getMap } from '@shadow-front/game-data';
+import type { FactionId } from '@shadow-front/shared-types';
+import { Flag } from '../components/Flag';
 import { useApp } from '../stores/appStore';
 import { useT } from '../i18n';
 
@@ -25,11 +27,12 @@ export function CampaignPage() {
               {CAMPAIGNS.map((c) => (
                 <button
                   key={c.id}
-                  className={`btn px-5 py-1.5 font-display text-lg font-bold tracking-widest ${c === chapter ? 'btn-primary' : ''}`}
+                  className={`btn flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 font-display text-base font-bold tracking-wider ${c === chapter ? 'btn-primary' : ''}`}
                   onClick={() => setSelected(firstOpen(c))}
                   data-testid={`campaign-${c.id}`}
                 >
-                  {t(c.title)}{' '}
+                  {c.missions !== CAMPAIGNS[0].missions && <Flag faction={c.id as FactionId} />}
+                  {t(c.title)}
                   <span className="text-xs text-gray-400">
                     {c.missions.filter((m) => completedMissions.includes(m.id)).length}/{c.missions.length}
                   </span>
@@ -37,7 +40,7 @@ export function CampaignPage() {
               ))}
             </div>
           </div>
-          <button className="btn" onClick={() => go('menu')}>
+          <button className="btn shrink-0 whitespace-nowrap" onClick={() => go('menu')}>
             {t('◀ Back')}
           </button>
         </div>

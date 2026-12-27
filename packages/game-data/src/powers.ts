@@ -178,9 +178,9 @@ export const POWERS: Record<PowerId, PowerDef> = {
     description: 'USA. A salvo of cruise missiles, each at its own spot in an explored area. Missile defenses can stop them one by one.',
     branch: 'nation',
     levels: [
-      { cost: 0, note: '5 missiles', cooldown: 240 * S, radius: 4.5, count: 5 },
-      { cost: 1, note: '7 missiles', cooldown: 230 * S, radius: 5, count: 7 },
-      { cost: 2, note: '9 missiles', cooldown: 210 * S, radius: 5.5, count: 9 },
+      { cost: 0, note: '5 missiles', cooldown: 240 * S, radius: 3, count: 5 },
+      { cost: 1, note: '7 missiles', cooldown: 230 * S, radius: 3.4, count: 7 },
+      { cost: 2, note: '9 missiles', cooldown: 210 * S, radius: 3.8, count: 9 },
     ],
   },
   'thermobaric-barrage': {
@@ -315,10 +315,10 @@ export const STRIKE_WEAPONS: Record<Exclude<StrikePowerId, 'paradrop' | 'sas-rai
   'missile-strike': { type: 'artillery', damage: 2400, splash: 5, ...GROUND },
   'cruise-missile': { type: 'artillery', damage: 900, splash: 1.8, ...GROUND },
   icbm: { type: 'artillery', damage: 1500, splash: 4, ...GROUND },
-  'tomahawk-salvo': { type: 'artillery', damage: 420, splash: 1.7, ...GROUND },
+  'tomahawk-salvo': { type: 'artillery', damage: 430, splash: 1.7, ...GROUND },
   'thermobaric-barrage': { type: 'artillery', damage: 72, splash: 1.8, burn: { dps: 14, seconds: 6 }, ...GROUND },
-  'hypersonic-missile': { type: 'artillery', damage: 1200, splash: 2.8, ...GROUND },
-  'guided-bombs': { type: 'artillery', damage: 410, splash: 0.9, ...GROUND },
+  'hypersonic-missile': { type: 'artillery', damage: 900, splash: 2.8, ...GROUND },
+  'guided-bombs': { type: 'artillery', damage: 370, splash: 0.9, ...GROUND },
 };
 
 /** Interceptors needed to stop one incoming missile or warhead (bombs and paratroopers cannot be intercepted). */

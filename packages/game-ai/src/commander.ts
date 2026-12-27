@@ -751,11 +751,11 @@ export class AICommander {
       const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
       return this.pers.unitWeights[type] && have < 4 && this.army().length >= 6 && this.rnd() < 0.3 ? 100 : -1;
     }
-    // Anti-air vehicles go with the army once enemy aircraft have been seen: the more, the more of them.
+    // Anti-air vehicles go with the army once enemy aircraft have been seen: one or two, three against an air force.
     if (type === 'sam-vehicle') {
       const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
-      const want = this.seenArmor.air < 1 ? 0 : Math.min(4, 1 + Math.floor(this.seenArmor.air / 2));
-      return have < want && this.army().length >= 3 && this.rnd() < 0.5 ? 100 : -1;
+      const want = this.seenArmor.air < 1 ? 0 : Math.min(this.adapt.has('air') ? 3 : 2, 1 + Math.floor(this.seenArmor.air / 4));
+      return have < want && this.army().length >= 4 + have * 8 && this.rnd() < 0.3 ? 100 : -1;
     }
     // Pure anti-air (Fighter Jet) only once enemy aircraft have been seen.
     if (def.weapon && !def.weapon.canTargetGround && this.seenArmor.air < 2) return -1;
@@ -770,6 +770,12 @@ export class AICommander {
       const have = this.world.playerUnits(this.playerId).some((u) => u.type === type);
       if (have || this.army().length < 8) return -1;
       return this.rnd() < 0.2 ? 100 : -1;
+    }
+    // Marksmen only answer infantry, and a few of them see all there is to shoot (v0.32).
+    if (type === 'sniper') {
+      const have = this.world.playerUnits(this.playerId).filter((u) => u.type === type).length;
+      if (have >= 3 || have * 6 >= this.army().length || this.seenArmor.infantry < 3) return -1;
+      s += 1.5;
     }
     if (def.support) {
       // At most a couple of medics / engineers, and only once there is an army to support.
@@ -801,7 +807,7 @@ export class AICommander {
     // v0.17: answers to the opponent's play style.
     const wpn = def.weapon;
     if (wpn) {
-      if (this.adapt.has('turtle') && (def.category === 'artillery' || wpn.range >= 9)) s += 3;
+      if (this.adapt.has('turtle') && (def.category === 'artillery' || (wpn.range >= 9 && wpn.type !== 'bullet'))) s += 3;
       if (this.adapt.has('air') && wpn.canTargetAir) s += 3;
       if (this.adapt.has('rush') && this.world.tick < 9 * 1200 && (wpn.type === 'bullet' || wpn.type === 'rocket'))
         s += 1;

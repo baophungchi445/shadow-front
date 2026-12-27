@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { World } from './world';
 import { CAMPAIGN, CAMPAIGNS, CONVOY_HOLD_TICKS, CONVOY_SITE, chapterOf, getMission, missionTracker, missionUnlocked } from './missions';
 import { VIETNAM } from './missionsVietnam';
+import { CHINA, RUSSIA, USA } from './missionsNations';
+import { captureBuilding } from './systems/capture';
 import { restoreWorld, saveWorld } from './save';
 
 describe('campaign', () => {
@@ -183,7 +185,7 @@ describe('campaign', () => {
   });
 });
 
-describe('Vietnam campaign (v0.30)', () => {
+describe('campaigns of the nations (v0.30, v0.32)', () => {
   const start = (id: string, seed = 1) => {
     const m = getMission(id)!;
     const w = new World(m.config('T', seed));
@@ -200,14 +202,14 @@ describe('Vietnam campaign (v0.30)', () => {
   const foes = (w: World, type: string) => w.buildings().filter((b) => b.owner !== 0 && b.type === type);
 
   it('is a campaign of its own: its first mission is open, the others follow', () => {
-    expect(CAMPAIGNS.map((c) => c.id)).toEqual(['shadow-front', 'vietnam']);
+    expect(CAMPAIGNS.map((c) => c.id)).toEqual(['shadow-front', 'vietnam', 'usa', 'russia', 'china']);
     expect(missionUnlocked(VIETNAM[0].id, [])).toBe(true);
     expect(missionUnlocked(VIETNAM[1].id, CAMPAIGN.map((m) => m.id))).toBe(false);
     expect(missionUnlocked(VIETNAM[1].id, [VIETNAM[0].id])).toBe(true);
     expect(chapterOf(VIETNAM[2].id)?.id).toBe('vietnam');
   });
 
-  it.each(VIETNAM.map((m) => m.id))('%s starts, is neither won nor lost, and can be saved', (id) => {
+  it.each([...VIETNAM, ...USA, ...RUSSIA, ...CHINA].map((m) => m.id))('%s starts, is neither won nor lost, and can be saved', (id) => {
     const { m, w, run, done } = start(id);
     for (let i = 0; i < 100; i++) {
       run(1);
@@ -282,6 +284,92 @@ describe('Vietnam campaign (v0.30)', () => {
     expect(w.strikes.length).toBeLessThanOrEqual(n);
     for (const b of foes(w, 'headquarters')) w.destroy(b);
     expect(done()).toEqual(['hq']);
+  });
+
+  it('Lost Crew: found in time, then brought home', () => {
+    const { m, w, run, done } = start('us-lost-crew');
+    const late = start('us-lost-crew');
+    late.run(20 * 60 * 5 + 1);
+    expect(late.m.failed!(late.w, 0)).toMatch(/there first/);
+    const at = m.zone!(w, 0)!;
+    Object.assign(w.playerUnits(0)[0], { x: at.x, y: at.y });
+    run(20);
+    expect(done()).toEqual(['reach']);
+    const crew = w.playerUnits(0).filter((u) => u.type === 'engineer');
+    expect(crew).toHaveLength(3);
+    for (const b of foes(w, 'sam-site')) w.destroy(b);
+    expect(done()).toEqual(['sam']);
+    const home = m.zone!(w, 0)!;
+    for (const u of crew.slice(0, 2)) Object.assign(u, { x: home.x, y: home.y });
+    expect(done()).toEqual(['home']);
+  });
+
+  it('Dust Storm: the silo never fires by itself, and must be gone in time', () => {
+    const { m, w, run } = start('us-dust-storm');
+    run(20 * 30);
+    expect(w.players[1].powers['missile-strike']).toBe(0);
+    w.tick = 20 * 60 * 15 + 1;
+    expect(m.failed!(w, 0)).toMatch(/launched/);
+    for (const b of foes(w, 'missile-silo')) w.destroy(b);
+    expect(m.failed!(w, 0)).toBeNull();
+  });
+
+  it('The Iron Ring: lost with the garrison, which joins once it is reached', () => {
+    const { m, w, run, done } = start('ru-iron-ring');
+    const ally = w.players.find((p) => p.id !== 0 && p.team === 0)!.id;
+    const n = w.playerUnits(0).length;
+    for (const u of w.playerUnits(0).slice(0, 5)) Object.assign(u, { x: 31, y: 34.5 });
+    run(40);
+    expect(done()).toEqual(['relieve']);
+    expect(w.playerUnits(0).length).toBeGreaterThan(n);
+    for (const b of w.playerBuildings(ally)) w.destroy(b);
+    expect(m.failed!(w, 0)).toMatch(/garrison/);
+  });
+
+  it('Hammer Blow: the barrage falls while all squares are held', () => {
+    const { w, run } = start('ru-hammer-blow');
+    const barrages = () => w.strikes.filter((s) => s.power === 'thermobaric-barrage').length;
+    run(20);
+    expect(barrages()).toBe(0);
+    for (const p of w.points) Object.assign(p, { team: 0, player: 0 });
+    run(20);
+    expect(barrages()).toBe(1);
+  });
+
+  it('Rocket Rain: rockets fall on the port until the batteries are silent', () => {
+    const { w, run, done } = start('cn-rocket-rain');
+    run(20 * 36);
+    expect(w.strikes.some((s) => s.power === 'cruise-missile' && s.team !== 0)).toBe(true);
+    for (const b of foes(w, 'howitzer')) w.destroy(b);
+    expect(done()).toEqual(['batteries']);
+    run(20 * 15);
+    const n = w.missionMarks.get('shot');
+    run(20 * 100);
+    expect(w.missionMarks.get('shot')).toBe(n);
+  });
+
+  it('The Long Voyage: transports sail two at a time', () => {
+    const { m, w, run } = start('cn-long-voyage');
+    const cargo = () => w.playerUnits(0).filter((u) => u.type === 'landing-craft');
+    expect(cargo()).toHaveLength(2);
+    const port = m.zone!(w, 0)!;
+    for (const u of cargo()) Object.assign(u, { x: port.x, y: port.y });
+    run(1);
+    expect(w.missionMarks.get('delivered')).toBe(2);
+    for (const u of cargo()) w.destroy(u);
+    run(20 * 71);
+    expect(cargo().length).toBe(2);
+    expect(m.failed!(w, 0)).toBeNull();
+  });
+
+  it('Three Keys: captured stations count, and the third switches the fortress off', () => {
+    const { w, run, done } = start('cn-three-keys');
+    const stations = foes(w, 'radar-station');
+    expect(stations).toHaveLength(3);
+    for (const b of stations) captureBuilding(w, b, 0);
+    run(40);
+    expect(done()).toEqual(['keys']);
+    expect(foes(w, 'howitzer').every((b) => w.isStunned(b))).toBe(true);
   });
 
   it('is only over when the mission says so, or when nothing of the player is left', () => {

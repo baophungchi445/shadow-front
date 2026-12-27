@@ -39,7 +39,7 @@ import {
   type Rng,
 } from '@shadow-front/game-data';
 import { tileOf, NavGrid, type Nav, type WaterNav } from './grid';
-import { FogOfWar } from './fog';
+import { FogOfWar, SPECTATOR } from './fog';
 import { SpatialHash } from './spatial';
 import type {
   Building,
@@ -669,7 +669,7 @@ export class World {
   }
 
   isVisibleTo(team: TeamId, e: Entity): boolean {
-    if (e.team === team) return true;
+    if (e.team === team || team === SPECTATOR) return true;
     if (e.kind === 'unit' && e.def.submarine && !this.subDetected(team, e)) return false;
     if (
       e.kind === 'unit' &&

@@ -3,6 +3,7 @@ import type { MatchConfig, PlayerId } from '@shadow-front/shared-types';
 import { DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
 import type { World } from './world';
 import { VIETNAM } from './missionsVietnam';
+import { CHINA, RUSSIA, USA } from './missionsNations';
 import { ObjectiveTracker, TUTORIAL_STEPS, tutorialConfig, type TutorialStep } from './tutorial';
 
 /** A campaign mission: briefing, fixed match setup and objectives. Winning the match completes the mission. */
@@ -444,6 +445,9 @@ export const CAMPAIGN: MissionDef[] = [
 export const CAMPAIGNS: { id: string; title: string; missions: MissionDef[] }[] = [
   { id: 'shadow-front', title: 'Shadow Front', missions: CAMPAIGN },
   { id: 'vietnam', title: 'Vietnam', missions: VIETNAM },
+  { id: 'usa', title: 'USA', missions: USA },
+  { id: 'russia', title: 'Russia', missions: RUSSIA },
+  { id: 'china', title: 'China', missions: CHINA },
 ];
 
 /** The campaign a mission belongs to. */

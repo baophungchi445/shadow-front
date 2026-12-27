@@ -154,8 +154,8 @@ HUD clicks not reaching the battlefield, pause stopping the simulation, surrende
   Hard Warlords on 5 symmetric maps, ships built / lost on 3 sea maps.
 - `nations.sim.ts` (v0.31): every nation against every other from both corners, win rate and what each unit destroyed for its price.
   One pass is 30 matches (`SEEDS=1`); one nation's rate is only good to about ±9 points after 120 matches of its own, so compare
-  several hundred (`SEEDS=1,2,…`, split over processes with `SHARD=0/15` …; `MAPS=` limits the maps). Last result (480 matches, v0.32
-  corners): USA 43, Russia 52, China 56, United Kingdom 50, France 53, Vietnam 47%. China still beats the USA in 72% of their matches.
+  several hundred (`SEEDS=1,2,…`, split over processes with `SHARD=0/15` …; `MAPS=` limits the maps). Last result (240 matches, v0.32):
+  USA 55, Russia 46, China 55, United Kingdom 50, France 49, Vietnam 45%; USA against China 51% (40 matches, `ONLY=usa,china PAIR=1`).
   `*kamikaze-drone` is the free Drone Swarm power; bought drones destroy about 0.6 times their price.
 - `game-core/fairness.test.ts` (v0.32): opposite corners dig the same ore, earn the same and see equally far. The AI in the
   south-east corner still wins about 57% of the decided matches; equal armies without AI are even, so the rest is in the commander.

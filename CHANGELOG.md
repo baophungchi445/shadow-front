@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0
+
+- **Watch the replay**: *Watch the replay* after a match, or *Replays* in the main menu (the last 20 matches are kept in this browser). Pause, fast-forward, jump to any minute, and look at the battle through the eyes of any commander or with everything visible. A replay is a small file: the match is played again from the recorded orders.
+- **Three new campaigns**, three missions each, open from the start. **USA**: *Lost Crew* (find a helicopter crew behind the lines), *Beachhead* (land tanks, set up a base, hold it), *Dust Storm* (15 minutes to destroy a missile silo). **Russia**: *The Winter Line* (nine attacks from all sides), *The Iron Ring* (relieve a surrounded garrison), *Hammer Blow* (hold three squares and rockets shell the enemy base). **China**: *Rocket Rain* (artillery duel across a river), *The Long Voyage* (escort eight transports past submarines), *Three Keys* (capture radar stations and switch a fortress off).
+- **Balance**: the Sniper fells most infantry with one shot (105 damage, before 70) and fires a little faster; the Mobile SAM costs 750 (before 900). AI commanders keep at most three Snipers, and buy fewer Mobile SAMs. The USA against China is even now: Tomahawks land closer together and hit harder, the Hypersonic Missile does 25% less damage.
+- Troops board a ship from a little further away, so nobody is left waiting on the beach.
+- Fixed: an error when leaving a match while the 3D view was still being prepared.
+
 ## 0.30.0
 
 - **Radar Station shows the whole map** for its team while it has enough power. Without power, stunned or destroyed, the fog returns.

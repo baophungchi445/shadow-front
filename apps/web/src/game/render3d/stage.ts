@@ -288,10 +288,16 @@ export class Stage {
   async prepare(): Promise<void> {
     // Shaders depend on where they draw to.
     this.renderer.setRenderTarget(this.composer?.renderTarget1 ?? null);
-    const ready = this.renderer.compileAsync(this.scene, this.camera);
+    const ready = this.renderer.compileAsync(this.scene, this.camera).then(() => {
+      this.compiling = null;
+    });
+    this.compiling = ready;
     this.renderer.setRenderTarget(null);
     await Promise.race([ready, new Promise((r) => setTimeout(r, 12000))]);
   }
+
+  /** Shaders still being built: three.js looks at the materials until they are, so nothing may be freed before. */
+  private compiling: Promise<void> | null = null;
 
   private frame = 0;
 
@@ -359,6 +365,13 @@ export class Stage {
 
   /** Frees the GPU resources and removes the canvas. */
   dispose(): void {
+    this.renderer.domElement.remove();
+    this.host.querySelector('.grade')?.remove();
+    if (this.compiling) void this.compiling.then(() => this.free());
+    else this.free();
+  }
+
+  private free(): void {
     this.composer?.dispose();
     this.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -372,8 +385,6 @@ export class Stage {
     this.renderer.dispose();
     // The browser keeps only a few WebGL contexts alive: give this one back now.
     this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
-    this.host.querySelector('.grade')?.remove();
   }
 
   render(): void {

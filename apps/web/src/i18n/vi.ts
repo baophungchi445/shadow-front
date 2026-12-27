@@ -1,4 +1,5 @@
 import { VI_DATA } from './viData';
+import { VI_NATIONS } from './viNations';
 
 /** Vietnamese UI strings, keyed by the English text. */
 export const VI: Record<string, string> = {
@@ -626,6 +627,10 @@ export const VI_PATTERNS: [RegExp, string][] = [
   [/^Spawn (\d+) needs a free 3×3 area of open ground \(no ore, not at the edge\)$/, 'Điểm xuất phát $1 cần ô trống 3×3 trên đất trống (không quặng, không sát mép)'],
   [/^Spawns (\d+) and (\d+) are too close$/, 'Điểm xuất phát $1 và $2 quá gần nhau'],
   [/^Strategic point (\d+) must be on open ground$/, 'Điểm chiến lược $1 phải ở trên đất trống'],
+  [/^Counter-attack (\d+) from the south$/, 'Đợt phản công $1 từ phía nam'],
+  [/^Attack (\d+) of (\d+) from the (.+)$/, 'Đợt tấn công $1/$2 từ hướng $3'],
+  [/^Transports (\d+) and (\d+) of 8 are ready in the west$/, 'Tàu vận tải $1 và $2 trong 8 tàu đã sẵn sàng ở phía tây'],
+  [/^Key (\d+) of 3 is ours: reinforcements are coming through the forest$/, 'Đã có chìa khóa $1/3: quân tiếp viện đang băng rừng tới'],
   [/^Raid (\d+) of (\d+): (\d+) aircraft$/, 'Đợt không kích $1/$2: $3 máy bay'],
   [/^(.+) is gone: the computer takes command$/, '$1 đã mất kết nối: máy cầm quân thay'],
   [/^(.+): attack here!$/, '$1: đánh chỗ này!'],
@@ -767,4 +772,31 @@ Object.assign(VI, {
   'No warships to escort with': 'Không có tàu chiến để hộ tống',
 });
 
-Object.assign(VI, VI_DATA);
+/** v0.32: replays. */
+Object.assign(VI, {
+  Replays: 'Xem lại trận',
+  'Watch your matches again': 'Xem lại các trận đã đánh',
+  'Your last {n} finished matches. Watch them from any side, or without fog.':
+    '{n} trận gần nhất đã đánh xong. Xem từ phía của bất kỳ bên nào, hoặc xem hết không có sương mù.',
+  'No replays yet: finish a match first.': 'Chưa có trận nào: hãy đánh xong một trận trước.',
+  'This replay could not be loaded.': 'Không mở được trận này.',
+  'This replay could not be deleted.': 'Không xóa được trận này.',
+  Online: 'Trực tuyến',
+  '▶ Watch': '▶ Xem',
+  '▶ Watch the replay': '▶ Xem lại trận này',
+  'Watch from the side of': 'Xem từ phía',
+  'Everything (no fog)': 'Toàn bộ (không sương mù)',
+  'Close the replay': 'Đóng',
+  'This match was played with another version of the game: from {time} on the replay may show a different battle.':
+    'Trận này được chơi ở phiên bản khác của game: từ {time} trở đi diễn biến có thể không còn giống trận thật.',
+  '▶ Play': '▶ Chạy',
+  '❚❚ Pause': '❚❚ Dừng',
+  '↺ From the start': '↺ Từ đầu',
+  Speed: 'Tốc độ',
+  'Going to {time}…': 'Đang tua tới {time}…',
+  'End of the replay': 'Hết trận',
+  'Time in the match': 'Thời điểm trong trận',
+  'This is a replay': 'Đây là trận xem lại',
+});
+
+Object.assign(VI, VI_DATA, VI_NATIONS);

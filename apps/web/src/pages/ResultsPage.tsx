@@ -9,7 +9,7 @@ import { useOnline } from '../game/online';
 import { AI_TACTIC_TEXT } from '../game/GameController';
 
 export function ResultsPage() {
-  const { result, match, go, startMatch, lastProgress } = useApp();
+  const { result, match, go, startMatch, lastProgress, replay, watchReplay } = useApp();
   const t = useT();
   if (!result) return null;
   const mission = getMission(result.campaignMission ?? undefined);
@@ -193,6 +193,11 @@ export function ResultsPage() {
           >
             {t('Main menu')}
           </button>
+          {replay && (
+            <button className="btn" onClick={() => watchReplay(replay, 'results')} data-testid="watch-replay">
+              {t('▶ Watch the replay')}
+            </button>
+          )}
           {result.online ? (
             <button className="btn btn-primary" onClick={() => go('online')} data-testid="back-to-room">
               {t('Back to the room')}

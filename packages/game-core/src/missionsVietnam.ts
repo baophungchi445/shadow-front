@@ -1,106 +1,12 @@
-import { hypot } from '@shadow-front/game-data';
-import type { BuildingTypeId, MatchConfig, MatchSlot, PlayerId, UnitTypeId } from '@shadow-front/shared-types';
-import { BALANCE, BUILDINGS, DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
+import type { BuildingTypeId, PlayerId, UnitTypeId } from '@shadow-front/shared-types';
 import type { MissionDef } from './missions';
-import type { Building, Unit } from './types';
+import { SEC, add, build, centre, clearStart, config, count, dist, foeOf, legion, many, march, once, pointHeld, say, troops } from './missionKit';
 import { airlift } from './systems/powers';
 import type { World } from './world';
 
 /*
  * v0.30: the Vietnam campaign. A made-up story of today: the Shadow Legion lands and the people's army throws it out again.
- * These missions decide themselves when they are won or lost (`scripted`), and a `script` runs after every tick.
  */
-
-const SEC = 20;
-type Spot = { x: number; y: number };
-
-const dist = (a: Spot, b: Spot) => hypot(a.x - b.x, a.y - b.y);
-const foeOf = (w: World, pid: PlayerId) => w.players.find((p) => p.team !== w.players[pid].team)!.id;
-const pointHeld = (w: World, pid: PlayerId, name: string) => w.points.some((p) => p.name === name && p.team === w.players[pid].team);
-
-/** True the first time it is asked for `key`. */
-function once(w: World, key: string): boolean {
-  if (w.missionMarks.has(key)) return false;
-  w.missionMarks.set(key, w.tick);
-  return true;
-}
-const count = (w: World, key: string) => w.missionMarks.get(key) ?? 0;
-const add = (w: World, key: string, n: number) => w.missionMarks.set(key, count(w, key) + n);
-
-/** A radio message, shown once. */
-function say(w: World, text: string): void {
-  if (once(w, `say:${text}`)) w.emit({ type: 'radio', text });
-}
-
-/** Puts a finished building on the free ground nearest to (x, y). */
-function build(w: World, pid: PlayerId, type: BuildingTypeId, x: number, y: number): Building {
-  const d = BUILDINGS[type];
-  const free = (tx: number, ty: number) => {
-    for (let j = ty - 1; j <= ty + d.h; j++)
-      for (let i = tx - 1; i <= tx + d.w; i++) {
-        const inside = i >= tx && i < tx + d.w && j >= ty && j < ty + d.h;
-        if (!w.grid.inBounds(i, j)) return false;
-        if (inside && (!w.grid.walkable(i, j) || w.map.tiles[w.grid.index(i, j)] === 'ore')) return false;
-        // A way round every building.
-        if (!inside && w.grid.occupantAt(i, j)) return false;
-      }
-    return !d.needsWater || w.shoreWater(tx, ty, d.w, d.h) >= BALANCE.shoreWaterTiles;
-  };
-  for (let r = 0; r < 16; r++)
-    for (let ty = y - r; ty <= y + r; ty++)
-      for (let tx = x - r; tx <= x + r; tx++)
-        if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) === r && free(tx, ty)) return w.createBuilding(pid, type, tx, ty, true);
-  throw new Error(`No room for ${type} at ${x},${y}`);
-}
-
-/** Creates troops around (x, y). `guard`: they stay there and an AI commander does not call them away. */
-function troops(w: World, pid: PlayerId, types: UnitTypeId[], at: Spot, guard = false): Unit[] {
-  const spots = w.grid.spreadTiles(Math.floor(at.x), Math.floor(at.y), types.length);
-  return types.map((type, i) => {
-    const u = w.createUnit(pid, type, (spots[i]?.x ?? at.x) + 0.5, (spots[i]?.y ?? at.y) + 0.5);
-    if (guard) {
-      u.guard = true;
-      w.issue({ type: 'hold', player: pid, units: [u.id] });
-    }
-    return u;
-  });
-}
-
-const many = (type: UnitTypeId, n: number) => Array<UnitTypeId>(n).fill(type);
-const march = (w: World, units: Unit[], to: Spot) => {
-  if (units.length) w.issue({ type: 'move', player: units[0].owner, units: units.map((u) => u.id), x: to.x, y: to.y, attackMove: true });
-};
-
-/** Takes away the standard start of a player. */
-function clearStart(w: World, pid: PlayerId): void {
-  for (const b of w.playerBuildings(pid)) w.removeBuilding(b);
-  for (const u of w.playerUnits(pid)) w.retire(u);
-}
-
-/** Middle of a group. */
-function centre(units: Unit[]): Spot {
-  return { x: units.reduce((s, u) => s + u.x, 0) / units.length, y: units.reduce((s, u) => s + u.y, 0) / units.length };
-}
-
-const legion = (name: string, extra: Partial<MatchSlot> = {}): MatchSlot => ({
-  kind: 'ai',
-  name,
-  faction: 'iron',
-  team: 1,
-  difficulty: 'normal',
-  personality: 'warlord',
-  ...extra,
-});
-
-const config = (id: string, m: Omit<MatchConfig, 'seed' | 'slots' | 'mission'>, others: MatchSlot[]) => (name: string, seed: number): MatchConfig => ({
-  mission: 'annihilation',
-  unitCap: DEFAULT_UNIT_CAP,
-  scripted: true,
-  campaignMission: id,
-  ...m,
-  seed,
-  slots: [{ kind: 'human', name, faction: 'vietnam', team: 0 }, ...others],
-});
 
 // ---------------------------------------------------------------- 1 · Night Raid
 
@@ -147,7 +53,7 @@ const nightRaid: MissionDef = {
   ],
   ordered: true,
   passive: true,
-  config: config('vn-night-raid', { mapId: 'forest-warfare', startingCredits: 0, dayTime: 'night' }, [legion('Shadow Legion')]),
+  config: config('vietnam', 'vn-night-raid', { mapId: 'forest-warfare', startingCredits: 0, dayTime: 'night' }, [legion('Shadow Legion')]),
   zone: (w, pid) =>
     left(w, pid, 'radar-station')
       ? { ...RAID.camp, radius: 4 }
@@ -233,7 +139,7 @@ const supplyRoad: MissionDef = {
   ],
   ordered: false,
   passive: true,
-  config: config('vn-supply-road', { mapId: 'highland-pass', startingCredits: 0, dayTime: 'night', weather: 'rain' }, [legion('Shadow Legion')]),
+  config: config('vietnam', 'vn-supply-road', { mapId: 'highland-pass', startingCredits: 0, dayTime: 'night', weather: 'rain' }, [legion('Shadow Legion')]),
   zone: () => ROAD.depot,
   failed: (w, pid) => (trucks(w, pid).length + count(w, 'delivered') < ROAD.needed ? 'Too many trucks were lost' : null),
   setup: (w, pid) => {
@@ -320,7 +226,7 @@ const cityNights: MissionDef = {
   ],
   ordered: false,
   passive: true,
-  config: config('vn-city-nights', { mapId: 'urban-conflict', startingCredits: 5000, dayTime: 'night' }, [legion('Legion Air Wing')]),
+  config: config('vietnam', 'vn-city-nights', { mapId: 'urban-conflict', startingCredits: 5000, dayTime: 'night' }, [legion('Legion Air Wing')]),
   zone: () => null,
   failed: (w, pid) =>
     plants(w, pid).filter((b) => b.complete).length < CITY.min
@@ -393,7 +299,7 @@ const seaWolf: MissionDef = {
     },
   ],
   ordered: true,
-  config: config('vn-sea-wolf', { mapId: 'strait-crossing', startingCredits: 9000 }, [
+  config: config('vietnam', 'vn-sea-wolf', { mapId: 'strait-crossing', startingCredits: 9000 }, [
     legion('Landing Force', { faction: 'pacific', personality: 'warlord' }),
   ]),
   zone: (w, pid) => {
@@ -459,7 +365,7 @@ const theValley: MissionDef = {
     },
   ],
   ordered: false,
-  config: config('vn-valley', { mapId: 'highland-pass', startingCredits: 12000, dayTime: 'cycle' }, [
+  config: config('vietnam', 'vn-valley', { mapId: 'highland-pass', startingCredits: 12000, dayTime: 'cycle' }, [
     legion('Highland Division', { faction: 'vietnam', team: 0, difficulty: 'hard', personality: 'warlord' }),
     legion('Shadow Legion', { personality: 'fortress', difficulty: 'easy' }),
   ]),

@@ -12,11 +12,12 @@ export class FogLayer {
   private readonly tex: Phaser.Textures.CanvasTexture;
   private readonly outer: Phaser.GameObjects.Container;
   private lastVersion = -1;
+  private lastTeam: TeamId | null = null;
 
   constructor(
     scene: Phaser.Scene,
     private readonly world: World,
-    private readonly team: TeamId,
+    private readonly teamOf: () => TeamId,
   ) {
     const { width, height } = world.map;
     const key = `fog-${Date.now()}`;
@@ -28,10 +29,12 @@ export class FogLayer {
   }
 
   update(): void {
-    if (this.world.fog.version === this.lastVersion) return;
+    const team = this.teamOf();
+    if (this.world.fog.version === this.lastVersion && team === this.lastTeam) return;
+    this.lastTeam = team;
     this.lastVersion = this.world.fog.version;
-    const vis = this.world.fog.visibleGrid(this.team);
-    const exp = this.world.fog.exploredGrid(this.team);
+    const vis = this.world.fog.visibleGrid(team);
+    const exp = this.world.fog.exploredGrid(team);
     if (!vis || !exp) return;
     const ctx = this.tex.getContext();
     const { width, height } = this.world.map;

@@ -109,12 +109,19 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - Missions unlock in order: 1 Boot Camp (tutorial, Desert Storm) → 2 Hold the River (Survival 6 waves, River Crossing) →
   3 Iron Fist (2v2 decapitation with an AI ally, Urban Conflict) → 4 Highland Siege (1v1 annihilation, Highland Pass).
   Progress is stored per browser (`shadow-front.campaign`).
-- **Several campaigns** (v0.30): `CAMPAIGNS`; missions unlock in order inside each. The Vietnam campaign is in `missionsVietnam.ts`. With `MatchConfig.scripted`
+- **Several campaigns** (v0.30): `CAMPAIGNS`; missions unlock in order inside each. The Vietnam campaign is in `missionsVietnam.ts`, those of the USA, Russia and China (v0.32) in `missionsNations.ts`, shared helpers in `missionKit.ts`. With `MatchConfig.scripted`
   the mission alone decides: won when all objectives are complete, lost when `failed` gives a reason (or nothing of the player is left).
   `script` runs after every tick and must be deterministic; it keeps its state in `World.missionMarks`, which is saved. `passive`: no AI commander.
   `zone` is the marked circle, `TutorialStep.progress` the counter in the panel, the `radio` event a message.
-- `packages/game-ai/src/vietnam.sim.ts` plays every mission with simple players:
-  `MISSION=vn-night-raid SEEDS=1,2 npx vitest run -c vitest.sim.config.ts vietnam`.
+- `packages/game-ai/src/campaign.sim.ts` plays every mission with simple players:
+  `MISSION=vn-night-raid SEEDS=1,2 npx vitest run -c vitest.sim.config.ts campaign`.
+
+## 5h-2. Replays (v0.32)
+
+- `game-ai/replay.ts`: `Recorder` keeps the match settings, every order with its tick and a hash of the world every 1200 ticks; `Playback` feeds the orders
+  into a new match and reports in `differs` when a hash is not the same. AI commanders are not recorded: they decide the same again.
+  A replay therefore only fits the game version (and rules) it was recorded with.
+- `apps/web/src/game/replays.ts` stores the last 20 in IndexedDB. The team `SPECTATOR` sees everything.
 
 ## 5i. v0.6 additions
 
@@ -123,7 +130,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
   Not counted as a lost building.
 - **Veterancy**: XP = cost of destroyed enemies (buildings 50%); ranks at 1× / 2.5× / 5× the unit's own cost → Veteran / Elite / Heroic,
   +10% damage and +10% max HP per rank; Heroic regenerates 1% max HP per second. Defensive buildings do not gain ranks.
-- **Sniper** (Barracks, 350): range 9 and 70 damage per shot (two shots kill a Rifleman); ineffective vs armor and cannot hit aircraft.
+- **Sniper** (Barracks, 350): range 9 and 105 damage per shot (one shot kills a Rifleman, v0.32); ineffective vs armor and cannot hit aircraft.
 - **Support units**: Medic heals 8 HP/s to the most wounded friendly infantry within 3 tiles; Engineer repairs 15 HP/s to vehicles and completed
   buildings within 3 tiles (free).
 - **Faction units** (`UnitDef.faction`, only that faction can produce them): Western Ranger, Eastern MLRS, Pacific Gunship, Desert Light Tank, Iron IFV.

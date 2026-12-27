@@ -34,6 +34,8 @@ export class Hotkeys {
       return;
     }
     const action = actionFor(this.settings.keybinds, e.code);
+    // A replay is only watched.
+    if (c.replay && ((action && action !== 'alert' && action !== 'selectArmy') || /^F\d/.test(e.code))) return;
     // While placing a building, the Retreat key (R) rotates it instead.
     if (c.placing && action === 'retreat') {
       c.rotatePlacement();

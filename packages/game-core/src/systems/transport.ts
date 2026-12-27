@@ -18,7 +18,7 @@ export function updateBoarding(world: World): void {
       continue;
     }
     // Ships lie off the beach: troops board from the nearest shore tile (v0.14).
-    const reach = c.kind === 'building' ? Math.max(c.w, c.h) / 2 + 1.2 : c.kind === 'unit' && c.naval ? 2.6 : 1.4;
+    const reach = c.kind === 'building' ? Math.max(c.w, c.h) / 2 + 1.2 : c.kind === 'unit' && c.naval ? 3.2 : 1.4;
     if (hypot(c.x - u.x, c.y - u.y) <= reach) {
       world.board(u, c);
       continue;
