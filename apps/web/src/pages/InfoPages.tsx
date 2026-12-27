@@ -204,8 +204,8 @@ export function SettingsPage() {
           <span>{t('Camera follows move orders')}</span>
           <input
             type="checkbox"
-            checked={settings.followOrders}
-            onChange={(e) => updateSettings({ followOrders: e.target.checked })}
+            checked={settings.cameraFollows}
+            onChange={(e) => updateSettings({ cameraFollows: e.target.checked })}
             data-testid="follow-orders"
           />
         </label>

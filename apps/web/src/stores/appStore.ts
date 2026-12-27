@@ -44,8 +44,8 @@ export interface Settings {
   edgeScroll: boolean;
   /** The mouse cannot leave the match (v0.28). */
   lockMouse: boolean;
-  /** The camera moves to where units are sent. */
-  followOrders: boolean;
+  /** The camera moves to where units are sent (off unless switched on; the old `followOrders` was on by default). */
+  cameraFollows: boolean;
   scrollSpeed: number;
   /** Frame rate on screen (v0.29: on unless switched off; the old `showFps` was off by default). */
   fpsCounter: boolean;
@@ -81,7 +81,7 @@ function loadSettings(): Settings {
   const defaults: Settings = {
     edgeScroll: true,
     lockMouse: true,
-    followOrders: true,
+    cameraFollows: false,
     scrollSpeed: 1,
     fpsCounter: true,
     volume: 0.6,
@@ -100,7 +100,7 @@ function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return defaults;
-    const stored = JSON.parse(raw) as Partial<Settings> & { performanceMode?: boolean };
+    const stored = JSON.parse(raw) as Partial<Settings> & { performanceMode?: boolean; followOrders?: boolean };
     // v0.7 stored a "performance mode" checkbox: it maps to low quality.
     const quality = GRAPHICS_QUALITIES.includes(stored.graphicsQuality as GraphicsQuality)
       ? (stored.graphicsQuality as GraphicsQuality)
@@ -109,6 +109,7 @@ function loadSettings(): Settings {
         : defaults.graphicsQuality;
     const clamp = (v: unknown, d: number) => (typeof v === 'number' && v >= 0.5 && v <= 2 ? v : d);
     delete stored.performanceMode;
+    delete stored.followOrders;
     return {
       ...defaults,
       ...stored,

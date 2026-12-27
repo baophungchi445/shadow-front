@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before). The ship itself sees 28 tiles far (12 before).
+- **Calmer mouse**: the picture no longer moves by itself when you click to send units; only the screen edge, the keys, the minimap or a middle-button drag move it. *Settings → Camera follows move orders* brings the old behaviour back. Edge scrolling starts within 24 px of the edge (48 before), and sudden jumps of the locked mouse are ignored.
 
 ## 0.32.0
 

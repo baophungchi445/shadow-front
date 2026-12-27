@@ -16,6 +16,12 @@ const SILENT = [
 ] as const;
 const TOOLTIP_DELAY = 450;
 
+/**
+ * Chrome on Windows now and then reports one huge step for a locked mouse that hardly moved (it puts the real pointer back
+ * in the middle of the window). A hand gathers speed over several events, so a big step out of nowhere is not one.
+ */
+export const isGlitch = (step: number, before: number, screen: number): boolean => step > screen * 0.25 && step > before * 8 + 40;
+
 const svg = (body: string) =>
   `<svg width="40" height="40" viewBox="-20 -20 40 40" fill="none" stroke-linejoin="round">${body}</svg>`;
 const ARROW = '<path d="M0 0V19L5 14.5L8.5 22L12 20.4L8.6 13H15Z" transform="scale(.85)" fill="#d9f2b8" stroke="#10160c" stroke-width="1.8"/>';
@@ -55,6 +61,8 @@ export class MouseLock {
   private tipFor: Element | null = null;
   private tipSince = 0;
   private escapeAt = -1000;
+  /** Length of the last mouse step (px). */
+  private step = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -172,7 +180,14 @@ export class MouseLock {
     }
     // Not `preventDefault`: the browser would then leave out mousedown and mouseup.
     e.stopImmediatePropagation();
-    if (e.type === 'pointermove') this.move(pos.x + e.movementX, pos.y + e.movementY);
+    if (e.type === 'pointermove') {
+      const step = Math.hypot(e.movementX, e.movementY);
+      const glitch = isGlitch(step, this.step, Math.min(innerWidth, innerHeight));
+      // Remembered either way: a real fast movement goes on with the next event.
+      this.step = step;
+      if (glitch) return;
+      this.move(pos.x + e.movementX, pos.y + e.movementY);
+    }
     if (e.type === 'pointerdown') this.pressed ??= this.hit();
     this.send(e.type, e);
   }

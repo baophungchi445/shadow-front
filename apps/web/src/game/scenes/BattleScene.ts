@@ -20,7 +20,7 @@ import { WeatherLayer } from '../render/weather';
 
 export interface SceneSettings {
   edgeScroll: boolean;
-  followOrders: boolean;
+  cameraFollows: boolean;
   scrollSpeed: number;
   keybinds: Record<HotkeyAction, string>;
   graphicsQuality: GraphicsQuality;
@@ -119,7 +119,7 @@ export class BattleScene extends Phaser.Scene {
         this.cameras.main.centerOn(p.x, p.y);
       }),
       this.ctrl.events.on('moveOrder', ({ x, y }) => {
-        if (!this.settings.followOrders) return;
+        if (!this.settings.cameraFollows) return;
         const p = worldToScreen(x, y);
         this.cameras.main.pan(p.x, p.y, 600, 'Sine.easeOut', true);
       }),

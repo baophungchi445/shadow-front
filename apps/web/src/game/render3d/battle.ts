@@ -106,7 +106,7 @@ export class Battle3D {
     this.off = [
       ctrl.events.on('centerCamera', ({ x, y }) => this.rig.lookAt(x, y, true)),
       ctrl.events.on('moveOrder', ({ x, y }) => {
-        if (settings.followOrders) this.rig.lookAt(x, y);
+        if (settings.cameraFollows) this.rig.lookAt(x, y);
       }),
     ];
     ctrl.beforeTick = () => this.effects.snapshot();

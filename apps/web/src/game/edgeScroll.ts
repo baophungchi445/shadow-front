@@ -1,5 +1,5 @@
 /** Scroll zone along the screen edges (px): the closer to the edge, the faster. */
-const EDGE = 48;
+const EDGE = 24;
 /** Over HUD panels only the very edge scrolls, so buttons near it stay usable. */
 const EDGE_HUD = 8;
 
