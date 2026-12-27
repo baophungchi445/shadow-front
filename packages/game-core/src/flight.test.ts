@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import type { FactionId, UnitTypeId } from '@shadow-front/shared-types';
+import { World } from './world';
+import type { Building, Unit } from './types';
+
+function setup(faction: FactionId = 'vietnam') {
+  const w = new World({
+    mapId: 'desert-storm',
+    mission: 'annihilation',
+    startingCredits: 50000,
+    seed: 3,
+    slots: [
+      { kind: 'human', name: 'A', faction, team: 0 },
+      { kind: 'human', name: 'B', faction: 'eastern', team: 1 },
+    ],
+  });
+  const hq = w.playerBuildings(0)[0];
+  let field: Building | null = null;
+  for (let r = 5; r < 9 && !field; r++)
+    for (const [dx, dy] of [[r, 0], [0, r], [r, r]])
+      if (!field && !w.placementError(0, 'airfield', hq.tx + dx, hq.ty + dy, true)) field = w.createBuilding(0, 'airfield', hq.tx + dx, hq.ty + dy, true);
+  w.createBuilding(0, 'power-plant', hq.tx - 3, hq.ty, true);
+  return { w, hq, field: field! };
+}
+const run = (w: World, n: number, each?: () => void) => {
+  for (let i = 0; i < n; i++) {
+    w.step();
+    each?.();
+  }
+};
+const make = (w: World, b: Building, type: UnitTypeId): Unit => {
+  const before = new Set(w.units().map((u) => u.id));
+  b.queue.push(type);
+  for (let i = 0; i < 3000; i++) {
+    w.step();
+    const u = w.units().find((x) => x.owner === 0 && !before.has(x.id));
+    if (u) return u;
+  }
+  throw new Error('not built');
+};
+
+describe('flight', () => {
+  it('a new jet taxies to a stand beside the airfield and stays on the ground', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'fighter-jet');
+    let top = 0;
+    run(w, 400, () => (top = Math.max(top, u.flight!.alt)));
+    expect(top).toBe(0);
+    expect(u.flight!.phase).toBe('parked');
+    expect(w.grid.walkable(Math.floor(u.x), Math.floor(u.y))).toBe(true);
+  });
+
+  it('takes off along the runway, flies there, comes back and lands', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'su30mk2v');
+    run(w, 400);
+    const phases: string[] = [];
+    const see = () => {
+      const p = u.flight!.phase;
+      if (phases.at(-1) !== p) phases.push(p);
+      if (p === 'roll' && u.flight!.alt === 0) expect(Math.hypot(u.x - field.x, u.y - field.y)).toBeLessThan(2);
+    };
+    expect(w.issue({ type: 'move', player: 0, units: [u.id], x: 32, y: 32, attackMove: false } as never).ok).toBe(true);
+    let near = Infinity;
+    run(w, 1500, () => {
+      see();
+      near = Math.min(near, Math.hypot(u.x - 32, u.y - 32));
+    });
+    expect(near).toBeLessThan(0.5);
+    expect(phases).toEqual(['taxi', 'roll', 'air', 'approach', 'final', 'rollout', 'taxi', 'parked']);
+    expect(u.flight!.alt).toBe(0);
+  });
+
+  it('several jets share one runway and get their own stands, for every airfield layout and facing', () => {
+    for (const faction of ['western', 'russia', 'usa'] as const)
+      for (const facing of [0, 1, 2, 3]) {
+        const { w, field } = setup(faction);
+        field.facing = facing;
+        const jets = [0, 1, 2, 3].map(() => make(w, field, 'fighter-jet'));
+        run(w, 500);
+        w.issue({ type: 'move', player: 0, units: jets.map((j) => j.id), x: 30, y: 30, attackMove: false } as never);
+        run(w, 3000, () => expect(jets.filter((j) => j.flight!.hot).length).toBeLessThan(2));
+        for (const j of jets) {
+          expect(j.flight!.phase).toBe('parked');
+          for (const o of jets) if (o !== j) expect(Math.hypot(o.x - j.x, o.y - j.y)).toBeGreaterThan(1);
+        }
+      }
+  });
+
+  it('helicopters land where they are, drones and jets without an airfield do not', () => {
+    const { w, hq } = setup();
+    const heli = w.createUnit(0, 'attack-helicopter', hq.x + 3, hq.y + 3);
+    const drone = w.createUnit(0, 'recon-drone', hq.x + 3, hq.y - 1);
+    const jet = w.createUnit(1, 'fighter-jet', 50, 50);
+    run(w, 300);
+    expect(heli.flight!.alt).toBe(0);
+    expect(drone.flight).toBeUndefined();
+    expect(jet.flight!.alt).toBe(1);
+    w.issue({ type: 'move', player: 0, units: [heli.id], x: 25, y: 25, attackMove: false } as never);
+    run(w, 40);
+    expect(heli.flight!.alt).toBe(1);
+    run(w, 600);
+    expect(heli.flight!.alt).toBe(0);
+    expect(Math.hypot(heli.x - 25, heli.y - 25)).toBeLessThan(2);
+  });
+
+  it('on the ground it is a target for tanks and not for anti-air', () => {
+    const { w, hq } = setup();
+    const heli = w.createUnit(0, 'transport-helicopter', hq.x + 3, hq.y + 3);
+    run(w, 200);
+    const tank = w.createUnit(1, 'main-battle-tank', heli.x + 3, heli.y);
+    run(w, 11);
+    expect(w.issue({ type: 'attack', player: 1, units: [tank.id], target: heli.id }).ok).toBe(true);
+    run(w, 60);
+    expect(heli.hp).toBeLessThan(heli.maxHp);
+    expect(tank.targetId).toBe(heli.id);
+  });
+
+  it('a jet with a target takes off before it shoots', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'su30mk2v');
+    run(w, 400);
+    expect(w.issue({ type: 'attackGround', player: 0, units: [u.id], x: u.x + 4, y: u.y + 4 }).ok).toBe(true);
+    let shotAt = -1;
+    run(w, 400, () => {
+      if (shotAt < 0 && w.projectiles.some((p) => p.sourceId === u.id)) shotAt = u.flight!.alt;
+    });
+    expect(shotAt).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe('volleys', () => {
+  it('a BM-21 Grad launches twenty rockets per attack, then reloads', () => {
+    const { w } = setup();
+    const u = w.createUnit(0, 'bm21-grad', 20, 20);
+    expect(w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 28, y: 20 }).ok).toBe(true);
+    const seen = new Set<number>();
+    run(w, 130, () => w.projectiles.forEach((p) => p.sourceId === u.id && seen.add(p.id)));
+    expect(seen.size).toBe(20);
+  });
+});
+
+describe('rally point', () => {
+  it('new vehicles drive to it and do not stand on each other, also from another factory of the type', () => {
+    const { w, hq } = setup();
+    const at = (dx: number, dy: number) => w.createBuilding(0, 'war-factory', hq.tx + dx, hq.ty + dy, true);
+    const a = at(-1, 6);
+    const b = at(4, 12);
+    w.createBuilding(0, 'power-plant', hq.tx, hq.ty - 3, true);
+    const t = w.grid.nearestWalkable(24, 14, 6)!;
+    const goal = { x: t.x + 0.5, y: t.y + 0.5 };
+    expect(w.issue({ type: 'rally', player: 0, producer: a.id, ...goal }).ok).toBe(true);
+    expect([b.rallyX, b.rallyY]).toEqual([goal.x, goal.y]);
+    const made = [make(w, a, 'recon-vehicle'), make(w, b, 'recon-vehicle'), make(w, b, 'recon-vehicle')];
+    run(w, 900);
+    for (const u of made) expect(Math.hypot(u.x - goal.x, u.y - goal.y)).toBeLessThan(2.5);
+    expect(Math.hypot(made[0].x - made[1].x, made[0].y - made[1].y)).toBeGreaterThan(0.6);
+  });
+});
+
+describe('attack runs', () => {
+  it('a bomber flies over its target again and again, then goes home by itself', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'bomber');
+    run(w, 300);
+    const foe = w.createBuilding(1, 'power-plant', 26, 26, true);
+    w.createUnit(0, 'recon-vehicle', 24, 24);
+    run(w, 5);
+    expect(w.issue({ type: 'attack', player: 0, units: [u.id], target: foe.id }).ok).toBe(true);
+    let runs = 0;
+    let still = 0;
+    for (let i = 0; i < 6000 && !foe.dead; i++) {
+      const { x, y } = u;
+      w.step();
+      runs = Math.max(runs, u.flight!.runs ?? 0);
+      if (u.flight!.phase === 'air' && u.flight!.alt === 1 && Math.hypot(u.x - x, u.y - y) < 0.01) still++;
+    }
+    expect(foe.dead).toBe(true);
+    expect(runs).toBeGreaterThan(1);
+    expect(still).toBe(0);
+    run(w, 1500);
+    expect(u.flight!.phase).toBe('parked');
+  });
+
+  it('bombs a spot three times and comes back', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'bomber');
+    run(w, 300);
+    w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 24, y: 24 });
+    let hits = 0;
+    run(w, 2500, () => (hits += w.drainEvents().filter((e) => e.type === 'hit').length));
+    expect(hits).toBeGreaterThanOrEqual(2);
+    expect(u.flight!.phase).toBe('parked');
+  });
+});

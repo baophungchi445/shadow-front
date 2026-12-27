@@ -7,16 +7,14 @@ import { buildingModel, unitModel, type Model } from './models';
 import { clothGeometry, flagTexture } from './nationCloth';
 import { armour } from './surface';
 
-const SIZE = 112;
-
 /**
  * Photographs every model for the build menu. Runs a few models per frame on a small canvas of its own, which is given
  * back at the end. Returns a function that stops it.
  */
-export function renderThumbs(faction: FactionId, color: number): () => void {
+export function renderThumbs(faction: FactionId, color: number, size = 112): () => void {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
-  renderer.setSize(SIZE, SIZE);
+  renderer.setSize(size, size);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   const scene = new THREE.Scene();

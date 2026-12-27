@@ -67,11 +67,41 @@ interface EntityBase {
   markedUntil: number;
 }
 
+/** v0.29: how an aircraft that can land is doing (see systems/flight.ts). */
+export interface Flight {
+  /** `taxi` = driving to the runway (`out`) or to its stand; `roll` = taking off; `final` = coming down. */
+  phase: 'parked' | 'taxi' | 'roll' | 'air' | 'approach' | 'final' | 'rollout';
+  /** Height: 0 = on the ground, 1 = cruising. */
+  alt: number;
+  prevAlt: number;
+  speed: number;
+  /** Tiles rolled so far, or length of the final approach. */
+  run: number;
+  /** Airfield in use, and the direction along its runway. */
+  field: EntityId | null;
+  dir: 1 | -1;
+  out: boolean;
+  /** Has the runway for itself. */
+  hot: boolean;
+  stand: PathPoint | null;
+  route: PathPoint[];
+  /** Ticks without anything to do. */
+  wait: number;
+  /** Attack run: flying away from the target before turning in again. */
+  away?: boolean;
+  /** Runs flown over the target so far. */
+  runs?: number;
+  /** The ordered attack is over: straight home, without looking for other targets. */
+  home?: boolean;
+}
+
 export interface Unit extends EntityBase {
   kind: 'unit';
   type: UnitTypeId;
   def: UnitDef;
   air: boolean;
+  /** Aircraft that rest on the ground; missing for drones and everything else. */
+  flight?: Flight;
   /** v0.13: ships move on water tiles only (see `World.navFor`). */
   naval: boolean;
   speed: number;
@@ -111,6 +141,8 @@ export interface Unit extends EntityBase {
   abilityUntil: number;
   /** v0.26: drones of a swarm fall down at this tick (0 = never); they need no supply. */
   expiresTick: number;
+  /** v0.29: rest of a rocket launcher's volley. */
+  volley?: { x: number; y: number; target: EntityId | null; left: number; next: number } | null;
   salvo: { x: number; y: number; angle: number; shot: number; next: number; target: EntityId | null } | null;
 }
 
@@ -150,6 +182,8 @@ export interface Building extends EntityBase {
   kind: 'building';
   type: BuildingTypeId;
   def: BuildingDef;
+  /** Faction that built it (a captured building keeps its style). */
+  builder: FactionId;
   /** Footprint top-left tile. */
   tx: number;
   ty: number;
@@ -163,6 +197,8 @@ export interface Building extends EntityBase {
   queueProgress: number;
   rallyX: number;
   rallyY: number;
+  /** v0.29: the player chose the rally point (others of the same type without one of their own use it too). */
+  rallySet?: boolean;
   /** Tile indices of ore fields this extractor drains. */
   oreTiles: number[];
   /** Technology being researched here (Research Center only). */

@@ -3,6 +3,8 @@ import { BALANCE } from '@shadow-front/game-data';
 import { findPath } from '../pathfinding';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
+import { isAir } from '../combat';
+import { grounded, isPlane, JET_TURN, steer, updateFlight } from './flight';
 
 /** Computes a new path for `u` to (gx, gy). Air units fly straight. */
 export function pathTo(world: World, u: Unit, gx: number, gy: number): void {
@@ -275,6 +277,7 @@ export function updateMovement(world: World): void {
   for (const u of units) {
     u.prevX = u.x;
     u.prevY = u.y;
+    if (!updateFlight(world, u)) continue;
     if (!u.moving || u.pathIndex >= u.path.length) {
       u.moving = false;
       continue;
@@ -298,7 +301,8 @@ export function updateMovement(world: World): void {
     const dx = wp.x - u.x;
     const dy = wp.y - u.y;
     const d = Math.hypot(dx, dy);
-    const turnRate = u.def.category === 'infantry' || u.air ? 0.5 : 0.18;
+    const jet = u.air && isPlane(u.def);
+    const turnRate = jet ? JET_TURN : u.def.category === 'infantry' || u.air ? 0.5 : 0.18;
     if (d > 1e-6) u.facing = turnToward(u.facing, Math.atan2(dy, dx), turnRate);
 
     const boost = world.buffOf(u)?.speed ?? 1;
@@ -306,6 +310,11 @@ export function updateMovement(world: World): void {
     const cap = u.order.type === 'move' && u.order.speed && boost <= 1 ? u.order.speed : Infinity;
     const base = (world.isSuppressed(u) ? u.speed * BALANCE.suppressedSpeed : u.speed) * world.weatherSpeed(u) * boost;
     const speed = Math.min(cap, carriers.has(u.id) ? base * BALANCE.flagCarrierSpeed : base);
+    // Jets fly curves instead of turning on the spot.
+    if (jet && d > 3) {
+      steer(world, u, wp.x, wp.y, speed);
+      continue;
+    }
     if (d <= speed) {
       u.x = wp.x;
       u.y = wp.y;
@@ -360,10 +369,11 @@ function crush(world: World, units: Unit[]): void {
  */
 function separate(world: World, units: Unit[]): void {
   for (const u of units) {
+    if (grounded(u)) continue;
     let px = 0;
     let py = 0;
     world.spatial.query(u.x, u.y, 1.2, (e) => {
-      if (e === u || e.kind !== 'unit' || e.dead || e.air !== u.air) return;
+      if (e === u || e.kind !== 'unit' || e.dead || isAir(e) !== isAir(u)) return;
       // No pushing between a tank on the move and the enemy soldiers under its tracks.
       if ((e.moving && canCrush(e, u)) || (u.moving && canCrush(u, e))) return;
       let dx = u.x - e.x;

@@ -5,6 +5,7 @@ import { EdgeScroll } from '../edgeScroll';
 import { Hotkeys } from '../hotkeys';
 import { showScroll } from '../mouseLock';
 import type { HotkeyAction } from '../keybinds';
+import { CREW_ASPECT, crewCanvas } from '../crewBadge';
 import { frontOf, mapScreenBounds, powerStats, screenToWorld, worldToScreen, type Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
 import { buildTerrain, type TerrainLayer } from '../render/terrain';
@@ -425,6 +426,30 @@ export class BattleScene extends Phaser.Scene {
     this.publishCameraView();
   }
 
+  private readonly crewSigns: Phaser.GameObjects.Image[] = [];
+
+  /** Soldiers inside own bunkers and transports: "inside / seats" over them. */
+  private drawCrews(): void {
+    const { world, team } = this.ctrl;
+    let used = 0;
+    const sign = (x: number, y: number, count: number, capacity: number) => {
+      const key = `crew:${count}/${capacity}`;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, crewCanvas(count, capacity));
+      const s = (this.crewSigns[used] ??= this.add.image(0, 0, key).setOrigin(0.5, 1).setDepth(this.overlay.depth + 1));
+      used++;
+      s.setTexture(key).setPosition(x, y).setDisplaySize(16 * CREW_ASPECT, 16).setVisible(true);
+    };
+    for (const v of this.unitViews.values()) {
+      const u = v.unit;
+      if (v.visible && !u.dead && u.team === team && u.passengers.length) sign(v.sx, v.sy - v.altitude - 27, world.seatsUsed(u), world.capacityOf(u));
+    }
+    for (const v of this.buildingViews.values()) {
+      const b = v.building;
+      if (!b.dead && v.body.visible && b.complete && b.team === team && b.def.garrison) sign(v.sx, v.sy - b.def.height - (b.h * 16) / 2 - 22, b.passengers.length, b.def.garrison.capacity);
+    }
+    for (let i = used; i < this.crewSigns.length; i++) this.crewSigns[i].setVisible(false);
+  }
+
   private updateCamera(delta: number): void {
     const cam = this.cameras.main;
     const speed = (0.9 * delta * this.settings.scrollSpeed) / cam.zoom;
@@ -838,6 +863,8 @@ export class BattleScene extends Phaser.Scene {
         o.fillRect(v.sx + w / 2, y - 3, 12, 4);
       }
     }
+
+    this.drawCrews();
 
     // Drag box.
     if (this.dragging && this.dragStart) {

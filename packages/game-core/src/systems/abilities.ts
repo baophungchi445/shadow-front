@@ -4,6 +4,7 @@ import { canTarget } from '../combat';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
 import { fireSalvo } from './combat';
+import { canFight } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
 /** Ticks until the ability of `u` can be used again. */
@@ -159,7 +160,7 @@ export function updateAbilities(world: World): void {
       continue;
     }
     const o = u.order;
-    if (o.type !== 'ability') continue;
+    if (o.type !== 'ability' || !canFight(u)) continue;
     const t = world.get(o.target);
     if (t && world.isVisibleTo(u.team, t)) {
       o.x = t.x;

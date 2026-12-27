@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.29.0
+
+- **Army codex in 3D**: pick a nation, see every unit and building as a 3D model (drag to turn, wheel to zoom) and start a weapon
+  demo against targets, with a button for the special ability. Buildings are shown at work.
+- **Attack runs**: jets and bombers no longer stop over their target; they fly over it, turn around and come in again until it is
+  destroyed, then fly home. A spot on the ground is bombed three times.
+- **FPS counter** on by default (switch in the settings and the pause menu).
+- **Aircraft land.** Jets and bombers stand beside the airfield, taxi to its runway, take off, and come back to land when they
+  have nothing left to do. Helicopters land where they are. On the ground they are hit by ground weapons, not by anti-air.
+  *Hold* keeps them in the air; without an airfield jets keep circling. Drones do not land.
+- **Soldiers inside** are shown over your bunkers (also empty ones) and loaded transports, for example 3/4.
+- **Rocket launchers fire salvos**: BM-21 Grad 20 rockets, MLRS 16, TOS-1A 12, PHL-16 8. The special salvo of the Grad now
+  empties all 40 tubes.
+- **Rally point**: right-click with a factory selected; it now has a clear flag and applies to all your buildings of that type
+  (unless they have their own) and to later ones. New units stand beside each other there, and no longer stop at the door.
+
 ## 0.28.0
 
 - **Six nations** next to the five classic factions: United States, Russia, China, United Kingdom, France and Vietnam. Each has

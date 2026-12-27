@@ -7,7 +7,8 @@ import { CampaignPage } from '../pages/CampaignPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { GamePage } from '../pages/GamePage';
 import { ResultsPage } from '../pages/ResultsPage';
-import { ArmyPage, MultiplayerPage, SettingsPage } from '../pages/InfoPages';
+import { ArmyPage } from '../pages/ArmyPage';
+import { MultiplayerPage, SettingsPage } from '../pages/InfoPages';
 import { SavesPage } from '../pages/SavesPage';
 import { MapEditor } from '../pages/MapEditor';
 

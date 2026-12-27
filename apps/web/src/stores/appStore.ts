@@ -44,7 +44,8 @@ export interface Settings {
   /** The camera moves to where units are sent. */
   followOrders: boolean;
   scrollSpeed: number;
-  showFps: boolean;
+  /** Frame rate on screen (v0.29: on unless switched off; the old `showFps` was off by default). */
+  fpsCounter: boolean;
   /** Sound effects volume 0..1. */
   volume: number;
   /** Background music volume 0..1. */
@@ -77,7 +78,7 @@ function loadSettings(): Settings {
     lockMouse: true,
     followOrders: true,
     scrollSpeed: 1,
-    showFps: false,
+    fpsCounter: true,
     volume: 0.6,
     musicVolume: 0.35,
     keybinds: { ...DEFAULT_KEYS },

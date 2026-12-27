@@ -749,7 +749,7 @@ export class Effects {
         this.fires.push({ x, y, h: g, r: 0.35 * size, left: 2 + size * 2 + Math.random() * 2 });
     }
     this.flashLight(x, g + 0.8 * size, y, 3.2 * Math.min(1.6, size) * this.bright, 0.35 + 0.2 * size);
-    if (size >= 0.7) {
+    if (size >= 1.1) {
       if (this.waveList.length >= 24) this.waveList.shift();
       this.waveList.push({ x, y, h: g + 0.09, size, age: 0 });
     }
@@ -794,12 +794,12 @@ export class Effects {
       const dh = (h1 - h0) / total + 4 * p.apex * 0.5 * (1 - 2 * t) / total;
       const yaw = Math.atan2(p.ty - p.startY, p.tx - p.startX);
       const w = p.weapon.type;
-      const guided = w === 'rocket' || w === 'missile';
+      const guided = w === 'rocket' || w === 'missile' || !!p.weapon.volley;
       e.set(0, -yaw, Math.atan(dh), 'YXZ');
       q.setFromEuler(e);
       if (guided) {
         // Real rocket on a tail of fire and a rope of smoke.
-        const k = w === 'missile' ? 1.45 : 1;
+        const k = w === 'missile' ? 1.45 : w === 'artillery' ? 0.8 : 1;
         if (rockets < 256) this.rockets.setMatrixAt(rockets++, m.compose(v.set(x, h, y), q, sc.setScalar(k)));
         const bx = x - Math.cos(yaw) * 0.2 * k;
         const by = y - Math.sin(yaw) * 0.2 * k;

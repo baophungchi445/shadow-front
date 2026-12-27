@@ -311,3 +311,18 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 - Unit tests cover: iso conversion, A*, placement validation, credit deduction/refund, power, damage multipliers, targeting, fog, control points, research, repair, survival waves and victory, tutorial objectives, Tiled map import, population cap, campaign missions, patrol, sell, veterancy,
   faction-restricted production, medic/engineer support, new buildings, domination scoring, random maps, offline progression.
+
+## Flight (v0.29)
+
+`systems/flight.ts`. Every aircraft except drones has `Unit.flight` (phase and altitude 0..1).
+- Jets / bombers: parked → taxi → roll → air → approach → final → rollout → taxi → parked. One aircraft at a time holds the runway
+  (`hot`); take-off and landing directions avoid the map edge. After 3 s without orders or targets they fly to the nearest own airfield.
+- Helicopters rise and land vertically on open ground after 1.5 s without orders.
+- Attack runs (`attackRun`): over the target, 5 tiles on, around again. After an ordered attack `Flight.home` sends the jet home
+  without looking for other targets; force fire ends after 3 runs.
+- `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
+
+## Volleys (v0.29)
+
+`WeaponDef.volley` (`shots`, `interval`, `spread`): each attack launches all rounds one after another at random spots in the circle
+around the target; `damage` is per rocket and the reload counts from the first one.

@@ -103,7 +103,7 @@ export const BUILDINGS: Record<BuildingTypeId, BuildingDef> = {
     weapon: null,
     produces: true,
     hotkey: 'A',
-    description: 'Builds helicopters and drones.',
+    description: 'Builds helicopters, jets and drones. Jets take off from its runway and come back to land.',
   },
   // v0.13 naval
   'naval-yard': {

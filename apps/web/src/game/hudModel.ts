@@ -1,4 +1,4 @@
-import { abilityWait, learnError, pointCost, powerCharge, powerLevel, powerStats, wounded } from '@shadow-front/game-core';
+import { abilityWait, learnError, pointCost, powerCharge, powerLevel, powerStats, wounded, type Flight } from '@shadow-front/game-core';
 import type { PowerId, BuildingTypeId, EntityId, ResearchId, UnitTypeId } from '@shadow-front/shared-types';
 import {
   ABILITIES,
@@ -254,7 +254,19 @@ export interface HudSnapshot {
   }[];
 }
 
-function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown }): string {
+/** What an aircraft on or near the ground is doing. */
+const FLIGHT_LABEL: Partial<Record<Flight['phase'], string>> = {
+  parked: 'On the ground',
+  taxi: 'Taxiing',
+  roll: 'Taking off',
+  approach: 'Returning to land',
+  final: 'Landing',
+  rollout: 'Landing',
+};
+const isPlaneBusy = (f: Flight): boolean => f.phase !== 'air';
+
+function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown }, flight?: Flight): string {
+  if (flight && isPlaneBusy(flight)) return FLIGHT_LABEL[flight.phase]!;
   switch (o.type) {
     case 'move':
       return o.patrol ? 'Patrolling' : o.attackMove ? 'Attack-moving' : 'Moving';
@@ -463,7 +475,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
               owner: w.players[one.owner].name,
               hp: Math.ceil(one.hp),
               maxHp: one.maxHp,
-              order: w.isStunned(one) ? 'Stunned' : w.isSuppressed(one) ? 'Suppressed' : orderLabel(one.order),
+              order: w.isStunned(one) ? 'Stunned' : w.isSuppressed(one) ? 'Suppressed' : orderLabel(one.order, one.flight),
               rank: one.rank,
               cargo: one.def.transport
                 ? {
@@ -478,7 +490,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
                   ? Math.max(0, Math.ceil((one.smokeReadyTick - w.tick) / TICK_RATE))
                   : null,
               weapon: one.def.weapon
-                ? `${one.def.weapon.type} · ${one.def.weapon.damage} dmg · range ${one.def.weapon.range}`
+                ? `${one.def.weapon.type} · ${one.def.weapon.volley ? `${one.def.weapon.volley.shots} × ` : ''}${one.def.weapon.damage} dmg · range ${one.def.weapon.range}`
                 : 'Unarmed',
               description: one.def.description,
             }

@@ -26,6 +26,8 @@ export interface WeaponDef {
   antiSub?: number;
   /** v0.15: torpedoes — only ships (naval units) can be hit. */
   navalOnly?: boolean;
+  /** v0.29: rocket launchers fire a whole salvo each time: rounds, ticks between them, radius they are spread over. */
+  volley?: { shots: number; interval: number; spread: number };
 }
 
 export interface StunDef {

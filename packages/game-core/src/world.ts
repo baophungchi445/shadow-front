@@ -55,6 +55,8 @@ import type {
 import { executeCommand } from './commands';
 import { updateEconomy, updatePower, updateConstruction, updateProduction } from './systems/economy';
 import { updateMovement } from './systems/movement';
+import { canLand, newFlight } from './systems/flight';
+import { isAir } from './combat';
 import { updateCombat, updateProjectiles } from './systems/combat';
 import { updateControlPoints } from './systems/points';
 import { frontOf } from './front';
@@ -371,6 +373,7 @@ export class World {
       lastFiredTick: -100,
       air: def.category === 'air',
       naval: def.category === 'naval',
+      ...(canLand(def) ? { flight: newFlight(1) } : {}),
       speed: def.speed * mods.speed * (vehicle ? mods.vehicleSpeed : 1) * turbo,
       radius: def.radius,
       order: { type: 'idle' },
@@ -419,6 +422,7 @@ export class World {
       kind: 'building',
       type,
       def,
+      builder: p.faction,
       owner,
       team: p.team,
       tx,
@@ -456,9 +460,17 @@ export class World {
       stunnedUntil: 0,
       markedUntil: 0,
     };
-    const front = frontOf(b, 1.5);
+    // A few tiles clear of the building, so new units do not block its door.
+    const front = frontOf(b, 3);
     b.rallyX = front.x + (b.facing % 2 === 0 ? 1 : 0);
     b.rallyY = front.y + (b.facing % 2 === 1 ? 1 : 0);
+    if (def.produces) {
+      const chosen = this.playerBuildings(owner).find((o) => o.type === type && o.rallySet);
+      if (chosen) {
+        b.rallyX = chosen.rallyX;
+        b.rallyY = chosen.rallyY;
+      }
+    }
     if (def.needsOre) b.oreTiles = this.oreTilesNear(b.x, b.y);
     this.entities.set(b.id, b);
     this.grid.setOccupied(tx, ty, def.w, def.h, b.id);
@@ -1058,7 +1070,7 @@ export class World {
     if (target.dead) return;
     if (weapon.stun && stunnable(weapon.stun.who, target))
       target.stunnedUntil = Math.max(target.stunnedUntil, this.tick + weapon.stun.seconds * 20);
-    if (weapon.burn && !(target.kind === 'unit' && target.air)) {
+    if (weapon.burn && !isAir(target)) {
       const ticks = Math.round(weapon.burn.seconds * 20);
       // Re-ignition refreshes the duration and keeps the stronger fire.
       if (!target.burn || target.burn.ticks < ticks || target.burn.dps < weapon.burn.dps)

@@ -698,8 +698,12 @@ export class GameController {
     if (!units.length) {
       const b = this.selectedBuilding();
       if (b && b.owner === this.humanId && b.def.produces) {
-        this.issue({ type: 'rally', player: this.humanId, producer: b.id, x, y });
-        return true;
+        const set = this.issue({ type: 'rally', player: this.humanId, producer: b.id, x, y });
+        if (set) {
+          this.message(`${b.def.name}: new units will gather here`);
+          this.sfx.play('built');
+        }
+        return set;
       }
       return false;
     }

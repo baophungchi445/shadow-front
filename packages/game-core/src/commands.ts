@@ -336,8 +336,13 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
     case 'rally': {
       const b = ownedBuilding(world, cmd.player, cmd.producer);
       if (!b) return fail('Invalid building');
-      b.rallyX = cmd.x;
-      b.rallyY = cmd.y;
+      b.rallySet = true;
+      // The console builds in whichever factory is free: those without a point of their own follow this one.
+      for (const o of world.playerBuildings(cmd.player))
+        if (o === b || (o.type === b.type && !o.rallySet)) {
+          o.rallyX = cmd.x;
+          o.rallyY = cmd.y;
+        }
       return ok;
     }
     case 'research': {

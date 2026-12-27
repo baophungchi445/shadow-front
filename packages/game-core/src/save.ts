@@ -1,6 +1,7 @@
 import type { MatchConfig } from '@shadow-front/shared-types';
 import { BUILDINGS, UNITS } from '@shadow-front/game-data';
 import type { Entity } from './types';
+import { canLand, newFlight } from './systems/flight';
 import { World } from './world';
 
 /**
@@ -47,7 +48,12 @@ export function restoreWorld(config: MatchConfig, s: WorldState): World {
   Object.assign(w.fog, s.fog);
   Object.assign(w.spatial, s.spatial);
   w.rng.load(s.rng);
-  for (const e of w.entities.values()) relink(e);
+  for (const e of w.entities.values()) {
+    relink(e);
+    // Saves from before v0.29.
+    if (e.kind === 'unit' && canLand(e.def)) e.flight ??= newFlight(1);
+    if (e.kind === 'building') e.builder ??= w.players[e.owner].faction;
+  }
   return w;
 }
 

@@ -3,6 +3,7 @@ import { ABILITIES, BALANCE, BUILDINGS, POWERS, RESEARCH, UNITS } from '@shadow-
 import { frontOf, powerStats, type Building, type Unit } from '@shadow-front/game-core';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { GameController } from '../GameController';
+import { CrewBadges } from './crewBadge';
 import { DrawLayer } from './drawLayer';
 import { buildingYaw, type EntityRenderer } from './entities';
 import { FlagPole, textSprite } from './flags';
@@ -27,6 +28,7 @@ export class Overlay {
   readonly group = new THREE.Group();
   private readonly ground: DrawLayer;
   private readonly bars: DrawLayer;
+  private readonly crews = new CrewBadges();
   private markers: { x: number; y: number; color: number; at: number }[] = [];
   private points: { flag: FlagPole; label: THREE.Sprite }[] = [];
   private flags: FlagPole[] = [];
@@ -51,7 +53,7 @@ export class Overlay {
     const lifted = (x: number, y: number) => this.surface(x, y) + 0.07;
     this.ground = new DrawLayer(60000, { depthTest: true, order: 3 }, lifted);
     this.bars = new DrawLayer(24000, { depthTest: false, order: 10 }, lifted);
-    this.group.add(this.ground.mesh, this.bars.mesh);
+    this.group.add(this.ground.mesh, this.bars.mesh, this.crews.group);
     const padMat = new THREE.MeshStandardMaterial({ color: 0x8a8c86, roughness: 0.9 });
     fow.patch(padMat);
     const padGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.12, 8);
@@ -97,6 +99,7 @@ export class Overlay {
     const k = Math.max(0.8, distance / 26);
     this.ground.begin();
     this.bars.begin();
+    this.crews.begin();
     this.drawSelection(k);
     this.drawUnitBars(k);
     this.drawBuildingBars(k, time);
@@ -116,6 +119,7 @@ export class Overlay {
     }
     this.ground.end();
     this.bars.end();
+    this.crews.end();
   }
 
   /** Camera-facing rectangle: centre offset (cx, cy) and size in tiles around the anchor point. */
@@ -169,11 +173,12 @@ export class Overlay {
       } else {
         g.outline(e.tx - 0.15, e.ty - 0.15, e.w + 0.3, e.h + 0.3, 0.07 * k, col, 0.9);
         if (own && e.def.produces) {
-          g.line(e.x, e.y, e.rallyX, e.rallyY, 0.05 * k, OWN, 0.5);
+          g.line(e.x, e.y, e.rallyX, e.rallyY, 0.09 * k, OWN, 0.75);
+          g.ring(e.rallyX, e.rallyY, 0.42, 0.07 * k, OWN, 0.95);
           const h = this.surface(e.rallyX, e.rallyY);
           const p = new THREE.Vector3(e.rallyX, h, e.rallyY);
-          this.plate(p, 0, 0.35, 0.05, 0.7, 0x222222);
-          this.plate(p, 0.2, 0.58, 0.36, 0.22, OWN);
+          this.plate(p, 0, 0.5, 0.06, 1, 0x222222);
+          this.plate(p, 0.28, 0.83, 0.5, 0.32, OWN);
         }
       }
     }
@@ -184,6 +189,12 @@ export class Overlay {
     for (const id of this.entities.shown) {
       const u = c.world.get(id);
       if (u?.kind !== 'unit' || u.dead) continue;
+      // How many ride inside (own team only).
+      if (u.passengers.length && u.team === c.team) {
+        const p = this.anchor(u);
+        p.y += 0.2 * k;
+        this.crews.add(p, c.world.seatsUsed(u), c.world.capacityOf(u), 0.42 * k);
+      }
       const hurt = u.hp < u.maxHp;
       if (!u.rank && !hurt && !c.selection.has(id)) continue;
       const at = this.anchor(u);
@@ -236,6 +247,9 @@ export class Overlay {
       this.bar(p, -row, w, b.queueProgress / UNITS[b.queue[0]].buildTime, 0x6fc3ff, k);
     if (b.owner === c.humanId && b.research)
       this.bar(p, -row, w, b.research.progress / RESEARCH[b.research.id].time, 0xa78bfa, k);
+    // Garrison: always shown on own bunkers, so an empty one stands out too.
+    if (b.def.garrison && b.complete && b.team === c.team)
+      this.crews.add(p.clone().addScaledVector(this.up, row), b.passengers.length, b.def.garrison.capacity, 0.55 * k);
     if (b.repairing) {
       const a = 0.55 + 0.45 * Math.sin(time * 9);
       this.plate(p, w / 2 + 0.25 * k, 0, 0.1 * k, 0.32 * k, 0x6fd24a, a);

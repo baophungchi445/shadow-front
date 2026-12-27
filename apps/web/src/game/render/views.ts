@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { worldToScreen, type Building, type Unit, type World } from '@shadow-front/game-core';
-import { AIR_ALTITUDE, drawBuilding, drawTurretHead, drawUnitBody, drawUnitTop, hasTop } from './shapes';
+import { AIR_ALTITUDE, atHeight, drawBuilding, drawTurretHead, drawUnitBody, drawUnitTop, hasTop } from './shapes';
 import { cachedTexture, dirAngle, dirIndex } from './texcache';
 import { groundElevation } from './terrain';
 
@@ -12,6 +12,8 @@ const UY = 92;
 const VEHICLE_DIRS = 32;
 const INFANTRY_DIRS = 16;
 const ROTOR_FRAMES = 6;
+/** Steps in which aircraft are drawn between the ground and cruising altitude. */
+const HEIGHTS = 6;
 
 /** Visual for one unit: a cached body sprite plus an optional cached turret / rotor sprite. */
 export class UnitView {
@@ -21,7 +23,10 @@ export class UnitView {
   /** Screen position (ground point) used for picking and overlays. */
   sx = 0;
   sy = 0;
-  readonly altitude: number;
+  altitude: number;
+  private readonly cruise: number;
+  /** Drawn height step (0 = on the ground). */
+  private step = HEIGHTS;
   /** Model used for rendering (faction units reuse a base model). */
   readonly look: Unit['type'];
   visible = true;
@@ -33,7 +38,7 @@ export class UnitView {
     private readonly map: World['map'],
   ) {
     this.look = unit.def.look ?? unit.type;
-    this.altitude = AIR_ALTITUDE[this.look] ?? 0;
+    this.altitude = this.cruise = AIR_ALTITUDE[this.look] ?? 0;
     this.infantry = unit.def.category === 'infantry';
     this.body = scene.add.image(0, 0, this.bodyKey(0)).setOrigin(UX / UW, UY / UH);
     this.top = hasTop(this.look) ? scene.add.image(0, 0, this.topKey(0)).setOrigin(UX / UW, UY / UH) : null;
@@ -42,8 +47,8 @@ export class UnitView {
   private bodyKey(dir: number): string {
     const type = this.look;
     const steps = this.infantry ? INFANTRY_DIRS : VEHICLE_DIRS;
-    return cachedTexture(this.scene, `ub:${type}:${this.color}:${dir}`, UW, UH, UX, UY, (g) =>
-      drawUnitBody(g, type, this.color, dirAngle(dir, steps)),
+    return cachedTexture(this.scene, `ub:${type}:${this.color}:${dir}:${this.step}`, UW, UH, UX, UY, (g) =>
+      atHeight(this.step / HEIGHTS, () => drawUnitBody(g, type, this.color, dirAngle(dir, steps))),
     );
   }
 
@@ -51,8 +56,8 @@ export class UnitView {
     const type = this.look;
     const rotor = type === 'attack-helicopter';
     const angle = rotor ? (frame * Math.PI) / ROTOR_FRAMES : dirAngle(frame, VEHICLE_DIRS);
-    return cachedTexture(this.scene, `ut:${type}:${this.color}:${frame}`, UW, UH, UX, UY, (g) =>
-      drawUnitTop(g, type, this.color, angle),
+    return cachedTexture(this.scene, `ut:${type}:${this.color}:${frame}:${this.step}`, UW, UH, UX, UY, (g) =>
+      atHeight(this.step / HEIGHTS, () => drawUnitTop(g, type, this.color, angle)),
     );
   }
 
@@ -61,6 +66,10 @@ export class UnitView {
     const x = u.prevX + (u.x - u.prevX) * alpha;
     const y = u.prevY + (u.y - u.prevY) * alpha;
     const p = worldToScreen(x, y);
+    if (u.flight) {
+      this.step = Math.ceil(u.flight.alt * HEIGHTS);
+      this.altitude = Math.max(5, (this.cruise * this.step) / HEIGHTS);
+    }
     // Ground units ride on the raised hill plateau (v0.13).
     if (!u.air) p.y -= groundElevation(this.map, x, y);
     this.sx = p.x;
@@ -72,7 +81,7 @@ export class UnitView {
     // Submarines are drawn see-through: they sail submerged (v0.15).
     if (u.def.submarine) this.body.setAlpha(0.6);
 
-    const depth = p.y + (u.air ? 10000 : 0);
+    const depth = p.y + (u.air ? (this.step ? 10000 : 40) : 0);
     // Infantry: one sprite facing where it aims (or walks), with a walking bob.
     const facing = this.infantry ? u.turretFacing : u.facing;
     const bodyDir = dirIndex(facing, this.infantry ? INFANTRY_DIRS : VEHICLE_DIRS);
@@ -84,7 +93,7 @@ export class UnitView {
 
     if (this.top) {
       if (this.look === 'attack-helicopter') {
-        this.top.setTexture(this.topKey(tick % ROTOR_FRAMES)).setPosition(p.x, p.y);
+        this.top.setTexture(this.topKey(this.step ? tick % ROTOR_FRAMES : 0)).setPosition(p.x, p.y);
       } else {
         // Recoil: kick the turret sprite back along the barrel for a few ticks after firing.
         const recoil = Math.max(0, 1 - (tick - u.lastFiredTick) / 6);

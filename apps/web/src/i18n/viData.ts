@@ -88,7 +88,8 @@ export const VI_DATA: Record<string, string> = {
   'Naval Yard': 'Xưởng tàu',
   'Shipyard on the shore. Builds Patrol Boats and Destroyers that sail on water.':
     'Xưởng đóng tàu ven bờ. Sản xuất Tàu tuần tra và Tàu khu trục đi trên nước.',
-  'Builds helicopters and drones.': 'Sản xuất trực thăng, máy bay và drone.',
+  'Builds helicopters, jets and drones. Jets take off from its runway and come back to land.':
+    'Sản xuất trực thăng, máy bay và drone. Máy bay cất cánh từ đường băng ở đây và quay về hạ cánh.',
   'Research Center': 'Trung tâm nghiên cứu',
   'Unlocks Heavy Tank and Mobile Artillery.': 'Mở khóa xe tăng hạng nặng, pháo tự hành và công nghệ.',
   'Defense Turret': 'Tháp pháo phòng thủ',
@@ -395,7 +396,7 @@ export const VI_DATA: Record<string, string> = {
   'Two heavy guided missiles at one ground target.': 'Hai tên lửa hạng nặng có điều khiển vào một mục tiêu mặt đất.',
   'Strafing Run': 'Bắn quét tầm thấp',
   'Forty-tube Salvo': 'Loạt bắn bốn mươi nòng',
-  'Twenty rockets rain on a very wide area within seconds.': 'Hai mươi rocket trút xuống một vùng rất rộng trong vài giây.',
+  'All forty rockets rain on a very wide area within seconds.': 'Cả bốn mươi rocket trút xuống một vùng rất rộng trong vài giây.',
   'Shadow Infiltration': 'Luồn sâu bí mật',
   'Invisible for 20 s unless an enemy is close. Each shot gives the position away for a moment.':
     'Tàng hình 20 giây trừ khi có địch ở gần. Mỗi phát bắn sẽ lộ vị trí trong chốc lát.',

@@ -529,7 +529,8 @@ uniform vec2 uWaterSize;`,
           // Towers for the tall plots, apartment blocks for the others.
           const kind = h > 1.25 ? 3 + Math.floor(r(3) * 2) : Math.floor(r(3) * 3);
           put(blocks[kind], x, this.heightAt(x, y) - 0.02, y, 0.86, h, 0.86, (Math.floor(r(7) * 4) * Math.PI) / 2);
-          const g = 0.75 + r(4) * 0.4;
+          // Below the level where white trim starts to glow in the sun.
+          const g = 0.62 + r(4) * 0.3;
           blockCol[kind].push(new THREE.Color(g, g * (0.94 + r(5) * 0.08), g * (0.88 + r(6) * 0.12)));
         } else if (t === 'ore') {
           const n = 2 + Math.floor(r(0) * 2);

@@ -13,6 +13,15 @@ export function teamTint(color: number, t = 0.55): number {
 }
 
 /** Altitude (px) at which air units fly. */
+let lift = 1;
+/** Draws aircraft at a share of their altitude: 0 = standing on the ground. */
+export function atHeight(share: number, draw: () => void): void {
+  lift = share;
+  draw();
+  lift = 1;
+}
+const airZ = (type: UnitTypeId): number => Math.max(5, AIR_ALTITUDE[type]! * lift);
+
 export const AIR_ALTITUDE: Partial<Record<UnitTypeId, number>> = {
   'attack-helicopter': 30,
   'recon-drone': 38,
@@ -590,7 +599,7 @@ export function drawUnitBody(
       drawBox(g, 0, 0, 0.82, 0.44, f, 6, 3, hull);
       break;
     case 'attack-helicopter': {
-      const z = AIR_ALTITUDE['attack-helicopter']!;
+      const z = airZ('attack-helicopter');
       g.fillStyle(0x000000, 0.22);
       g.fillEllipse(3, 3, 26, 11);
       const tail = iso(-Math.cos(f) * 0.75, -Math.sin(f) * 0.75);
@@ -603,7 +612,7 @@ export function drawUnitBody(
       break;
     }
     case 'fighter-jet': {
-      const z = AIR_ALTITUDE['fighter-jet']!;
+      const z = airZ('fighter-jet');
       // Ground shadow of the delta wing.
       plate(g, [[0.55, 0], [-0.4, 0.42], [-0.3, 0], [-0.4, -0.42]], f, -2, 0x000000, 0.18);
       plate(g, [[0.15, 0], [-0.38, 0.44], [-0.38, -0.44]], f, z, dark);
@@ -615,7 +624,7 @@ export function drawUnitBody(
       break;
     }
     case 'bomber': {
-      const z = AIR_ALTITUDE.bomber!;
+      const z = airZ('bomber');
       plate(g, [[0.2, 0.75], [0.05, 0.75], [-0.1, 0], [0.05, -0.75], [0.2, -0.75], [0.3, 0]], f, -2, 0x000000, 0.2);
       plate(g, [[0.25, 0.8], [0.08, 0.8], [-0.05, 0], [0.08, -0.8], [0.25, -0.8], [0.35, 0]], f, z, dark);
       drawBox(g, 0, 0, 1.05, 0.2, f, 6, z - 2, hull);
@@ -706,14 +715,14 @@ export function drawUnitBody(
       break;
     }
     case 'kamikaze-drone': {
-      const z = AIR_ALTITUDE['kamikaze-drone']!;
+      const z = airZ('kamikaze-drone');
       plate(g, [[0.32, 0], [-0.28, 0.32], [-0.2, 0], [-0.28, -0.32]], f, -2, 0x000000, 0.18);
       plate(g, [[0.32, 0], [-0.28, 0.34], [-0.2, 0], [-0.28, -0.34]], f, z, hull);
       drawBox(g, 0, 0, 0.56, 0.09, f, 3, z - 1, dark);
       break;
     }
     case 'recon-drone': {
-      const z = AIR_ALTITUDE['recon-drone']!;
+      const z = airZ('recon-drone');
       g.fillStyle(0x000000, 0.18);
       g.fillEllipse(3, 3, 18, 8);
       g.lineStyle(2, dark, 1);
@@ -811,7 +820,7 @@ export function drawUnitTop(
       barrel(0.62, 16, 3, 0.05);
       break;
     case 'attack-helicopter': {
-      const z = AIR_ALTITUDE['attack-helicopter']!;
+      const z = airZ('attack-helicopter');
       g.fillStyle(0xdddddd, 0.12);
       g.fillEllipse(0, -z - 6, 46, 23);
       g.lineStyle(1.5, 0x1d2023, 0.8);

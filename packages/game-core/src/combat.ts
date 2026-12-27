@@ -3,11 +3,14 @@ import { DAMAGE_TABLE } from '@shadow-front/game-data';
 import type { Entity } from './types';
 
 export function armorOf(e: Entity) {
-  return e.kind === 'building' ? 'building' : e.def.armor;
+  if (e.kind === 'building') return 'building';
+  // A parked aircraft is thin metal on wheels.
+  return e.air && !isAir(e) ? 'light' : e.def.armor;
 }
 
+/** In the air right now (aircraft on the ground are hit by ground weapons, not by anti-air). */
 export function isAir(e: Entity): boolean {
-  return e.kind === 'unit' && e.air;
+  return e.kind === 'unit' && e.air && (!e.flight || e.flight.alt > 0.2);
 }
 
 /** v0.15: a submarine (always submerged). */

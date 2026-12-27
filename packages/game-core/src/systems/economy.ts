@@ -1,6 +1,8 @@
 import { BALANCE, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { World } from '../world';
+import type { Unit } from '../types';
 import { orderMove } from './movement';
+import { canLand, deliver, isPlane, rollOut } from './flight';
 import { frontOf } from '../front';
 
 /** Recomputes power produced/used per player from completed buildings. */
@@ -45,7 +47,13 @@ export function updateProduction(world: World): void {
     const exit = frontOf(b, 0.5);
     let sx = exit.x;
     let sy = exit.y;
-    if (def.category === 'naval') {
+    const runway = canLand(def) ? rollOut(world, b) : null;
+    if (canLand(def)) {
+      // One aircraft at a time on the runway.
+      if (!runway) continue;
+      sx = runway.x;
+      sy = runway.y;
+    } else if (def.category === 'naval') {
       // Ships launch into the water the yard stands on (front side first).
       const t =
         world.water.nearestWalkable(Math.floor(exit.x), Math.floor(exit.y), 3) ??
@@ -66,8 +74,26 @@ export function updateProduction(world: World): void {
     world.players[b.owner].stats.unitsBuilt++;
     world.unitStat(b.owner, type).built++;
     world.emit({ type: 'produced', id: u.id, player: b.owner });
-    orderMove(world, [u], b.rallyX, b.rallyY, true);
+    // Jets only take off for a rally point away from the airfield; otherwise they taxi straight to a stand.
+    if (!isPlane(def) || Math.hypot(b.rallyX - b.x, b.rallyY - b.y) > 6) {
+      const at = def.category === 'air' ? { x: b.rallyX, y: b.rallyY } : freeSpot(world, u, b.rallyX, b.rallyY);
+      orderMove(world, [u], at.x, at.y, true);
+    }
+    if (runway) deliver(world, b, u, runway);
   }
+}
+
+/** The rally point, or the nearest place beside it that no unit stands on or is heading for. */
+function freeSpot(world: World, u: Unit, x: number, y: number): { x: number; y: number } {
+  const others = world
+    .playerUnits(u.owner)
+    .filter((o) => o !== u && !o.air)
+    .map((o) => (o.moving && o.pathGoal ? o.pathGoal : o));
+  const free = (p: { x: number; y: number }) => others.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > 0.8);
+  if (free({ x, y })) return { x, y };
+  const spots = world.navFor(u).spreadTiles(Math.floor(x), Math.floor(y), 40);
+  const t = spots.find((s) => free({ x: s.x + 0.5, y: s.y + 0.5 }));
+  return t ? { x: t.x + 0.5, y: t.y + 0.5 } : { x, y };
 }
 
 /** Credits income: HQ trickle and Resource Extractors draining finite ore. */

@@ -98,7 +98,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 320,
       hp: 520,
       speed: 0.06,
-      weapon: { damage: 95, range: 10, minRange: 2.5, cooldown: 80, splash: 2.3, projectileSpeed: 0.45, burn: { dps: 6, seconds: 4 } },
+      weapon: { damage: 30, range: 10, minRange: 2.5, cooldown: 150, splash: 1.5, projectileSpeed: 0.45, burn: { dps: 6, seconds: 4 }, volley: { shots: 12, interval: 3, spread: 2.2 } },
     }),
     spetsnaz: elite('spetsnaz', {
       name: 'Spetsnaz',
@@ -144,7 +144,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 310,
       hp: 290,
       speed: 0.08,
-      weapon: { damage: 115, range: 16, minRange: 4.5, cooldown: 100, splash: 1.8, projectileSpeed: 0.5 },
+      weapon: { damage: 46, range: 16, minRange: 4.5, cooldown: 160, splash: 1.4, projectileSpeed: 0.5, volley: { shots: 8, interval: 4, spread: 1.7 } },
     }),
     'sea-dragon': elite('sea-dragon', {
       name: 'Sea Dragon Commando',
@@ -288,7 +288,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       buildTime: 280,
       hp: 230,
       speed: 0.09,
-      weapon: { damage: 62, range: 13, cooldown: 58, splash: 2.1, projectileSpeed: 0.45 },
+      weapon: { damage: 17, range: 13, cooldown: 140, splash: 1.3, projectileSpeed: 0.45, volley: { shots: 20, interval: 2, spread: 2.3 } },
     }),
     'dac-cong': elite('dac-cong', {
       name: 'Dac Cong Sapper',
@@ -581,13 +581,13 @@ export const NATION_ABILITIES: Record<NationUnitId, AbilityDef> = {
   },
   'bm21-grad': {
     name: 'Forty-tube Salvo',
-    description: 'Twenty rockets rain on a very wide area within seconds.',
+    description: 'All forty rockets rain on a very wide area within seconds.',
     target: 'point',
     cooldown: 50 * S,
     range: 14,
     minRange: 3,
     radius: 4,
-    barrage: { weapon: shot({ type: 'artillery', damage: 32, splash: 1.5, projectileSpeed: 0.5, cooldown: 80 }), shots: 20, interval: 2 },
+    barrage: { weapon: shot({ type: 'artillery', damage: 18, splash: 1.5, projectileSpeed: 0.5, cooldown: 80 }), shots: 40, interval: 1 },
     ai: 'cluster',
   },
   'dac-cong': {

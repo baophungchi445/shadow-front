@@ -290,7 +290,7 @@ export function CommandPanel({
       <div className="console-panel pointer-events-auto flex max-h-full min-w-0 max-w-[640px] flex-1 flex-col p-2.5">
         <div className="panel-title mb-1.5 flex justify-between">
           <span>{t('Production — {name}', { name: t(sel.name) })}</span>
-          <span className="text-gray-500 normal-case tracking-normal">
+          <span className="text-warn-400 normal-case tracking-normal">
             {t('Right-click map to set rally point')}
           </span>
         </div>

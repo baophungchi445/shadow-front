@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building, Entity, Unit, World } from '@shadow-front/game-core';
+import { isPlane, type Building, type Entity, type Unit, type World } from '@shadow-front/game-core';
 import type { EntityId, FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { UNITS, isNation } from '@shadow-front/game-data';
 import type { LastSeen } from '../GameController';
@@ -22,7 +22,6 @@ const ALTITUDE: Partial<Record<UnitTypeId, number>> = {
   'ka52-alligator': 2.4,
   'mi24-hind': 2.4,
 };
-const PLANES: readonly UnitTypeId[] = ['fighter-jet', 'bomber'];
 
 /** Faction camouflage (multiplied into `paint` parts). */
 const CAMO: Record<FactionId, number> = {
@@ -477,13 +476,22 @@ export class EntityRenderer {
         let h: number;
         let pitch = 0;
         let roll = 0;
+        let lift = 1;
         let gait: Gait | undefined;
         const moving = u.x !== u.prevX || u.y !== u.prevY;
         if (u.air) {
-          h = Math.max(0, this.terrain.heightAt(x, y)) + this.altitude(u) + Math.sin(time * 1.7 + u.id) * 0.06;
+          const f = u.flight;
+          const share = f ? f.prevAlt + (f.alt - f.prevAlt) * alpha : 1;
+          // Leaves and meets the ground gently.
+          lift = share * share * (3 - 2 * share);
+          const stand = lift < 1 ? this.belly(this.modelOf(u)) + this.apron(u, x, y) : 0;
+          h = Math.max(0, this.terrain.heightAt(x, y)) + stand * (1 - lift) + (this.altitude(u) + Math.sin(time * 1.7 + u.id) * 0.06) * lift;
           if (u.def.kamikaze) pitch = this.dive(u) < 1 ? -0.7 : 0;
-          else if (u.def.category === 'air' && moving && !PLANES.includes(u.def.replaces ?? u.type)) pitch = -0.18;
-          if (PLANES.includes(u.def.replaces ?? u.type)) roll = Math.sin(time * 0.8 + u.id) * 0.12;
+          else if (isPlane(u.def)) {
+            // Nose up while climbing and just before touching down.
+            if (f && f.alt > 0 && f.alt < 1) pitch = f.phase === 'final' ? 0.1 : 0.32 * Math.sin(Math.PI * Math.min(1, share * 1.1));
+          } else if (moving) pitch = -0.18 * lift;
+          if (isPlane(u.def)) roll = (Math.sin(time * 0.8 + u.id) * 0.06 + this.bank(u, dt)) * lift;
         } else if (u.naval) {
           h = WATER_Y + (u.def.submarine ? -0.08 : 0.02) + Math.sin(time * 1.4 + u.id * 1.3) * 0.02;
           roll = Math.sin(time * 1.1 + u.id) * 0.04;
@@ -505,7 +513,7 @@ export class EntityRenderer {
         this.shown.add(u.id);
         _q.setFromEuler(new THREE.Euler(roll, -u.facing, pitch, 'YXZ'));
         _m.compose(_v.set(x, h, y), _q, _s);
-        const rotor = time * (u.def.category === 'air' ? 28 : 1);
+        const rotor = u.def.category === 'air' ? this.spin(u, lift, dt) : time;
         const glow = this.glow;
         // Barrels jump back in an instant and slide forward again.
         const since = time - (this.shots.get(u.id) ?? -9);
@@ -591,6 +599,38 @@ export class EntityRenderer {
     this.barFg.end();
   }
 
+  /** How far the body of an aircraft has to be raised so that it stands on the ground. */
+  private readonly bellies = new Map<string, number>();
+  private belly(model: Model): number {
+    let b = this.bellies.get(model.key);
+    if (b === undefined) {
+      let low = Infinity;
+      for (const p of model.parts) {
+        p.geometry.computeBoundingBox();
+        low = Math.min(low, p.origin.y + p.geometry.boundingBox!.min.y);
+      }
+      this.bellies.set(model.key, (b = -low + 0.02));
+    }
+    return b;
+  }
+
+  private readonly rotors = new Map<EntityId, number>();
+  /** Rotor angle: the blades stop while a helicopter is parked. */
+  private spin(u: Unit, lift: number, dt: number): number {
+    if (this.rotors.size > 1000) this.rotors.clear();
+    const a = (this.rotors.get(u.id) ?? u.id) + dt * 28 * Math.min(1, lift * 4);
+    this.rotors.set(u.id, a);
+    return a;
+  }
+
+  /** Aprons of airfields lie a little above the ground. */
+  private apron(u: Unit, x: number, y: number): number {
+    const b = u.flight?.field ? this.world.get(u.flight.field) : null;
+    if (b?.kind !== 'building') return 0;
+    const out = Math.max(Math.abs(x - b.x) - b.w / 2, Math.abs(y - b.y) - b.h / 2);
+    return 0.1 * Math.min(1, Math.max(0, 1 - out / 0.3));
+  }
+
   private walk(u: Unit, x: number, y: number, dt: number): Gait {
     let g = this.gaits.get(u.id);
     if (!g) this.gaits.set(u.id, (g = { x, y, phase: u.id * 1.7, weight: 0 }));
@@ -606,6 +646,21 @@ export class EntityRenderer {
     g.x = x;
     g.y = y;
     return g;
+  }
+
+  private readonly banks = new Map<EntityId, { facing: number; roll: number }>();
+  /** Jets lean into their turns. */
+  private bank(u: Unit, dt: number): number {
+    if (this.banks.size > 1000) this.banks.clear();
+    let b = this.banks.get(u.id);
+    if (!b) this.banks.set(u.id, (b = { facing: u.facing, roll: 0 }));
+    const turn = Math.atan2(Math.sin(u.facing - b.facing), Math.cos(u.facing - b.facing));
+    if (dt > 0) {
+      const want = Math.max(-0.7, Math.min(0.7, (turn / dt) * 0.35));
+      b.roll += (want - b.roll) * Math.min(1, dt * 4);
+      b.facing = u.facing;
+    }
+    return b.roll;
   }
 
   private readonly cleared = new Set<EntityId>();

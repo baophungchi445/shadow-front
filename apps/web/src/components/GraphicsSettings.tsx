@@ -48,6 +48,10 @@ export function GraphicsSettings() {
           ))}
         </select>
       </label>
+      <label className="flex items-center justify-between gap-4">
+        <span>{t('Show FPS counter')}</span>
+        <input type="checkbox" checked={settings.fpsCounter} onChange={(e) => updateSettings({ fpsCounter: e.target.checked })} />
+      </label>
       {chip && (
         <div className="text-xs opacity-70" data-testid="gpu">
           {t('Drawn by')}: {chip.name}

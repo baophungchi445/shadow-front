@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** Frames rendered per second, measured with requestAnimationFrame (updated twice a second). */
-export function FpsCounter() {
+export function FpsCounter({ className = 'bottom-2 right-[280px]' }: { className?: string }) {
   const [fps, setFps] = useState(0);
   useEffect(() => {
     let frames = 0;
@@ -21,7 +21,9 @@ export function FpsCounter() {
   }, []);
   return (
     <div
-      className="pointer-events-none absolute bottom-2 right-[280px] rounded bg-black/60 px-2 py-0.5 font-mono text-xs text-mil-300"
+      className={`pointer-events-none absolute rounded bg-black/70 px-2 py-0.5 font-mono text-sm font-bold ${className} ${
+        fps >= 50 ? 'text-mil-300' : fps >= 30 ? 'text-warn-400' : 'text-alert-500'
+      }`}
       data-testid="fps"
     >
       {fps} FPS

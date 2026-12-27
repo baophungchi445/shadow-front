@@ -1,8 +1,9 @@
 import type { WeaponDef } from '@shadow-front/shared-types';
 import { BALANCE, DAMAGE_TABLE } from '@shadow-front/game-data';
-import { canTarget, computeDamage, edgeDistance, inWeaponRange, targetScore } from '../combat';
+import { canTarget, computeDamage, edgeDistance, inWeaponRange, isAir, targetScore } from '../combat';
 import type { Building, Entity, Projectile, Unit } from '../types';
 import type { World } from '../world';
+import { canFight, goHome, isPlane } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
 type Shooter = Unit | Building;
@@ -70,6 +71,7 @@ function detonate(world: World, u: Unit, weapon: WeaponDef, x: number, y: number
 
 function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
   if (s.kind === 'unit' && s.def.kamikaze) return detonate(world, s, weapon, t.x, t.y, t.id);
+  if (s.kind === 'unit' && weapon.volley) return startVolley(world, s, weapon, t.x, t.y, t);
   let homing = weapon.type !== 'artillery';
   let tx = t.x;
   let ty = t.y;
@@ -78,7 +80,7 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
   if (
     homing &&
     !(s.kind === 'unit' && s.air) &&
-    !(t.kind === 'unit' && t.air) &&
+    !isAir(t) &&
     world.onHill(t) &&
     !world.onHill(s) &&
     world.rng() < BALANCE.hillMissChance
@@ -99,13 +101,14 @@ function fire(world: World, s: Shooter, weapon: WeaponDef, t: Entity): void {
     // Aircraft drop bombs (no arc); guns lob shells.
     apex = s.kind === 'unit' && s.air ? 0 : dist * BALANCE.ballisticApexRatio;
   }
-  launch(world, s, weapon, { tx, ty, targetId: t.id, homing, apex, air: t.kind === 'unit' && t.air });
+  launch(world, s, weapon, { tx, ty, targetId: t.id, homing, apex, air: isAir(t) });
   world.emit({ type: 'shot', from: s.id, x: s.x, y: s.y, tx: t.x, ty: t.y, weapon: weapon.type });
 }
 
 /** Force fire: one round at a spot. Nothing is tracked, so it lands there whoever is around. */
 function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
   if (u.def.kamikaze) return detonate(world, u, weapon, x, y, null);
+  if (weapon.volley) return startVolley(world, u, weapon, x, y, null);
   const dist = Math.hypot(x - u.x, y - u.y);
   const lobbed = weapon.type === 'artillery';
   const spread = lobbed
@@ -120,6 +123,31 @@ function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: nu
     air: false,
   });
   world.emit({ type: 'shot', from: u.id, x: u.x, y: u.y, tx: x, ty: y, weapon: weapon.type });
+}
+
+/** The first rocket leaves at once, the others follow one after another. */
+function startVolley(world: World, u: Unit, weapon: WeaponDef, x: number, y: number, t: Entity | null): void {
+  u.volley = { x, y, target: t?.id ?? null, left: weapon.volley!.shots, next: world.tick };
+  updateVolley(world, u, weapon);
+}
+
+/** Next rocket of a volley, somewhere in the circle around the target. The reload runs from the first one. */
+function updateVolley(world: World, u: Unit, weapon: WeaponDef): void {
+  const v = u.volley!;
+  if (world.tick < v.next) return;
+  const t = world.get(v.target);
+  if (t && world.isVisibleTo(u.team, t)) {
+    const aim = leadPoint(u, t, weapon.projectileSpeed);
+    v.x = aim.x;
+    v.y = aim.y;
+  }
+  const a = world.rng() * Math.PI * 2;
+  const r = Math.sqrt(world.rng()) * weapon.volley!.spread;
+  const reload = v.left === weapon.volley!.shots ? weapon.cooldown : u.cooldown;
+  fireSalvo(world, u, weapon, { x: v.x + Math.cos(a) * r, y: v.y + Math.sin(a) * r }, null);
+  u.cooldown = reload;
+  v.next = world.tick + weapon.volley!.interval;
+  if (--v.left <= 0) u.volley = null;
 }
 
 /** One round of a special ability: homing on `t`, or at a spot. */
@@ -137,7 +165,7 @@ export function fireSalvo(
     targetId: t?.id ?? null,
     homing: !!t,
     apex: weapon.type === 'artillery' && !u.air ? dist * BALANCE.ballisticApexRatio : 0,
-    air: !!t && t.kind === 'unit' && t.air,
+    air: !!t && isAir(t),
   });
   world.emit({ type: 'shot', from: u.id, x: u.x, y: u.y, tx: at.x, ty: at.y, weapon: weapon.type });
 }
@@ -171,9 +199,20 @@ function launch(
   s.lastFiredTick = world.tick;
 }
 
+const ahead = (u: Unit, weapon: WeaponDef, desired: number): boolean =>
+  weapon.range <= 2 || Math.abs(turnToward(u.facing, desired, 10) - u.facing) < (weapon.type === 'bullet' ? 0.5 : 1.3);
+
 /** Aims and fires if possible. Returns true if the target is in range. */
 function tryShoot(world: World, s: Shooter, weapon: WeaponDef, t: Entity): boolean {
+  // Aircraft have to take off first.
+  if (s.kind === 'unit' && !canFight(s)) return false;
   const desired = Math.atan2(t.y - s.y, t.x - s.x);
+  if (s.kind === 'unit' && s.flight && isPlane(s.def)) {
+    // Jets keep flying: they shoot at what lies ahead, and bomb what is below.
+    if (!inWeaponRange(weapon, s.x, s.y, t, world.rangeBonus(s))) return false;
+    if (s.cooldown <= 0 && ahead(s, weapon, desired)) fire(world, s, weapon, t);
+    return true;
+  }
   s.turretFacing = turnToward(s.turretFacing, desired, 0.25);
   if (!inWeaponRange(weapon, s.x, s.y, t, world.rangeBonus(s))) return false;
   if (s.kind === 'unit' && (s.def.category === 'infantry' || s.air)) s.facing = s.turretFacing;
@@ -191,10 +230,15 @@ function chase(world: World, u: Unit, t: Entity): void {
 
 /** Force fire: get the spot into range (backing off when it is too close), then keep shooting at it. */
 function shootGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: number): void {
+  if (!canFight(u)) return;
   const dx = x - u.x;
   const dy = y - u.y;
   const dist = Math.hypot(dx, dy);
   const desired = Math.atan2(dy, dx);
+  if (u.flight && isPlane(u.def)) {
+    if (dist <= weapon.range + world.rangeBonus(u) && u.cooldown <= 0 && ahead(u, weapon, desired)) fireAtGround(world, u, weapon, x, y);
+    return;
+  }
   u.turretFacing = turnToward(u.turretFacing, desired, 0.25);
   const min = weapon.minRange ?? 0;
   if (dist > weapon.range + world.rangeBonus(u) || dist < min) {
@@ -234,6 +278,7 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
       u.anchorX = u.x;
       u.anchorY = u.y;
       clearPath(u);
+      goHome(u);
       return;
     }
     u.targetId = t.id;
@@ -249,6 +294,8 @@ function updateUnit(world: World, u: Unit, weapon: WeaponDef): void {
 
   // A drone standing by waits for orders; one from a swarm looks for something to hit until its fuel is gone.
   if (u.def.kamikaze && order.type !== 'move' && !u.expiresTick) return;
+  // A jet that is done flies home.
+  if (u.flight?.home) return;
   const buff = world.buffOf(u);
   const hold = order.type === 'hold' || !!buff?.rooted;
   const scanRadius = hold ? weapon.range + world.rangeBonus(u) : world.visionOf(u);
@@ -311,7 +358,12 @@ export function updateCombat(world: World): void {
     } else {
       const buff = world.buffOf(e);
       e.cooldown = Math.max(0, e.cooldown - (world.isSuppressed(e) ? BALANCE.suppressedFireRate : 1) * (buff?.reload ?? 1));
+      if (e.salvo) e.volley = null;
       if (e.salvo || buff?.silent) continue;
+      if (e.volley) {
+        updateVolley(world, e, weapon);
+        continue;
+      }
       updateUnit(world, e, weapon);
     }
   }

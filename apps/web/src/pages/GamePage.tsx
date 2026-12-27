@@ -201,7 +201,7 @@ export function GamePage({ match, saved }: { match: MatchConfig; saved: MatchSta
           <PhaserGame controller={controller} settings={settings} />
         )}
       </Suspense>
-      {settings.showFps && <FpsCounter />}
+      {settings.fpsCounter && <FpsCounter />}
 
       {hud && (
         <div className="pointer-events-none absolute inset-0">
