@@ -305,6 +305,15 @@ export const ABILITIES: Record<UnitTypeId, AbilityDef> = {
     buff: { reload: 1.8, range: 2 },
     ai: 'fight',
   },
+  'ore-truck': {
+    name: 'Full Throttle',
+    description: 'Drives 40% faster for 6 s.',
+    target: 'self',
+    cooldown: 40 * S,
+    duration: 6 * S,
+    buff: { speed: 1.4 },
+    ai: 'escape',
+  },
   'aircraft-carrier': {
     name: 'Surge Operations',
     description: 'The deck crew works twice as fast for 15 s: jets rearm, take off and are replaced sooner.',

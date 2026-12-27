@@ -98,6 +98,8 @@ export interface MatchConfig {
   mapSea?: boolean;
   /** v0.30: tiles per side of a built-in map (missing = as drawn, 64). */
   mapSize?: number;
+  /** v0.30: ore becomes money only when a truck has brought it to the Headquarters. */
+  oreTrucks?: boolean;
   /** Campaign mission id when this match is a campaign mission (offline). */
   campaignMission?: string;
   /** Required when `mapId: 'custom'`: a player-made map (validated by the World). */

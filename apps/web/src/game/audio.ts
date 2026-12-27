@@ -67,6 +67,7 @@ export interface Hearing {
 
 const WHEELED = new Set<UnitTypeId>([
   'recon-vehicle',
+  'ore-truck',
   'apc',
   'ifv',
   'rocket-launcher',

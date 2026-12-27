@@ -29,6 +29,8 @@ export const BALANCE = {
   producerMax: 5,
   /** v0.30: the same for the income of extractors; the extra credits use up no ore. */
   extractorBonus: 0.15,
+  /** v0.30: share of a truck's load that goes to whoever destroys it. */
+  truckLoot: 0.5,
   /** v0.30: kamikaze drones dive by themselves on enemies this close, and speed up over the last tiles. */
   kamikazeRadius: 6,
   diveDistance: 4,
@@ -148,6 +150,21 @@ export const UNIT_UPGRADE = {
   minCost: 300,
 } as const;
 
+/** v0.30 ore trucks: credits per trip, and waiting times in ticks. */
+export const HAUL = {
+  capacity: 600,
+  /** The truck leaves with this much, or with less after `patience`. */
+  minLoad: 150,
+  patience: 160,
+  loading: 16,
+  unloading: 16,
+  /** An extractor stops when this much waits for a truck. */
+  stock: 900,
+  /** A destroyed truck is replaced after this time. */
+  replace: 600,
+  tries: 6,
+} as const;
+
 /** Population cost of each unit (population cap). Heavier units take more room. */
 export const UNIT_SUPPLY: Record<UnitTypeId, number> = {
   rifleman: 1,
@@ -176,6 +193,7 @@ export const UNIT_SUPPLY: Record<UnitTypeId, number> = {
   'escort-frigate': 3,
   'aircraft-carrier': 6,
   'carrier-jet': 0,
+  'ore-truck': 0,
   'patrol-boat': 2,
   destroyer: 4,
   'landing-craft': 2,

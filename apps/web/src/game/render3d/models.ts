@@ -5,7 +5,7 @@ import { fleetShip, shrunk } from './fleet';
 import type { BuildingTypeId, FactionId, NationId, UnitTypeId } from '@shadow-front/shared-types';
 import { structure } from './structures';
 import { extra, force } from './forces';
-import { vehicle } from './vehicles';
+import { oreTruck, vehicle } from './vehicles';
 import { nationStructure } from './nationBuildings';
 import { nationForce } from './nationForces';
 import { nationShared } from './nationShared';
@@ -126,7 +126,8 @@ function armed(m: Model | null): Model | null {
 }
 
 /** Unit as `faction` builds it: nations have their own vehicles, aircraft, ships and uniforms. */
-export function unitModel(type: UnitTypeId, faction?: FactionId): Model {
+export function unitModel(type: UnitTypeId, faction?: FactionId, loaded = true): Model {
+  if (type === 'ore-truck') return made(loaded ? 'u:ore-truck' : 'u:ore-truck:empty', () => oreTruck(loaded));
   const own = UNITS[type].faction ?? faction;
   const n: NationId | null = own && isNation(own) ? own : null;
   if (type === 'carrier-jet') {

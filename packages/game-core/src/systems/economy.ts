@@ -1,4 +1,4 @@
-import { BALANCE, BUILDINGS, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
+import { BALANCE, BUILDINGS, HAUL, RESEARCH_EFFECTS, TICK_RATE, UNITS } from '@shadow-front/game-data';
 import type { BuildingTypeId } from '@shadow-front/shared-types';
 import type { World } from '../world';
 import type { Building, Unit } from '../types';
@@ -146,6 +146,9 @@ export function playerIncome(world: World, player: number): number {
 export function updateEconomy(world: World): void {
   for (const b of world.buildings()) {
     if (!b.complete || !b.def.income) continue;
+    const byTruck = world.oreTrucks && b.def.needsOre;
+    // Nobody has taken the ore away: the machines stop.
+    if (byTruck && (b.stock ?? 0) >= HAUL.stock) continue;
     const p = world.players[b.owner];
     let amount = fullIncome(world, b) / TICK_RATE;
     if (b.def.needsOre) {
@@ -165,6 +168,10 @@ export function updateEconomy(world: World): void {
       }
       // Deep mining: slower, but it never stops.
       amount = Math.max(got, amount * BALANCE.deepMining) * productionSpeed(world, b.owner, b.type);
+    }
+    if (byTruck) {
+      b.stock = (b.stock ?? 0) + amount;
+      continue;
     }
     p.credits += amount;
     p.stats.creditsEarned += amount;

@@ -141,6 +141,8 @@ export type SelectionInfo =
         cargo: { count: number; capacity: number; vehicles?: boolean } | null;
         /** v0.30: own aircraft carrier: jets ready / there / at most, and ships escorting it. */
         wing: { ready: number; count: number; size: number; escorts: number } | null;
+        /** Own ore truck: credits on board. */
+        ore: number | null;
         /** Own Mobile Command Vehicle: name of the building it deploys into. */
         deploysTo: string | null;
         /** Own grenadier: seconds until the smoke grenade is ready (0 = ready), null = none. */
@@ -168,7 +170,7 @@ export type SelectionInfo =
       repairing: boolean;
       damaged: boolean;
       /** v0.30: extractors: credits per minute and ore left in reach. */
-      mining: { perMinute: number; ore: number; speed: number } | null;
+      mining: { waiting: { stock: number; truck: boolean } | null; perMinute: number; ore: number; speed: number } | null;
       /** Credits returned if sold now (null when it cannot be sold). */
       sellValue: number | null;
       /** Bunkers: garrison / capacity. */
@@ -457,6 +459,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
             ? {
                 perMinute: Math.round(buildingIncome(w, b) * 60),
                 speed: productionSpeed(w, b.owner, b.type),
+                waiting: w.oreTrucks ? { stock: Math.round(b.stock ?? 0), truck: !!w.get(b.truck ?? null) } : null,
                 ore: Math.round(b.oreTiles.reduce((s, i) => s + w.oreRemaining[i], 0)),
               }
             : null,
@@ -505,6 +508,7 @@ export function snapshotHud(c: GameController): HudSnapshot {
                     vehicles: !!one.def.transport.vehicles,
                   }
                 : null,
+              ore: one.haul && one.owner === pid ? Math.round(one.haul.load) : null,
               wing: one.def.wing && one.owner === pid
                 ? { ready: wingOf(w, one).filter(jetReady).length, count: wingOf(w, one).length, size: one.def.wing.size, escorts: escortsOf(w, one).length }
                 : null,

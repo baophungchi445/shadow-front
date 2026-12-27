@@ -37,8 +37,8 @@ function ownedUnits(world: World, player: PlayerId, ids: EntityId[]): Unit[] {
   const out: Unit[] = [];
   for (const id of ids) {
     const e = world.get(id);
-    // Jets of a carrier take no orders from outside.
-    if (e && e.kind === 'unit' && e.owner === player && e.flight?.deck == null) out.push(e);
+    // Jets of a carrier and ore trucks take no orders from outside.
+    if (e && e.kind === 'unit' && e.owner === player && e.flight?.deck == null && !e.haul) out.push(e);
   }
   return out;
 }

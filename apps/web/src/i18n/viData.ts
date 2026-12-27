@@ -94,6 +94,11 @@ export const VI_DATA: Record<string, string> = {
   'Power Plant': 'Nhà máy điện',
   'Generates 100 power.': 'Sản xuất 100 điện.',
   'Resource Extractor': 'Máy khai thác',
+  'Ore Truck': 'Xe chở quặng',
+  'Drives on its own between its extractor and the Headquarters. Ore is money only once it arrives; whoever destroys a loaded truck gets half of the load. Replaced for free after 30 s.':
+    'Tự chạy giữa máy khai thác và Sở chỉ huy. Quặng chỉ thành tiền khi về tới nơi; ai phá xe đang chở sẽ được một nửa số quặng. Mất xe thì 30 giây sau có xe mới miễn phí.',
+  'Full Throttle': 'Hết ga',
+  'Drives 40% faster for 6 s.': 'Chạy nhanh hơn 40% trong 6 giây.',
   'Extracts credits from ore within 5 tiles. Each field is limited: put extractors at different fields. When the ore is used up it still gives 40%. Every further extractor makes all of them earn 15% more (up to 5).':
     'Đào quặng trong bán kính 5 ô ra tiền. Mỗi mỏ có hạn: hãy đặt máy ở nhiều mỏ khác nhau. Hết quặng vẫn còn 40% thu nhập. Mỗi máy xây thêm giúp tất cả kiếm thêm 15% (tính tối đa 5 máy).',
   Barracks: 'Doanh trại',

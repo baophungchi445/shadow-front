@@ -64,6 +64,9 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
             {sel.single.cargo && (
               <CargoRow cargo={sel.single.cargo} onUnload={() => controller.unloadSelected()} />
             )}
+            {sel.single.ore !== null && (
+              <div className="mt-1 text-xs text-warn-400">{t('On board: {n} credits', { n: sel.single.ore })}</div>
+            )}
             {sel.single.wing && (
               <div className="mt-1 flex items-center gap-2 text-xs text-gray-300" data-testid="wing">
                 <span title={t('Jets ready on deck / jets of the carrier')}>
@@ -146,6 +149,12 @@ export function SelectionPanel({ sel, controller }: { sel: SelectionInfo; contro
                 {t('+{n} credits/min', { n: sel.mining.perMinute })}
                 {sel.mining.speed > 1 && ` (×${sel.mining.speed.toFixed(2)})`} ·{' '}
                 {sel.mining.ore ? t('Ore left: {n}', { n: sel.mining.ore.toLocaleString() }) : t('Ore used up: deep mining')}
+              </div>
+            )}
+            {sel.mining?.waiting && (
+              <div className={`mt-0.5 text-xs ${sel.mining.waiting.truck ? 'text-gray-400' : 'text-alert-500'}`} data-testid="ore-waiting">
+                🚚 {t('Waiting for the truck: {n}', { n: sel.mining.waiting.stock })}
+                {!sel.mining.waiting.truck && ` · ${t('Truck lost, a new one is coming')}`}
               </div>
             )}
             {sel.interceptors && (

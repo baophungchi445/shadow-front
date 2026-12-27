@@ -21,6 +21,7 @@ const PATHS: Partial<Record<UnitTypeId | BuildingTypeId, string>> = {
   'aircraft-carrier': 'M1 12h22l-2 3H2Zm2 4h17l-2 4H5Zm10-9h4v4h-4Zm1.500-4h1v4h-1ZM4 11l4-2 2 2Z',
   'escort-frigate': 'M2 14h20l-3 5H5Zm5-4h7l2 4H6Zm3-6h1.200v6H10Zm-2 1h5v1.200H8Zm8 5 4-3 .8 1-4 3Z',
   'carrier-jet': 'M12 2l1.500 6 8 6v2l-8-2.500L13 19l3 2v1l-4-1-4 1v-1l3-2-.5-5.500L2 16v-2l8-6Z',
+  'ore-truck': 'M2 7h12l-1.500 7H4Zm13 1h4l2 4v4H15ZM2 15h20v2H2Zm3 3a2 2 0 1 0 4 0Zm10 0a2 2 0 1 0 4 0Z',
   'sam-vehicle': 'M2 15h20l-2 4H4Zm2-4h11l3 4H3Zm5-3h5v3H9Zm-4 0 8-6 1.200 1.500-8 6Zm8 0 7-5.500 1.200 1.500-7 5.500Z',
   'patrol-boat': 'M2 14h20l-3 5H5Zm5-4h7l2 4H6Zm3-3h2v3h-2Zm4 1h6v1.3h-6Z',
   destroyer: 'M1 14h22l-4 5H5Zm4-4h12l2 4H4Zm3-3h5v3H8Zm5 1h8v1.3h-8ZM6 4h1.4v6H6Z',

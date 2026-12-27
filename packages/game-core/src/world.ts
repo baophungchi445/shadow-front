@@ -53,6 +53,7 @@ import type {
   Unit,
 } from './types';
 import { executeCommand } from './commands';
+import { lootTruck, updateHaul } from './systems/haul';
 import { updateEconomy, updatePower, updateConstruction, updateProduction } from './systems/economy';
 import { updateMovement } from './systems/movement';
 import { canLand, newFlight } from './systems/flight';
@@ -118,8 +119,11 @@ export class World {
   /** Weather and time of day (v0.11). */
   readonly weather: Weather;
   readonly dayTime: DayTime;
+  /** v0.30: ore travels by truck. */
+  readonly oreTrucks: boolean;
 
   constructor(config: MatchConfig) {
+    this.oreTrucks = !!config.oreTrucks;
     let map: MapDef;
     if (config.mapId === 'custom') {
       if (!config.customMap) throw new Error('Custom map missing');
@@ -836,6 +840,12 @@ export class World {
     return b;
   }
 
+  /** Takes a unit out of the match without counting it as lost. */
+  retire(u: Unit): void {
+    u.dead = true;
+    this.entities.delete(u.id);
+  }
+
   /** Removes a building without counting it as lost (sell / cancelled construction). */
   removeBuilding(b: Building): void {
     b.dead = true;
@@ -869,6 +879,7 @@ export class World {
     if (target.hp <= 0) {
       this.players[attacker].stats.kills++;
       addCommandXp(this, attacker, target.def.cost * (target.kind === 'unit' ? 1 : 0.5));
+      if (target.kind === 'unit') lootTruck(this, target, attacker);
       this.destroy(target);
       const src = this.get(sourceId);
       if (src && src.kind === 'unit') {
@@ -1008,6 +1019,7 @@ export class World {
     updateConstruction(this);
     updateProduction(this);
     updateEconomy(this);
+    updateHaul(this);
     updateMovement(this);
     updateAbilities(this);
     updateCombat(this);

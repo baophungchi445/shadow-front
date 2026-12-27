@@ -51,6 +51,7 @@ export type UnitTypeId =
   | 'sam-vehicle'
   | 'aircraft-carrier'
   | 'carrier-jet'
+  | 'ore-truck'
   | 'escort-frigate'
   // v0.13 naval
   | 'patrol-boat'

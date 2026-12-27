@@ -300,6 +300,10 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 ## 7. Victory
 
+- **Ore trucks** (v0.30, `MatchConfig.oreTrucks`, `systems/haul.ts`, numbers in `HAUL`): the income of an extractor goes to
+  `Building.stock`; its truck (`Unit.haul`, takes no orders, no supply) leaves with ≥ 150 or after 8 s, at most 600, and is
+  paid at the nearest Headquarters. Without a way it is paid after 6 tries. `BALANCE.truckLoot` of the load goes to the
+  destroyer. Missing option = income is paid directly (campaign missions unless they set it).
 - Annihilation: a team loses when it has no buildings left and no units. An AI commander without buildings gives up after 60 s when it has at most 6 units and no Mobile Command Vehicle (v0.30).
 - Decapitation: a team loses when its Headquarters is destroyed.
 - Match ends when only one alliance remains.

@@ -372,6 +372,9 @@ export class GameController {
           if (e.player === this.humanId)
             this.message('An extractor has used up its ore: build another at a new field', 'warn');
           break;
+        case 'oreDelivered':
+          if (e.looted && e.player === this.humanId) this.message(`Ore truck looted: +${e.amount}`, 'info');
+          break;
         case 'produced':
           if (e.player === this.humanId) this.sfx.play('produced');
           break;
@@ -722,6 +725,8 @@ export class GameController {
       // Jets that belong to a carrier are not commanded one by one: the ship is selected instead.
       const e = this.world.get(id);
       const deck = e?.kind === 'unit' ? e.flight?.deck : null;
+      // Ore trucks drive on their own: only a click on one selects it.
+      if (e?.kind === 'unit' && e.haul && ids.length > 1) continue;
       if (deck == null) this.selection.add(id);
       else if (ids.length === 1) this.selection.add(deck);
     }
@@ -848,7 +853,7 @@ export class GameController {
   /** Selected own unit types with their units, always in the same order; ready = can use the ability now. */
   abilityGroups(): { type: UnitTypeId; units: Unit[]; ready: Unit[] }[] {
     const groups = new Map<UnitTypeId, Unit[]>();
-    for (const u of this.selectedOwnUnits()) groups.set(u.type, [...(groups.get(u.type) ?? []), u]);
+    for (const u of this.selectedOwnUnits()) if (!u.haul) groups.set(u.type, [...(groups.get(u.type) ?? []), u]);
     return [...groups]
       .map(([type, units]) => ({
         type,

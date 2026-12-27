@@ -73,6 +73,8 @@ export type GameEvent =
   | { type: 'produced'; id: EntityId; player: PlayerId }
   /** v0.30: the ore in reach of an extractor is used up; it goes on at a lower rate. */
   | { type: 'oreDry'; id: EntityId; player: PlayerId }
+  /** v0.30: a truck has unloaded, or `player` has shot a loaded one. */
+  | { type: 'oreDelivered'; player: PlayerId; x: number; y: number; amount: number; looted?: boolean }
   | { type: 'underAttack'; player: PlayerId; x: number; y: number; building: boolean }
   | { type: 'playerDefeated'; player: PlayerId }
   | { type: 'gameOver'; winningTeam: number }

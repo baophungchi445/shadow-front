@@ -1,5 +1,5 @@
 /**
- * How long matches between Hard commanders last on each map size (v0.30). Environment: SIZES=96,128 SEEDS=1,2
+ * How long matches between Hard commanders last on each map size (v0.30). Environment: SIZES=96,128 SEEDS=1,2 TRUCKS=1
  * PLAYERS=4,2 MAPS=desert-storm limit what is played. Prints one line per match; run with `sim siege`.
  */
 import { it } from 'vitest';
@@ -28,6 +28,7 @@ it('length of matches by map size', () => {
             startingCredits: 5000,
             seed,
             unitCap: 150,
+            oreTrucks: !!process.env.TRUCKS,
             slots: Array.from({ length: n }, (_, i) => ({
               kind: 'ai' as const,
               name: `P${i}`,

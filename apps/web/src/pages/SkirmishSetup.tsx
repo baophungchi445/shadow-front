@@ -94,6 +94,8 @@ interface SavedSetup {
   mapSea?: boolean;
   /** v0.30: tiles per side. */
   mapSize: number;
+  /** v0.30: ore travels by truck. */
+  oreTrucks: boolean;
   /** Army colour; 0 = faction colour. */
   color: number;
   /** Name of the custom map when mapId === 'custom'. */
@@ -128,6 +130,7 @@ const DEFAULT_SETUP: SavedSetup = {
   unitCap: DEFAULT_UNIT_CAP,
   mapSeed: 1,
   mapSize: 96,
+  oreTrucks: true,
   color: 0,
   weather: 'clear',
   dayTime: 'day',
@@ -192,6 +195,7 @@ export function SkirmishSetup() {
   const [mapSize, setMapSize] = useState<number>(
     (MAP_SIZES as readonly number[]).includes(initial.mapSize) ? initial.mapSize : DEFAULT_SETUP.mapSize,
   );
+  const [oreTrucks, setOreTrucks] = useState(initial.oreTrucks !== false);
   const [customMaps] = useState(loadCustomMaps);
   const [customName, setCustomName] = useState(initial.customName ?? '');
   const [weather, setWeather] = useState<Weather>(initial.weather);
@@ -238,6 +242,7 @@ export function SkirmishSetup() {
       mapSeed,
       mapSea,
       mapSize,
+      oreTrucks,
       color,
       customName: mapId === 'custom' ? customName : undefined,
       weather,
@@ -254,6 +259,7 @@ export function SkirmishSetup() {
       mapSeed: mapId === 'random' ? mapSeed : undefined,
       mapSea: mapId === 'random' && mapSea ? true : undefined,
       mapSize: mapId === 'custom' ? undefined : mapSize,
+      oreTrucks,
       customMap: mapId === 'custom' ? map : undefined,
       weather,
       dayTime,
@@ -588,6 +594,13 @@ export function SkirmishSetup() {
                 })}
               </div>
             )}
+            <label
+              className="flex cursor-pointer items-center gap-2 text-xs text-gray-300"
+              title={t('Trucks carry the ore to the Headquarters. Protect yours, hunt theirs: half of the load is yours.')}
+            >
+              <input type="checkbox" checked={oreTrucks} onChange={(e) => setOreTrucks(e.target.checked)} data-testid="ore-trucks" />
+              🚚 {t('Ore trucks')}
+            </label>
             {mapId !== 'custom' && (
               <div className="flex items-center gap-2" data-testid="map-size">
                 <span className="text-[11px] uppercase tracking-widest text-gray-500">{t('Map size')}</span>

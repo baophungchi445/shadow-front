@@ -20,4 +20,5 @@ export * from './save';
 export * from './walls';
 export { isPlane } from './systems/flight';
 export { canEscort, escortsOf, jetReady, wingOf } from './systems/wing';
+export { depotOf } from './systems/haul';
 export { buildingIncome, playerIncome, productionSpeed } from './systems/economy';

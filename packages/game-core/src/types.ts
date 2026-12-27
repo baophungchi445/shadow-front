@@ -135,6 +135,8 @@ export interface Unit extends EntityBase {
   alarm?: { id: EntityId; until: number } | null;
   /** v0.30: its ordered target is destroyed; it goes on from there (where it stood) until it gets another order. */
   hunt?: PathPoint | null;
+  /** v0.30: ore truck: its extractor, credits on board, on the way back, ticks to wait, tries to set off, ticks at the mine. */
+  haul?: { mine: EntityId; load: number; back: boolean; wait: number; tries: number; idle?: number };
   /** v0.30: sails with this carrier. */
   escort?: EntityId;
   /** v0.30: carriers: progress of the next replacement jet (missing = just launched, comes with all jets). */
@@ -221,6 +223,10 @@ export interface Building extends EntityBase {
   paidIn?: number;
   /** v0.30: extractor whose ore is used up. */
   dry?: boolean;
+  /** v0.30: extractors with trucks: credits waiting, the truck, and when the next one comes. */
+  stock?: number;
+  truck?: EntityId;
+  truckAt?: number;
   /** Technology being researched here (Research Center only). */
   research: { id: ResearchId; progress: number } | null;
   /** Auto-repair toggled on by the owner (costs credits per tick). */

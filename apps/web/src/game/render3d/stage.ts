@@ -250,12 +250,15 @@ export class Stage {
         this.gtao.blendIntensity = 0.85;
         this.gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 12 });
         // Name signs turn to the camera only when drawn as sprites: they must not leave a shade as upright boards.
+        // Marks (bars, rings, the rim around a selected building) are not things that cast a shade either.
         const gtao = this.gtao as unknown as { overrideVisibility(): void };
         const hide = gtao.overrideVisibility.bind(gtao);
         gtao.overrideVisibility = () => {
           hide();
           this.scene.traverse((o) => {
             if (o instanceof THREE.Sprite) o.visible = false;
+            const mat = (o as THREE.Mesh).material;
+            if (mat instanceof THREE.MeshBasicMaterial && (mat.transparent || mat.side === THREE.BackSide)) o.visible = false;
           });
         };
         composer.addPass(this.gtao);

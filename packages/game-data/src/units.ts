@@ -811,6 +811,26 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     look: 'fighter-jet',
     notForSale: true,
   },
+  'ore-truck': {
+    id: 'ore-truck',
+    name: 'Ore Truck',
+    category: 'armored',
+    armor: 'light',
+    cost: 300,
+    buildTime: 200,
+    hp: 420,
+    speed: 0.13,
+    vision: 5,
+    radius: 0.36,
+    weapon: null,
+    producedBy: 'war-factory',
+    requires: [],
+    hotkey: '',
+    description:
+      'Drives on its own between its extractor and the Headquarters. Ore is money only once it arrives; whoever destroys a loaded truck gets half of the load. Replaced for free after 30 s.',
+    look: 'recon-vehicle',
+    notForSale: true,
+  },
 };
 
 export const UNITS: Record<UnitTypeId, UnitDef> = { ...COMMON, ...nationUnits(COMMON) };

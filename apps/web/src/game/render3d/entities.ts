@@ -452,7 +452,7 @@ export class EntityRenderer {
 
   /** Model of a unit or building as its nation builds it. */
   modelOf(e: Entity): Model {
-    if (e.kind === 'unit') return unitModel(e.type, this.factionOf(e));
+    if (e.kind === 'unit') return unitModel(e.type, this.factionOf(e), !!e.haul?.load);
     let f = this.builders.get(e.id);
     if (!f) this.builders.set(e.id, (f = this.factionOf(e)));
     return buildingModel(e.type, f);
