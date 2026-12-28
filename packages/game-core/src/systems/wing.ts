@@ -1,7 +1,6 @@
 import { tileOf } from '../grid';
 import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
 import type { WeaponDef } from '@shadow-front/shared-types';
-import { computeDamage } from '../combat';
 import type { Entity, Flight, Unit } from '../types';
 import type { World } from '../world';
 import { attackRun, newFlight, steer } from './flight';
@@ -47,8 +46,6 @@ const CLIMB = 0.04;
 const RUNS = 2;
 const REARM = 100;
 const FOLLOW = 10;
-/** Rough number of missiles a jet fires in one sortie. */
-const SORTIE_SHOTS = 4;
 
 /** Places of escorts around the ship. */
 const STATIONS = [
@@ -191,27 +188,19 @@ function inPosition(f: Flight): boolean {
   return f.spot!.x === x && f.spot!.y === y && f.spot!.turn === 0;
 }
 
-/** The carrier "fires": all jets that are ready go for the target together, as many as it needs. */
+/** The carrier "fires": the whole wing goes for the target together, once every jet is back and rearmed. */
 export function sendJet(world: World, c: Unit, weapon: WeaponDef, target: Entity | null, x: number, y: number): void {
   c.cooldown = 10;
   const wing = wingOf(world, c);
-  const ready = wing.filter(jetReady);
-  if (!ready.length) return;
-  // Wait for jets being rearmed, or for most of the wing coming home, so that the next strike is a joint one again.
-  const back = wing.filter((o) => o.order.type === 'idle' && !jetReady(o));
-  if (back.length >= ready.length || back.some((o) => o.flight!.spot)) return;
-  // Not the whole wing for one soldier.
-  let sent = target ? wing.filter((o) => o.order.type === 'attack' && o.order.target === target.id).length : 0;
-  for (const jet of ready) {
+  if (!wing.length || !wing.every(jetReady)) return;
+  for (const jet of wing) {
     if (target) {
-      if (sent * SORTIE_SHOTS * computeDamage(jet.def.weapon!, jet.damageMul, target) >= target.hp) return;
-      sent++;
       jet.order = { type: 'attack', target: target.id };
       jet.targetId = target.id;
     } else jet.order = { type: 'attackGround', x, y };
     jet.flight!.home = false;
-    c.cooldown = weapon.cooldown;
   }
+  c.cooldown = weapon.cooldown;
 }
 
 /** Jets on a sinking carrier go down with it, the others become ordinary jets. */

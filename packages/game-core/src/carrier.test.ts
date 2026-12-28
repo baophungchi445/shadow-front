@@ -118,6 +118,15 @@ describe('aircraft carrier (v0.30)', () => {
     expect(closest).toBeGreaterThan(0.25);
   });
 
+  it('sends all four jets even against one soldier', () => {
+    const { w, c, foe } = sea();
+    const t = foe('rifleman', 21, 40);
+    w.issue({ type: 'attack', player: 0, units: [c.id], target: t.id });
+    let rolling = 0;
+    run(w, 60, () => (rolling = Math.max(rolling, wingOf(w, c).filter((j) => j.flight!.phase === 'roll').length)));
+    expect(rolling).toBe(4);
+  });
+
   it('sees as far as its jets reach', () => {
     const { w } = sea();
     w.scans.length = 0;

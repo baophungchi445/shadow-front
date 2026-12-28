@@ -389,8 +389,8 @@ around the target; `damage` is per rocket and the reload counts from the first o
 
 ## Aircraft carriers and escorts (v0.30)
 
-- `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its ready jets (`sendJet`),
-  as many as the target needs. They start at the same moment, and the next strike waits until the wing is rearmed. A sortie is two attack runs, then approach, landing and 5 s of rearming.
+- `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its whole wing (`sendJet`),
+  whatever the target. The jets start at the same moment, and the next strike waits until all of them are back and rearmed. A sortie is two attack runs, then approach, landing and 5 s of rearming.
 - On deck a jet has `flight.spot` (place relative to the ship): it cannot be hit or ordered. A sinking carrier takes those jets with it;
   jets in the air become ordinary ones.
 - Command `escort`: warships get `Unit.escort` and keep a station around the ship while idle. An order of their own ends it, an order

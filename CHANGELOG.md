@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before). The ship itself sees 28 tiles far (12 before).
-- **Aircraft Carrier launches its jets together**: all jets a target needs take off at the same moment instead of one after the other, and the next strike goes out once they are rearmed. Jets also land closer behind each other.
+- **Aircraft Carrier launches its jets together**: all four jets take off at the same moment instead of one after the other, whatever the target, and the next strike goes out once they are rearmed. Jets also land closer behind each other.
 - **T selects all units of the same type**: select one unit and press T to get every one of its type on the whole map; with several types selected, all of each. Patrol moved to Y (*Settings → Controls* changes both).
 - **Groups on every number**: Ctrl + 0 works like Ctrl + 1 to 9, and so do the numbers of the numeric keypad. Selected units show the number of their group above their heads.
 - **Bombers strike once and return**: a bomber drops its whole load of three bombs on one run and flies back to the airfield by itself, instead of circling over the target. Send it again for the next strike.
