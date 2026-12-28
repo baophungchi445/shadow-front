@@ -289,6 +289,8 @@ const isPlaneBusy = (f: Flight): boolean => f.phase !== 'air';
 
 function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown }, flight?: Flight): string {
   if (flight?.load && flight.phase === 'parked') return 'Refuelling and rearming';
+  if (flight?.mend && flight.phase === 'parked') return 'Under repair';
+  if (flight?.mend && flight.phase === 'air' && ['idle', 'attack', 'attackGround'].includes(o.type)) return 'Damaged: returning';
   if (flight?.load && flight.phase === 'air' && ['idle', 'attack', 'attackGround'].includes(o.type)) return 'Out of bombs: returning';
   if (flight && isPlaneBusy(flight)) return FLIGHT_LABEL[flight.phase]!;
   switch (o.type) {

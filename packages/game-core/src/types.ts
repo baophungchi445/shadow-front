@@ -101,6 +101,8 @@ export interface Flight {
   home?: boolean;
   /** A bomber without bombs and fuel: ticks it still has to stand at an airfield (see `needsRearm`). */
   load?: number;
+  /** Damaged: flies home, and stays on the ground until it is fully repaired. */
+  mend?: boolean;
 }
 
 export interface Unit extends EntityBase {

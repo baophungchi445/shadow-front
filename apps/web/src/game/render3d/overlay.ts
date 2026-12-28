@@ -164,6 +164,13 @@ export class Overlay {
       const pos = this.entities.positions.get(id)!;
       const own = e.owner === c.humanId;
       const col = own ? OWN : e.team === c.team ? 0xf2d04a : 0xff5050;
+      const weapon = e.def.weapon;
+      if (own && c.selection.size === 1 && weapon) {
+        const reach = weapon.range + world.rangeBonus(e);
+        g.ring(pos.x, pos.y, reach, 0.16 * k, 0x68deff, 0.12);
+        g.ring(pos.x, pos.y, reach, 0.045 * k, 0x88eaff, 0.78);
+        if (weapon.minRange) g.ring(pos.x, pos.y, weapon.minRange, 0.055 * k, 0xff994f, 0.85);
+      }
       if (e.kind === 'unit') {
         // Aircraft carry their mark with them in the air instead of having it far below on the ground.
         const under = this.surface(pos.x, pos.y) + 0.07;

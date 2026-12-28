@@ -31,7 +31,7 @@ import {
   type PersonalityProfile,
 } from '@shadow-front/game-data';
 import {
-  abilityWait, needsRearm,
+  abilityWait, unfit,
   canTarget,
   bridgeRepairError, captureError,
   learnError,
@@ -1888,7 +1888,7 @@ export class AICommander {
     for (const u of w.playerUnits(this.playerId)) {
       if (budget <= 0) return;
       const def = ABILITIES[u.type];
-      if (abilityWait(w, u) || u.salvo || needsRearm(u) || w.isStunned(u) || w.buffOf(u)) continue;
+      if (abilityWait(w, u) || u.salvo || unfit(u) || w.isStunned(u) || w.buffOf(u)) continue;
       if (u.order.type === 'ability' || u.order.type === 'board' || u.order.type === 'capture' || u.order.type === 'retreat') {
         // On the run, only what helps to get away.
         if (u.order.type !== 'retreat' || (def.ai !== 'escape' && def.ai !== 'hurt') || def.buff?.rooted) continue;

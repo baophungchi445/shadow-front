@@ -1,5 +1,5 @@
 import { tileOf } from '../grid';
-import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
+import { atan2, BALANCE, cos, hypot, sin } from '@shadow-front/game-data';
 import type { WeaponDef } from '@shadow-front/shared-types';
 import type { Entity, Flight, Unit } from '../types';
 import type { World } from '../world';
@@ -60,7 +60,7 @@ const STATIONS = [
 ];
 
 export const wingOf = (world: World, carrier: Unit): Unit[] => world.units().filter((u) => u.flight?.deck === carrier.id);
-export const jetReady = (u: Unit): boolean => u.flight?.phase === 'parked' && u.flight.wait <= 0 && u.order.type === 'idle';
+export const jetReady = (u: Unit): boolean => u.flight?.phase === 'parked' && u.flight.wait <= 0 && u.hp >= u.maxHp && u.order.type === 'idle';
 export const escortsOf = (world: World, carrier: Unit): Unit[] => world.units().filter((u) => u.escort === carrier.id);
 /** Warships that can escort a carrier. */
 export const canEscort = (u: Unit): boolean => u.naval && !!u.def.weapon && !u.def.wing;
@@ -103,7 +103,7 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
     case 'parked':
       f.alt = 0;
       f.wait = Math.max(0, f.wait - (world.buffOf(c)?.reload ?? 1));
-      u.hp = Math.min(u.maxHp, u.hp + u.maxHp / 300);
+      u.hp = Math.min(u.maxHp, u.hp + u.maxHp / BALANCE.jetRepair);
       // Jets start together, but not while one is landing or taxiing back.
       if (!work || world.isStunned(c) || others().some((o) => isComingIn(o.flight!))) return;
       Object.assign(f, { phase: 'taxi', out: true, hot: true });
@@ -141,7 +141,7 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
       f.alt = Math.min(1, f.alt + CLIMB);
       const o = u.order;
       const t = o.type === 'attackGround' ? o : o.type === 'attack' ? world.get(o.target) : null;
-      if (t && hypot(u.x - c.x, u.y - c.y) < c.def.weapon!.range + FOLLOW && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
+      if (t && u.hp >= u.maxHp * BALANCE.jetRetreat && hypot(u.x - c.x, u.y - c.y) < c.def.weapon!.range + FOLLOW && (o.type === 'attackGround' || (f.runs ?? 0) < RUNS)) {
         attackRun(world, u, f, t);
         return;
       }
@@ -188,7 +188,7 @@ function inPosition(f: Flight): boolean {
   return f.spot!.x === x && f.spot!.y === y && f.spot!.turn === 0;
 }
 
-/** The carrier "fires": the whole wing goes for the target together, once every jet is back and rearmed. */
+/** The carrier "fires": the whole wing goes for the target together, once every jet is back, rearmed and repaired. */
 export function sendJet(world: World, c: Unit, weapon: WeaponDef, target: Entity | null, x: number, y: number): void {
   c.cooldown = 10;
   const wing = wingOf(world, c);

@@ -348,6 +348,9 @@ The airfield covers 6 × 3 tiles and turns with its front (`BuildingDef.turns`, 
   fly home, whether the target still stands or not. `Flight.load` then counts `bomberRearm` (10 s) down while the bomber stands at an airfield;
   until it is 0 (`needsRearm`) it cannot bomb, and an attack ordered meanwhile is kept. Carpet Bombing uses up the load too. Players without any building
   (mission raiders) rearm in the air.
+- Repair (`Flight.mend`): a jet or bomber below `jetRetreat` (30% HP) breaks off and flies home; one that lands with any damage is repaired
+  (`jetRepair`, 15 s from nothing to full) and does not take off before it has full HP. Orders given meanwhile are kept. Without an airfield it
+  fights on. Carrier jets follow the same rules on their ship.
 - `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
 
 ## Production speed (v0.30)

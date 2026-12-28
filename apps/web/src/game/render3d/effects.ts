@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameEvent, PowerId, UnitTypeId, Weather, WeaponType } from '@shadow-front/shared-types';
 import { ABILITIES, INTERCEPT_TICKS, POWERS } from '@shadow-front/game-data';
-import type { World } from '@shadow-front/game-core';
+import { isPlane, type Unit, type World } from '@shadow-front/game-core';
 import { STRIKE_HEIGHT, buildingYaw, type EntityRenderer } from './entities';
 import type { FogOfWarLayer } from './fow';
 import type { Terrain } from './terrain';
@@ -773,6 +773,50 @@ export class Effects {
   }
 
   // ------------------------------------------------------------------ per frame
+  /** Local effects use the interpolated model position, never simulation randomness. */
+  private engineTrail(u: Unit, dt: number, camera: THREE.Vector3): void {
+    if (u.def.category === 'infantry' || u.def.submarine) return;
+    const p = this.entities.positions.get(u.id);
+    if (!p || (p.x - camera.x) ** 2 + (p.y - camera.z) ** 2 > 42 ** 2) return;
+    const moving = u.x !== u.prevX || u.y !== u.prevY;
+    const damaged = u.hp < u.maxHp * 0.35;
+    if (!moving && !damaged) return;
+    const dx = Math.cos(u.facing);
+    const dy = Math.sin(u.facing);
+    const r = Math.max(0.25, u.radius);
+    const x = p.x - dx * r;
+    const y = p.y - dy * r;
+    if (damaged && Math.random() < dt * 7 && this.keep()) {
+      this.smoke.emit(x, p.h + r * 0.65, y, 0.12, 0.48, 0.04, 1.65, 0.16, 0.78,
+        [0.1, 0.09, 0.08, 0.68], [0.26, 0.25, 0.24, 0], 0.7);
+    }
+    if (!moving || Math.random() >= dt * (u.air ? 24 : 9) || !this.keep()) return;
+    if (u.air) {
+      if (!isPlane(u.def) || (u.flight && u.flight.alt < 0.15)) return;
+      this.add.emit(x, p.h, y, -dx * 0.7, 0, -dy * 0.7, 0.13, 0.23, 0.05,
+        [0.75, 1.65, 3.6, 0.85], [0.25, 0.55, 1.2, 0]);
+      return;
+    }
+    if (u.naval) {
+      // The two arms drift apart as the stern moves on.
+      for (const side of [-1, 1]) {
+        this.smoke.emit(x - side * dy * r * 0.4, p.h + 0.04, y + side * dx * r * 0.4,
+          -side * dy * 0.36, 0, side * dx * 0.36, 1.45, 0.18, 0.46,
+          [0.74, 0.94, 1, 0.62], [0.55, 0.82, 0.93, 0]);
+      }
+      return;
+    }
+    const map = this.world.map;
+    const tile = map.tiles[Math.floor(p.y) * map.width + Math.floor(p.x)];
+    if (tile === 'water' || tile === 'concrete' || tile === 'road') return;
+    const snow = tile === 'snow' || this.weatherKind === 'snow';
+    const side = (Math.random() - 0.5) * r * 1.5;
+    this.smoke.emit(x - dy * side, p.h + 0.06, y + dx * side, -dx * 0.23, 0.17, -dy * 0.23,
+      this.weatherKind === 'rain' ? 0.28 : 0.92, 0.15, 0.72,
+      snow ? [0.9, 0.96, 1, 0.46] : tile === 'sand' ? [0.82, 0.61, 0.34, 0.46] : [0.43, 0.35, 0.22, 0.3],
+      snow ? [0.8, 0.9, 1, 0] : [0.57, 0.46, 0.31, 0], 0.18);
+  }
+
   update(dt: number, alpha: number, time: number, camTarget: THREE.Vector3): void {
     // Projectiles: glowing slugs; rockets and missiles leave a smoke trail.
     const m = new THREE.Matrix4();
@@ -907,6 +951,7 @@ export class Effects {
       }
     }
     for (const e of this.world.entities.values()) {
+      if (dt > 0 && e.kind === 'unit' && !e.dead && this.entities.shown.has(e.id)) this.engineTrail(e, dt, camTarget);
       // Burning (incendiary weapons).
       if (!e.burn || e.dead || !this.entities.shown.has(e.id) || Math.random() > dt * 14) continue;
       const pos = this.entities.positions.get(e.id);

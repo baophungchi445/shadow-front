@@ -5,7 +5,7 @@ import { canTarget } from '../combat';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
 import { fireSalvo } from './combat';
-import { canFight, needsRearm, spendLoad } from './flight';
+import { canFight, needsRearm, spendLoad, unfit } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
 /** Ticks until the ability of `u` can be used again. */
@@ -33,8 +33,9 @@ export function useAbility(
   const def = ABILITIES[type];
   let ready = units.filter((u) => !abilityWait(world, u) && !world.isStunned(u) && !u.salvo);
   if (!ready.length) return `${def.name} is not ready`;
-  ready = ready.filter((u) => !needsRearm(u));
-  if (!ready.length) return 'No bombs left: rearm at the airfield first';
+  const empty = ready.some(needsRearm);
+  ready = ready.filter((u) => !unfit(u));
+  if (!ready.length) return empty ? 'No bombs left: rearm at the airfield first' : 'Damaged: repair at the airfield first';
   if (def.target === 'self') {
     if (def.solo) ready = ready.slice(0, 1);
     if (def.heal) ready = pickHealers(world, ready, def);

@@ -5,7 +5,7 @@ import { canTarget, computeDamage, damageFactor, edgeDistance, inWeaponRange, is
 import type { Building, Entity, Projectile, Unit } from '../types';
 import type { World } from '../world';
 import { damageBridges } from './bridges';
-import { canFight, goHome, isBomber, isPlane, needsRearm, spendLoad } from './flight';
+import { canFight, goHome, isBomber, isPlane, spendLoad, unfit } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 import { sendJet } from './wing';
 
@@ -161,8 +161,8 @@ function updateVolley(world: World, u: Unit, weapon: WeaponDef): void {
   goHome(u);
 }
 
-/** A bomber without bombs flies home; an attack ordered meanwhile is kept until it is rearmed. */
-function waitForBombs(world: World, u: Unit): void {
+/** A bomber without bombs or a damaged jet flies home; an attack ordered meanwhile is kept until it is ready. */
+function waitUntilFit(world: World, u: Unit): void {
   const o = u.order;
   u.targetId = null;
   if (o.type === 'attack' && !world.get(o.target)) u.order = { type: 'idle' };
@@ -480,7 +480,7 @@ export function updateCombat(world: World): void {
         updateVolley(world, e, weapon);
         continue;
       }
-      if (needsRearm(e)) waitForBombs(world, e);
+      if (unfit(e)) waitUntilFit(world, e);
       else updateUnit(world, e, weapon);
     }
   }

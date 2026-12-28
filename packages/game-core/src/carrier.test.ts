@@ -127,6 +127,21 @@ describe('aircraft carrier (v0.30)', () => {
     expect(rolling).toBe(4);
   });
 
+  it('waits until every jet is repaired', () => {
+    const { w, c, foe } = sea();
+    run(w, 2);
+    const hurt = wingOf(w, c)[2];
+    hurt.hp = hurt.maxHp / 2;
+    const t = foe('rifleman', 21, 40);
+    w.issue({ type: 'attack', player: 0, units: [c.id], target: t.id });
+    const out = () => wingOf(w, c).filter((j) => j.flight!.phase !== 'parked').length;
+    run(w, 130);
+    expect(out()).toBe(0);
+    run(w, 40);
+    expect(out()).toBe(4);
+    expect(hurt.hp).toBe(hurt.maxHp);
+  });
+
   it('sees as far as its jets reach', () => {
     const { w } = sea();
     w.scans.length = 0;

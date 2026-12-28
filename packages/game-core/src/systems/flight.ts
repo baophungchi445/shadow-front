@@ -55,6 +55,20 @@ export const isBomber = (def: UnitDef): boolean => (def.replaces ?? def.id) === 
 /** All bombs are gone: nothing but flying until it has taken on fuel and bombs at an airfield. */
 export const needsRearm = (u: Unit): boolean => !!u.flight?.load && !u.volley && !u.salvo;
 
+/** Cannot attack before it has been at an airfield: no bombs left, or too badly damaged. */
+export const unfit = (u: Unit): boolean => needsRearm(u) || (!!u.flight?.mend && !u.volley && !u.salvo);
+
+/** Badly damaged jets break off; whoever lands with damage stays down until it is repaired. */
+function checkDamage(world: World, u: Unit, f: Flight): void {
+  if (u.hp >= u.maxHp) {
+    f.mend = false;
+    return;
+  }
+  const down = f.phase === 'parked' || f.phase === 'rollout' || (f.phase === 'taxi' && !f.out);
+  if (down && nearestAirfield(world, u, 9)) f.mend = true;
+  else if (f.mend || (f.phase === 'air' && u.hp < u.maxHp * BALANCE.jetRetreat)) f.mend = !!nearestAirfield(world, u);
+}
+
 /** The bombs leave the bomber: it has to rearm. */
 export function spendLoad(u: Unit): void {
   if (u.flight && isBomber(u.def)) u.flight.load = BALANCE.bomberRearm;
@@ -181,8 +195,8 @@ function taxiRoute(world: World, from: PathPoint, to: PathPoint): PathPoint[] {
 
 /** Something to do up there. */
 function hasWork(u: Unit): boolean {
-  // Attacks have to wait until there are bombs on board again; the order is kept.
-  if (needsRearm(u)) return !['idle', 'hold', 'attack', 'attackGround', 'ability'].includes(u.order.type);
+  // Attacks have to wait until the aircraft is ready again; the order is kept.
+  if (unfit(u)) return !['idle', 'hold', 'attack', 'attackGround', 'ability'].includes(u.order.type);
   return (u.order.type !== 'idle' && u.order.type !== 'hold') || u.targetId !== null || u.salvo !== null;
 }
 
@@ -272,7 +286,7 @@ function taxi(world: World, u: Unit, f: Flight): boolean {
 
 /** What a jet is attacking right now. */
 function victim(world: World, u: Unit): PathPoint | null {
-  if (needsRearm(u)) return null;
+  if (unfit(u)) return null;
   if (u.order.type === 'attackGround') return u.order;
   if (u.order.type === 'hold' || u.order.type === 'ability' || u.salvo) return null;
   return world.get(u.targetId) ?? null;
@@ -329,17 +343,23 @@ export function goHome(u: Unit): void {
 
 /** A jet or bomber. Returns true when it flies freely (normal movement applies). */
 function flyPlane(world: World, u: Unit, f: Flight): boolean {
+  checkDamage(world, u, f);
   const work = hasWork(u);
-  const empty = needsRearm(u);
+  const empty = unfit(u);
   const b = airfield(world, u);
   if (u.order.type !== 'idle') f.home = false;
   // Raiders of a mission come from a base beyond the map: theirs are filled up on the way.
-  if (empty && !world.playerBuildings(u.owner).length) f.load!--;
+  if (needsRearm(u) && !world.playerBuildings(u.owner).length) f.load!--;
   switch (f.phase) {
     case 'parked': {
       f.alt = 0;
-      if (work) leaveStand(world, u, f);
-      else if (empty && nearestAirfield(world, u, 9)) f.load!--;
+      const served = empty && !!nearestAirfield(world, u, 9);
+      // Under repair nothing takes off, whatever the order.
+      if (work && !(f.mend && served)) leaveStand(world, u, f);
+      else if (served) {
+        if (f.load) f.load--;
+        u.hp = Math.min(u.maxHp, u.hp + u.maxHp / BALANCE.jetRepair);
+      }
       // Its airfield is gone: on to another one.
       else if (empty && nearestAirfield(world, u)) leaveStand(world, u, f);
       else {
@@ -359,7 +379,7 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
         else park(u, f);
         return false;
       }
-      if (work && !f.out) leaveStand(world, u, f);
+      if (work && !f.out && !f.mend) leaveStand(world, u, f);
       else if (!work && f.out) goToStand(world, u, f, b);
       if (f.phase !== 'taxi') return false;
       if (f.out && f.route.length <= 1 && !f.hot) {

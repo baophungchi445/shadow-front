@@ -19,7 +19,7 @@ import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, 
 import { canEscort, bridgeAt,
   TutorialTracker,
   type World,
-  abilityWait, needsRearm,
+  abilityWait, unfit,
   wounded,
   powerCharge,
   powerLevel,
@@ -1177,7 +1177,7 @@ export class GameController {
       .map(([type, units]) => ({
         type,
         units,
-        ready: units.filter((u) => !abilityWait(this.world, u) && !u.salvo && !needsRearm(u) && !this.world.isStunned(u)),
+        ready: units.filter((u) => !abilityWait(this.world, u) && !u.salvo && !unfit(u) && !this.world.isStunned(u)),
       }))
       .sort((a, b) => UNIT_IDS.indexOf(a.type) - UNIT_IDS.indexOf(b.type));
   }

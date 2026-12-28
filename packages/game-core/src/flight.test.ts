@@ -249,6 +249,58 @@ describe('attack runs', () => {
     expect(seen).toEqual(['approach', 'final', 'rollout', 'taxi', 'parked', 'taxi', 'roll', 'air']);
   });
 
+  it('a jet that landed damaged only takes off again with full HP, whatever the order', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'fighter-jet');
+    run(w, 400);
+    expect(u.flight!.phase).toBe('parked');
+    u.hp = u.maxHp / 2;
+    w.issue({ type: 'move', player: 0, units: [u.id], x: 32, y: 32 });
+    run(w, 140);
+    expect(u.flight!.phase).toBe('parked');
+    expect(u.hp).toBeGreaterThan(u.maxHp * 0.9);
+    for (let i = 0; i < 100 && u.flight!.phase === 'parked'; i++) w.step();
+    expect(u.hp).toBe(u.maxHp);
+    let near = Infinity;
+    run(w, 900, () => (near = Math.min(near, Math.hypot(u.x - 32, u.y - 32))));
+    expect(near).toBeLessThan(0.5);
+  });
+
+  it('a badly damaged jet breaks off its attack, is repaired and goes on with it', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'su30mk2v');
+    run(w, 400);
+    const strike = () => w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 28, y: 28 });
+    strike();
+    for (let i = 0; i < 800 && u.flight!.alt < 1; i++) w.step();
+    u.hp = u.maxHp * 0.2;
+    const seen: string[] = [];
+    let shots = 0;
+    w.drainEvents();
+    for (let i = 0; i < 2500 && !shots; i++) {
+      w.step();
+      shots += w.drainEvents().filter((e) => e.type === 'shot' && e.from === u.id).length;
+      if (seen.at(-1) !== u.flight!.phase) seen.push(u.flight!.phase);
+    }
+    expect(seen.filter((p) => p !== 'air')).toEqual(['approach', 'final', 'rollout', 'taxi', 'parked', 'taxi', 'roll']);
+    expect(shots).toBeGreaterThan(0);
+    expect(u.hp).toBe(u.maxHp);
+  });
+
+  it('without an airfield a badly damaged jet keeps fighting', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'su30mk2v');
+    run(w, 400);
+    w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 28, y: 28 });
+    for (let i = 0; i < 800 && u.flight!.alt < 1; i++) w.step();
+    w.destroy(field);
+    u.hp = u.maxHp * 0.2;
+    w.drainEvents();
+    let shots = 0;
+    run(w, 600, () => (shots += w.drainEvents().filter((e) => e.type === 'shot' && e.from === u.id).length));
+    expect(shots).toBeGreaterThan(0);
+  });
+
   it('without an airfield a bomber cannot bomb a second time', () => {
     const { w, field } = setup();
     const u = make(w, field, 'bomber');
