@@ -203,10 +203,14 @@ export class Overlay {
         this.crews.add(p, c.world.seatsUsed(u), c.world.capacityOf(u), 0.42 * k);
       }
       const hurt = u.hp < u.maxHp;
-      if (!u.rank && !hurt && !c.selection.has(id)) continue;
+      const rearming = !!u.flight?.load && u.flight.phase === 'parked' && u.owner === c.humanId;
+      if (!u.rank && !hurt && !rearming && !c.selection.has(id)) continue;
       const at = this.anchor(u);
       if (hurt || c.selection.has(id))
         this.bar(at, 0, (0.35 + u.radius * 0.8) * k, u.hp / u.maxHp, hpColor(u.hp / u.maxHp), k);
+      // Fuel and bombs being taken on.
+      if (rearming)
+        this.bar(at, -0.15 * k, (0.35 + u.radius * 0.8) * k, 1 - u.flight!.load! / BALANCE.bomberRearm, 0x6fc3ff, k);
       // Veterancy chevrons.
       for (let r = 0; r < u.rank; r++)
         this.chevron(
@@ -530,33 +534,33 @@ export class Overlay {
     }
     if (type === 'wall' || this.wallGhosts.length) this.drawWall(type === 'wall' ? at : null);
     if (!type || !at || type === 'wall') return;
-    const def = BUILDINGS[type];
     const { tx, ty } = at;
-    const ok = !c.world.placementError(c.humanId, type, tx, ty) && c.human.credits >= def.cost;
+    const facing = c.facingFor(tx, ty);
+    const size = c.placingSize(type);
+    const ok = !c.world.placementError(c.humanId, type, tx, ty, false, facing) && c.human.credits >= BUILDINGS[type].cost;
     const { width, height, tiles } = c.world.map;
     // Slabs around the footprint show where there is room, fading out with the distance.
     const reach = 4;
-    for (let j = Math.max(0, ty - reach); j < Math.min(height, ty + def.h + reach); j++)
-      for (let i = Math.max(0, tx - reach); i < Math.min(width, tx + def.w + reach); i++) {
-        if (i >= tx && i < tx + def.w && j >= ty && j < ty + def.h) continue;
+    for (let j = Math.max(0, ty - reach); j < Math.min(height, ty + size.h + reach); j++)
+      for (let i = Math.max(0, tx - reach); i < Math.min(width, tx + size.w + reach); i++) {
+        if (i >= tx && i < tx + size.w && j >= ty && j < ty + size.h) continue;
         if (!c.world.grid.walkable(i, j) || tiles[j * width + i] === 'ore') continue;
-        const d = Math.max(tx - i, i - (tx + def.w - 1), ty - j, j - (ty + def.h - 1));
+        const d = Math.max(tx - i, i - (tx + size.w - 1), ty - j, j - (ty + size.h - 1));
         this.ground.rect(i + 0.04, j + 0.04, 0.92, 0.92, 0x9fc4d8, 0.26 * (1 - (d - 1) / reach));
       }
-    for (let j = ty; j < ty + def.h; j++)
-      for (let i = tx; i < tx + def.w; i++) {
+    for (let j = ty; j < ty + size.h; j++)
+      for (let i = tx; i < tx + size.w; i++) {
         const free = ok && c.world.grid.walkable(i, j) && tiles[j * width + i] !== 'ore';
         this.ground.rect(i + 0.03, j + 0.03, 0.94, 0.94, free ? OK : BAD, 0.45);
       }
     if (!this.ghost) this.ghost = { type, group: this.ghostOf(type) };
     this.ghostMat.color.setHex(ok ? 0xc8ffb0 : 0xff9088);
-    const facing = c.facingFor(tx, ty);
-    const cx = tx + def.w / 2;
-    const cy = ty + def.h / 2;
+    const cx = tx + size.w / 2;
+    const cy = ty + size.h / 2;
     this.ghost.group.position.set(cx, this.surface(cx, cy), cy);
-    this.ghost.group.rotation.y = -buildingYaw(def.w, def.h, facing);
+    this.ghost.group.rotation.y = -buildingYaw(size.w, size.h, facing);
     // Front arrow: where units come out / the default rally side.
-    const front = frontOf({ tx, ty, w: def.w, h: def.h, facing }, 0.9);
+    const front = frontOf({ tx, ty, w: size.w, h: size.h, facing }, 0.9);
     const [dx, dy] = [
       [0, 1],
       [1, 0],
@@ -574,6 +578,6 @@ export class Overlay {
       0.95,
     );
     // Extraction radius.
-    if (def.needsOre) this.ground.ring(cx, cy, BALANCE.extractorRadius, 0.05 * k, 0xf0c040, 0.7);
+    if (BUILDINGS[type].needsOre) this.ground.ring(cx, cy, BALANCE.extractorRadius, 0.05 * k, 0xf0c040, 0.7);
   }
 }

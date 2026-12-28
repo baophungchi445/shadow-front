@@ -99,6 +99,8 @@ export interface Flight {
   spot?: { x: number; y: number; turn: number } | null;
   /** The ordered attack is over: straight home, without looking for other targets. */
   home?: boolean;
+  /** A bomber without bombs and fuel: ticks it still has to stand at an airfield (see `needsRearm`). */
+  load?: number;
 }
 
 export interface Unit extends EntityBase {

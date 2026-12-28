@@ -60,6 +60,8 @@ describe('unit abilities', () => {
     expect(use(w, u, spot.x, spot.y)).toEqual({ ok: false, reason: `${a.name} is not ready` });
     w.tick += a.cooldown;
     hurt.hp = 10;
+    // Bombers have to rearm at an airfield as well.
+    if (u.flight) u.flight.load = 0;
     expect(use(w, u, spot.x, spot.y).ok).toBe(true);
   });
 

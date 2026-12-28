@@ -5,7 +5,7 @@ import { canTarget, computeDamage, damageFactor, edgeDistance, inWeaponRange, is
 import type { Building, Entity, Projectile, Unit } from '../types';
 import type { World } from '../world';
 import { damageBridges } from './bridges';
-import { canFight, goHome, isPlane } from './flight';
+import { canFight, goHome, isBomber, isPlane, needsRearm, spendLoad } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 import { sendJet } from './wing';
 
@@ -133,6 +133,7 @@ function fireAtGround(world: World, u: Unit, weapon: WeaponDef, x: number, y: nu
 /** The first rocket leaves at once, the others follow one after another. */
 function startVolley(world: World, u: Unit, weapon: WeaponDef, x: number, y: number, t: Entity | null): void {
   u.volley = { x, y, target: t?.id ?? null, left: weapon.volley!.shots, next: world.tick };
+  spendLoad(u);
   updateVolley(world, u, weapon);
 }
 
@@ -152,7 +153,20 @@ function updateVolley(world: World, u: Unit, weapon: WeaponDef): void {
   fireSalvo(world, u, weapon, { x: v.x + cos(a) * r, y: v.y + sin(a) * r }, null);
   u.cooldown = reload;
   v.next = world.tick + weapon.volley!.interval;
-  if (--v.left <= 0) u.volley = null;
+  if (--v.left > 0) return;
+  u.volley = null;
+  if (!isBomber(u.def)) return;
+  // The whole load is gone, whether the target still stands or not.
+  u.order = { type: 'idle' };
+  goHome(u);
+}
+
+/** A bomber without bombs flies home; an attack ordered meanwhile is kept until it is rearmed. */
+function waitForBombs(world: World, u: Unit): void {
+  const o = u.order;
+  u.targetId = null;
+  if (o.type === 'attack' && !world.get(o.target)) u.order = { type: 'idle' };
+  if (u.moving && ['idle', 'attack', 'attackGround'].includes(o.type)) clearPath(u);
 }
 
 /** One round of a special ability: homing on `t`, or at a spot. */
@@ -466,7 +480,8 @@ export function updateCombat(world: World): void {
         updateVolley(world, e, weapon);
         continue;
       }
-      updateUnit(world, e, weapon);
+      if (needsRearm(e)) waitForBombs(world, e);
+      else updateUnit(world, e, weapon);
     }
   }
 }

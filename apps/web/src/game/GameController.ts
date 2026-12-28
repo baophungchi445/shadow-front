@@ -19,7 +19,7 @@ import { ABILITIES, BUILDABLE, BUILDINGS, POWERS, RESEARCH, TICK_MS, TICK_RATE, 
 import { canEscort, bridgeAt,
   TutorialTracker,
   type World,
-  abilityWait,
+  abilityWait, needsRearm,
   wounded,
   powerCharge,
   powerLevel,
@@ -27,6 +27,7 @@ import { canEscort, bridgeAt,
   getMission,
   SPECTATOR,
   type MissionDef,
+  footprint,
   restoreWorld,
   saveWorld,
   ownWallAt,
@@ -975,7 +976,7 @@ export class GameController {
       const reason =
         this.human.credits < BUILDINGS[cmd.building].cost
           ? 'Insufficient credits'
-          : this.world.placementError(this.humanId, cmd.building, cmd.tx, cmd.ty);
+          : this.world.placementError(this.humanId, cmd.building, cmd.tx, cmd.ty, false, cmd.facing);
       if (reason) return { ok: false, reason };
     }
     this.net.send(cmd);
@@ -1176,7 +1177,7 @@ export class GameController {
       .map(([type, units]) => ({
         type,
         units,
-        ready: units.filter((u) => !abilityWait(this.world, u) && !u.salvo && !this.world.isStunned(u)),
+        ready: units.filter((u) => !abilityWait(this.world, u) && !u.salvo && !needsRearm(u) && !this.world.isStunned(u)),
       }))
       .sort((a, b) => UNIT_IDS.indexOf(a.type) - UNIT_IDS.indexOf(b.type));
   }
@@ -1487,6 +1488,11 @@ export class GameController {
   rotatePlacement(): void {
     if (!this.placing) return;
     this.placingFacing = (this.placingFacing + 1) % 4;
+  }
+
+  /** Tiles the building being placed will cover, turned the way it is. */
+  placingSize(type: BuildingTypeId): { w: number; h: number } {
+    return footprint(BUILDINGS[type], this.placingFacing);
   }
 
   /** Facing used for a placement at (tx, ty): shipyards always face the water (v0.13), others follow R. */

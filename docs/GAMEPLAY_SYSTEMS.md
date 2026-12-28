@@ -337,13 +337,17 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 
 ## Flight (v0.29)
 
+The airfield covers 6 × 3 tiles and turns with its front (`BuildingDef.turns`, `footprint(def, facing)`); jets use the runway along its whole length.
+
 `systems/flight.ts`. Every aircraft except drones has `Unit.flight` (phase and altitude 0..1).
 - Jets / bombers: parked → taxi → roll → air → approach → final → rollout → taxi → parked. One aircraft at a time holds the runway
   (`hot`); take-off and landing directions avoid the map edge. After 3 s without orders or targets they fly to the nearest own airfield.
 - Helicopters rise and land vertically on open ground after 1.5 s without orders.
 - Attack runs (`attackRun`): over the target, 5 tiles on, around again. After an ordered attack `Flight.home` sends the jet home
   without looking for other targets; force fire ends after 3 runs. Bombers drop their whole load (`volley`, 3 bombs) on one run and then
-  fly home, whether the target still stands or not.
+  fly home, whether the target still stands or not. `Flight.load` then counts `bomberRearm` (10 s) down while the bomber stands at an airfield;
+  until it is 0 (`needsRearm`) it cannot bomb, and an attack ordered meanwhile is kept. Carpet Bombing uses up the load too. Players without any building
+  (mission raiders) rearm in the air.
 - `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
 
 ## Production speed (v0.30)

@@ -541,7 +541,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     requires: ['research-center'],
     hotkey: 'T',
     description:
-      'Heavy bomber: flies over the target, drops its whole load of three bombs and returns to the airfield. Needs fighter or SAM cover.',
+      'Heavy bomber: flies over the target, drops its whole load of three bombs and returns to the airfield, where it takes on fuel and bombs for 10 s before it can strike again. Needs fighter or SAM cover.',
   },
   mcv: {
     id: 'mcv',

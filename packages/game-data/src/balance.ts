@@ -14,6 +14,8 @@ export const DAMAGE_TABLE: Record<WeaponType, Record<ArmorClass, number>> = {
 };
 
 export const BALANCE = {
+  /** Ticks a bomber stands at an airfield to take on fuel and bombs. */
+  bomberRearm: 200,
   /** Production/construction speed multiplier while power is insufficient. */
   lowPowerSpeed: 0.5,
   /** Defense fire-rate multiplier while power is insufficient. */

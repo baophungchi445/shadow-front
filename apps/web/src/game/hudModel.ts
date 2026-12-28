@@ -288,6 +288,8 @@ const FLIGHT_LABEL: Partial<Record<Flight['phase'], string>> = {
 const isPlaneBusy = (f: Flight): boolean => f.phase !== 'air';
 
 function orderLabel(o: { type: string; attackMove?: boolean; patrol?: unknown }, flight?: Flight): string {
+  if (flight?.load && flight.phase === 'parked') return 'Refuelling and rearming';
+  if (flight?.load && flight.phase === 'air' && ['idle', 'attack', 'attackGround'].includes(o.type)) return 'Out of bombs: returning';
   if (flight && isPlaneBusy(flight)) return FLIGHT_LABEL[flight.phase]!;
   switch (o.type) {
     case 'move':

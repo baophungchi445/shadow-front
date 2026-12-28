@@ -66,8 +66,8 @@ export const VI_DATA: Record<string, string> = {
   'Very fast air-superiority jet. Hunts helicopters, drones and bombers; cannot attack the ground.':
     'Máy bay chiến đấu rất nhanh, giành ưu thế trên không. Săn trực thăng, drone và oanh tạc cơ; không đánh được mặt đất.',
   Bomber: 'Oanh tạc cơ',
-  'Heavy bomber: flies over the target, drops its whole load of three bombs and returns to the airfield. Needs fighter or SAM cover.':
-    'Máy bay ném bom hạng nặng: bay qua mục tiêu, thả hết 3 quả bom rồi tự quay về sân bay. Cần tiêm kích hoặc SAM yểm trợ.',
+  'Heavy bomber: flies over the target, drops its whole load of three bombs and returns to the airfield, where it takes on fuel and bombs for 10 s before it can strike again. Needs fighter or SAM cover.':
+    'Máy bay ném bom hạng nặng: bay qua mục tiêu, thả hết 3 quả bom rồi tự quay về sân bay, nạp nhiên liệu và bom trong 10 giây mới đánh tiếp được. Cần tiêm kích hoặc SAM yểm trợ.',
   'Mobile Command Vehicle': 'Xe chỉ huy cơ động (MCV)',
   'Unarmed. Deploys into a Headquarters where it stands (U) to start a forward base anywhere.':
     'Không vũ khí. Triển khai thành Sở chỉ huy ngay tại chỗ (U) để lập căn cứ tiền tuyến ở bất kỳ đâu.',

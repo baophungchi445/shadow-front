@@ -18,7 +18,7 @@ export { captureError } from './systems/capture';
 export * from './progression';
 export * from './save';
 export * from './walls';
-export { isPlane } from './systems/flight';
+export { isPlane, needsRearm } from './systems/flight';
 export { canEscort, escortsOf, jetReady, wingOf } from './systems/wing';
 export { depotOf } from './systems/haul';
 export { buildingIncome, playerIncome, productionSpeed } from './systems/economy';

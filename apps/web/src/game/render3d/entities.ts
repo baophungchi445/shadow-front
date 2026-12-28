@@ -259,9 +259,9 @@ function poolTexture(): THREE.Texture {
   return new THREE.CanvasTexture(cv);
 }
 
-/** Building yaw from its front side (rectangular footprints only turn half way round). */
+/** Building yaw from its front side (walls only turn half way round). */
 export function buildingYaw(w: number, h: number, facing: number): number {
-  if (w === h) return [Math.PI / 2, 0, -Math.PI / 2, Math.PI][facing] ?? 0;
+  if (w === h || Math.min(w, h) > 1) return [Math.PI / 2, 0, -Math.PI / 2, Math.PI][facing] ?? 0;
   return facing >= 2 ? Math.PI : 0;
 }
 
@@ -740,7 +740,7 @@ export class EntityRenderer {
     const yaw = buildingYaw(b.w, b.h, b.facing);
     const grow = s.complete ? 1 : Math.max(0.08, s.progress);
     _q.setFromAxisAngle(Y, -yaw);
-    _m.compose(_v.set(b.x, this.terrain.heightAt(b.x, b.y), b.y), _q, _s.set(1, grow, 1));
+    _m.compose(_v.set(b.x, this.terrain.heightAt(b.x, b.y), b.y), _q, _s.set(b.def.turns ? Math.max(b.w, b.h) / b.def.w : 1, grow, 1));
     _s.set(1, 1, 1);
     _base.copy(_m);
     // Walls carry no lamps (a long one would add up to a glaring strip).

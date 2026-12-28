@@ -2,6 +2,7 @@ import { hypot } from '@shadow-front/game-data';
 import type { BuildingTypeId, FactionId, MatchConfig, MatchSlot, PlayerId, UnitTypeId } from '@shadow-front/shared-types';
 import { BALANCE, BUILDINGS, DEFAULT_UNIT_CAP } from '@shadow-front/game-data';
 import type { Building, Unit } from './types';
+import { footprint } from './front';
 import type { World } from './world';
 
 /*
@@ -32,7 +33,7 @@ export function say(w: World, text: string): void {
 
 /** Puts a finished building on the free ground nearest to (x, y). */
 export function build(w: World, pid: PlayerId, type: BuildingTypeId, x: number, y: number): Building {
-  const d = BUILDINGS[type];
+  const d = { ...BUILDINGS[type], ...footprint(BUILDINGS[type], 0) };
   const free = (tx: number, ty: number) => {
     for (let j = ty - 1; j <= ty + d.h; j++)
       for (let i = tx - 1; i <= tx + d.w; i++) {

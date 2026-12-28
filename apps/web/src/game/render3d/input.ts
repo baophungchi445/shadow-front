@@ -1,5 +1,4 @@
 import type { EntityId } from '@shadow-front/shared-types';
-import { BUILDINGS } from '@shadow-front/game-data';
 import type { Building, Entity } from '@shadow-front/game-core';
 import type { GameController } from '../GameController';
 import { EdgeScroll } from '../edgeScroll';
@@ -111,8 +110,9 @@ export class BattleInput {
     if (c.placing) {
       const type = c.placing;
       const tile = this.placementTile();
+      const size = c.placingSize(type);
       if (tile && c.place(tile.tx, tile.ty, e.shiftKey))
-        this.view.marker(tile.tx + BUILDINGS[type].w / 2, tile.ty + BUILDINGS[type].h / 2, 0x7fb24a);
+        this.view.marker(tile.tx + size.w / 2, tile.ty + size.h / 2, 0x7fb24a);
       return;
     }
     if (c.commandMode === 'sell') {
@@ -288,7 +288,8 @@ export class BattleInput {
     const type = this.ctrl.placing;
     const w = type && this.pointer ? this.view.groundAt(this.pointer.x, this.pointer.y) : null;
     if (!type || !w) return null;
-    return { tx: Math.round(w.x - BUILDINGS[type].w / 2), ty: Math.round(w.y - BUILDINGS[type].h / 2) };
+    const size = this.ctrl.placingSize(type);
+    return { tx: Math.round(w.x - size.w / 2), ty: Math.round(w.y - size.h / 2) };
   }
 
   /** Own building under the pointer while selling. */

@@ -62,7 +62,7 @@ import { canTarget, isAir, onDeck } from './combat';
 import { type Bridge, findBridges, updateBridges } from './systems/bridges';
 import { updateCombat, updateProjectiles } from './systems/combat';
 import { updateControlPoints } from './systems/points';
-import { frontOf } from './front';
+import { footprint, frontOf } from './front';
 import { updateRepair, updateResearch, updateUnitUpgrades, updateUpgrades } from './systems/research';
 import { updateWaves } from './systems/waves';
 import { updateSupport } from './systems/support';
@@ -425,6 +425,8 @@ export class World {
     facing = 0,
   ): Building {
     const def = BUILDINGS[type];
+    if (![0, 1, 2, 3].includes(facing)) facing = 0;
+    const { w, h } = footprint(def, facing);
     const p = this.players[owner];
     const mods = FACTIONS[p.faction].modifiers;
     const fort = this.hasResearch(owner, 'fortified-structures') ? RESEARCH_EFFECTS.buildingHp : 1;
@@ -439,10 +441,10 @@ export class World {
       team: p.team,
       tx,
       ty,
-      w: def.w,
-      h: def.h,
-      x: tx + def.w / 2,
-      y: ty + def.h / 2,
+      w,
+      h,
+      x: tx + w / 2,
+      y: ty + h / 2,
       hp: complete ? maxHp : Math.max(1, Math.round(maxHp * 0.1)),
       maxHp,
       dead: false,
@@ -458,7 +460,7 @@ export class World {
       queueProgress: 0,
       rallyX: 0,
       rallyY: 0,
-      facing: [0, 1, 2, 3].includes(facing) ? facing : 0,
+      facing,
       oreTiles: [],
       research: null,
       repairing: false,
@@ -485,7 +487,7 @@ export class World {
     }
     if (def.needsOre) b.oreTiles = this.oreTilesNear(b.x, b.y);
     this.entities.set(b.id, b);
-    this.grid.setOccupied(tx, ty, def.w, def.h, b.id);
+    this.grid.setOccupied(tx, ty, w, h, b.id);
     this.evictUnitsFrom(b);
     return b;
   }
@@ -725,11 +727,13 @@ export class World {
     ty: number,
     /** Deployed vehicles may unfold anywhere (no distance-to-base rule). */
     anywhere = false,
+    facing = 0,
   ): string | null {
     const def = BUILDINGS[type];
+    const { w, h } = footprint(def, facing);
     const team = this.players[pid].team;
-    for (let j = ty; j < ty + def.h; j++)
-      for (let i = tx; i < tx + def.w; i++) {
+    for (let j = ty; j < ty + h; j++)
+      for (let i = tx; i < tx + w; i++) {
         if (!this.grid.inBounds(i, j)) return 'Out of map bounds';
         if (!this.grid.walkable(i, j)) return 'Blocked terrain';
         if (this.map.tiles[this.grid.index(i, j)] === 'ore') return 'Cannot build on ore';
@@ -739,11 +743,11 @@ export class World {
     // Enemy ground units standing in the footprint block placement.
     for (const e of this.entities.values()) {
       if (e.dead || e.kind !== 'unit' || e.air || !this.areEnemies(team, e.team)) continue;
-      if (e.x >= tx - 0.3 && e.x < tx + def.w + 0.3 && e.y >= ty - 0.3 && e.y < ty + def.h + 0.3)
+      if (e.x >= tx - 0.3 && e.x < tx + w + 0.3 && e.y >= ty - 0.3 && e.y < ty + h + 0.3)
         return 'Enemy units in the way';
     }
-    const cx = tx + def.w / 2;
-    const cy = ty + def.h / 2;
+    const cx = tx + w / 2;
+    const cy = ty + h / 2;
     if (!anywhere && !this.nearBase(pid, cx, cy)) {
       // Who has no base left (or a mission without one) cannot start a new one like this.
       if (!this.playerBuildings(pid).length) return 'You have no base';
@@ -761,7 +765,7 @@ export class World {
       const ore = this.oreTilesNear(cx, cy).reduce((s, i) => s + this.oreRemaining[i], 0);
       if (ore <= 0) return 'Must be placed next to an ore field';
     }
-    if (def.needsWater && this.shoreWater(tx, ty, def.w, def.h) < BALANCE.shoreWaterTiles)
+    if (def.needsWater && this.shoreWater(tx, ty, w, h) < BALANCE.shoreWaterTiles)
       return 'Must be built on the shore';
     return null;
   }

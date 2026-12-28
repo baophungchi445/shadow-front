@@ -139,14 +139,14 @@ const B: Record<BuildingTypeId, (k: Kit) => void> = {
     k.pipe(BRASS, 0.04, [-0.55, 0.25, -1.1], [-0.1, 0.25, -1.24], [0.45, 0.25, -1.2]);
   },
   airfield(k) {
-    plinth(k, 3);
-    k.box(DARK, 2.72, 0.02, 1.3, 0, 0.084, 0.62, 0);
-    for (let i = 0; i < 6; i++) k.box(WHITE, 0.26, 0.012, 0.05, -1.15 + i * 0.46, 0.1, 0.62, 0);
+    plinth(k, 6, 3);
+    k.box(DARK, 5.72, 0.02, 1.3, 0, 0.084, 0.62, 0);
+    for (let i = 0; i < 10; i++) k.box(WHITE, 0.3, 0.012, 0.05, -2.25 + i * 0.5, 0.1, 0.62, 0);
     for (const z of [0.03, 1.21]) {
-      k.box(TEAM, 2.72, 0.012, 0.05, 0, 0.1, z, 0);
-      for (let i = 0; i < 7; i++) k.ball(ICE, 0.024, -1.29 + i * 0.43, 0.12, z);
+      k.box(TEAM, 5.72, 0.012, 0.05, 0, 0.1, z, 0);
+      for (let i = 0; i < 14; i++) k.ball(ICE, 0.024, -2.795 + i * 0.43, 0.12, z);
     }
-    k.hazard(1.3, 0.62, 0.1, 1.0, 0.1).hazard(-1.3, 0.62, 0.1, 1.0, 0.1);
+    k.hazard(2.76, 0.62, 0.1, 1.0, 0.1).hazard(-2.76, 0.62, 0.1, 1.0, 0.1);
     // Hangar.
     const h = (x0: number, x1: number, g: number) => [
       { y: 0.08, x0, x1, z0: -1.34, z1: -0.22 + g },
@@ -154,6 +154,14 @@ const B: Record<BuildingTypeId, (k: Kit) => void> = {
       { y: 0.62 + g, x0, x1, z0: -1.12 - g, z1: -0.44 + g },
       { y: 0.7 + g, x0, x1, z0: -0.92, z1: -0.64 },
     ];
+    // A second hangar on the other half.
+    k.at(2.2, 0, 0, 0, () => {
+      k.loft(PAINT, h(-1.32, 0.02, 0));
+      for (const x of [-1.18, -0.65, -0.12]) k.loft(STEEL, h(x - 0.05, x + 0.05, 0.04));
+      k.at(-0.65, 0, -0.2, -90, () => k.gate(0, 0, 0.8, 0.34));
+    });
+    k.silo(TEAM, 2.6, -1.0, 0.2, 0.3).silo(TEAM, 2.6, -0.5, 0.2, 0.3);
+    k.shift(-1.44, () => {
     k.loft(PAINT, h(-1.32, 0.02, 0));
     for (const x of [-1.18, -0.65, -0.12]) k.loft(STEEL, h(x - 0.05, x + 0.05, 0.04));
     k.at(-0.65, 0, -0.2, -90, () => k.gate(0, 0, 0.8, 0.34)).box(TEAM, 0.36, 0.04, 0.3, -0.92, 0.7, -0.78).box(TEAM, 0.36, 0.04, 0.3, -0.39, 0.7, -0.78);
@@ -163,6 +171,7 @@ const B: Record<BuildingTypeId, (k: Kit) => void> = {
       k.cyl(IRON, 0.12, 0.06, 0.4, 1.15, 0.08, -1.05).box(TEAM, 0.06, 0.2, 0.5, 1.15, 0.46, -1.05).box(STEEL, 0.03, 0.13, 0.42, 1.2, 0.5, -1.05);
     });
     k.silo(TEAM, 1.18, -0.42, 0.18, 0.26).leg(-1.32, -1.32, 0.7, 0.24);
+    });
   },
   'naval-yard'(k) {
     const r = (y: number, i: number) => ({ y, x0: -1.42 + i, x1: 1.42 - i, z0: -1.42 + i, z1: 1.42 - i, c: 0.2 });

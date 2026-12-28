@@ -1,7 +1,7 @@
 import { hypot } from '@shadow-front/game-data';
 import type { BuildingTypeId, PlayerId } from '@shadow-front/shared-types';
 import { BUILDINGS } from '@shadow-front/game-data';
-import type { Building, World } from '@shadow-front/game-core';
+import { footprint, type Building, type World } from '@shadow-front/game-core';
 
 /**
  * Keeps a one-tile walkable border around new buildings so the AI never walls in its own units.
@@ -36,8 +36,9 @@ export function findPlacement(
   cx: number,
   cy: number,
   maxRadius = 12,
+  facing = 0,
 ): { tx: number; ty: number } | null {
-  const def = BUILDINGS[type];
+  const def = footprint(BUILDINGS[type], facing);
   const W = world.map.width;
   const H = world.map.height;
   // The ring is scanned from the map-centre side first, mirrored per quadrant, so every spawn corner gets the same
@@ -56,7 +57,7 @@ export function findPlacement(
         const ty = oy + j * sy;
         // AI commanders keep their base together.
         if (!world.nearBase(player, tx + def.w / 2, ty + def.h / 2)) continue;
-        if (world.placementError(player, type, tx, ty)) continue;
+        if (world.placementError(player, type, tx, ty, false, facing)) continue;
         if (!hasClearBorder(world, tx, ty, def.w, def.h)) continue;
         return { tx, ty };
       }

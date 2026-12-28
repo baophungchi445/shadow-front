@@ -199,7 +199,7 @@ export class Showcase {
     if (this.mode === 'demo' && isPlane(def)) {
       // Jets start from their airfield.
       const field =
-        w.playerBuildings(0).find((b) => b.type === 'airfield') ?? w.createBuilding(0, 'airfield', LAND.x - 2, LAND.y - 2, true);
+        w.playerBuildings(0).find((b) => b.type === 'airfield') ?? w.createBuilding(0, 'airfield', LAND.x - 3, LAND.y - 2, true, 1);
       const u = w.createUnit(0, type, field.x, field.y + 3);
       Object.assign(u.flight!, { phase: 'parked', alt: 0, prevAlt: 0 });
       return u;

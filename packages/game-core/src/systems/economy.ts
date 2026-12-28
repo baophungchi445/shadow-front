@@ -104,7 +104,7 @@ export function updateProduction(world: World): void {
     world.unitStat(b.owner, type).built++;
     world.emit({ type: 'produced', id: u.id, player: b.owner });
     // Jets only take off for a rally point away from the airfield; otherwise they taxi straight to a stand.
-    if (!isPlane(def) || hypot(b.rallyX - b.x, b.rallyY - b.y) > 6) {
+    if (!isPlane(def) || hypot(b.rallyX - b.x, b.rallyY - b.y) > Math.max(b.w, b.h) / 2 + 4.5) {
       const at = def.category === 'air' ? { x: b.rallyX, y: b.rallyY } : freeSpot(world, u, b.rallyX, b.rallyY);
       orderMove(world, [u], at.x, at.y, true);
     }

@@ -155,7 +155,7 @@ export function executeCommand(world: World, cmd: Command): CommandResult {
       if (def.unique && world.playerBuildings(cmd.player).some((b) => b.type === cmd.building))
         return fail('Only one can be built');
       if (p.credits < def.cost) return fail('Insufficient credits');
-      const err = world.placementError(cmd.player, cmd.building, cmd.tx, cmd.ty);
+      const err = world.placementError(cmd.player, cmd.building, cmd.tx, cmd.ty, false, cmd.facing);
       if (err) return fail(err);
       p.credits -= def.cost;
       p.stats.creditsSpent += def.cost;

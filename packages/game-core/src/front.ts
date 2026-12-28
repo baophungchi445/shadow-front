@@ -1,4 +1,11 @@
+import type { BuildingDef } from '@shadow-front/shared-types';
 import type { Building } from './types';
+
+/** Tiles a building covers when its front looks to `facing`. */
+export function footprint(def: BuildingDef, facing: number): { w: number; h: number } {
+  return def.turns && facing % 2 === 0 ? { w: def.h, h: def.w } : { w: def.w, h: def.h };
+}
+
 /** Point `dist` tiles outside the middle of a building's front edge (see `Building.facing`). */
 export function frontOf(
   b: Pick<Building, 'tx' | 'ty' | 'w' | 'h' | 'facing'>,

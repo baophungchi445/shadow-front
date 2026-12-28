@@ -31,7 +31,7 @@ import {
   type PersonalityProfile,
 } from '@shadow-front/game-data';
 import {
-  abilityWait,
+  abilityWait, needsRearm,
   canTarget,
   bridgeRepairError, captureError,
   learnError,
@@ -639,13 +639,15 @@ export class AICommander {
     const w = this.world;
     if (this.player.credits < BUILDINGS[type].cost) return;
     let spot: { tx: number; ty: number } | null;
-    let shoreFacing: number | null = null;
+    let setFacing: number | null = null;
+    /** Faces the middle of the map, along the longer way or the shorter one. */
+    const toMiddle = (dx: number, dy: number, long = true) => (Math.abs(dx) > Math.abs(dy) === long ? (dx > 0 ? 1 : 3) : dy > 0 ? 0 : 2);
     if (type === 'resource-extractor') {
       spot = findExtractorSite(w, this.playerId, hq);
     } else if (type === 'naval-yard') {
       const site = findShoreSite(w, this.playerId, hq);
       spot = site;
-      shoreFacing = site?.facing ?? null;
+      setFacing = site?.facing ?? null;
     } else {
       // Defenses go toward the map centre (the likely attack direction); others cluster around the HQ.
       const toward = BUILDINGS[type].weapon ? 5 : 0;
@@ -654,29 +656,25 @@ export class AICommander {
       // The random jitter is mirrored per quadrant too (same draws → mirrored spots, v0.18).
       const jx = Math.sign(w.map.width / 2 - hq.x) || 1;
       const jy = Math.sign(w.map.height / 2 - hq.y) || 1;
-      spot = findPlacement(
-        w,
-        this.playerId,
-        type,
-        hq.x + dx + jx * (this.rnd() - 0.5) * 2,
-        hq.y + dy + jy * (this.rnd() - 0.5) * 2,
-      );
+      const x = hq.x + dx + jx * (this.rnd() - 0.5) * 2;
+      const y = hq.y + dy + jy * (this.rnd() - 0.5) * 2;
+      if (BUILDINGS[type].turns) {
+        // A long building: across if it does not fit lengthwise.
+        spot = null;
+        for (const long of [true, false]) {
+          if (spot) break;
+          setFacing = toMiddle(w.map.width / 2 - hq.x, w.map.height / 2 - hq.y, long);
+          spot = findPlacement(w, this.playerId, type, x, y, 12, setFacing);
+        }
+      } else spot = findPlacement(w, this.playerId, type, x, y);
     }
     if (!spot) return;
     // Producers face the middle of the map so new units come out toward the front (v0.12).
     const dx = w.map.width / 2 - (spot.tx + BUILDINGS[type].w / 2);
     const dy = w.map.height / 2 - (spot.ty + BUILDINGS[type].h / 2);
     const facing =
-      shoreFacing ??
-      (BUILDINGS[type].produces
-      ? Math.abs(dx) > Math.abs(dy)
-        ? dx > 0
-          ? 1
-          : 3
-        : dy > 0
-          ? 0
-          : 2
-      : 0);
+      setFacing ??
+      (BUILDINGS[type].produces ? toMiddle(dx, dy) : 0);
     const res = w.issue({
       type: 'build',
       player: this.playerId,
@@ -1890,7 +1888,7 @@ export class AICommander {
     for (const u of w.playerUnits(this.playerId)) {
       if (budget <= 0) return;
       const def = ABILITIES[u.type];
-      if (abilityWait(w, u) || u.salvo || w.isStunned(u) || w.buffOf(u)) continue;
+      if (abilityWait(w, u) || u.salvo || needsRearm(u) || w.isStunned(u) || w.buffOf(u)) continue;
       if (u.order.type === 'ability' || u.order.type === 'board' || u.order.type === 'capture' || u.order.type === 'retreat') {
         // On the run, only what helps to get away.
         if (u.order.type !== 'retreat' || (def.ai !== 'escape' && def.ai !== 'hurt') || def.buff?.rooted) continue;

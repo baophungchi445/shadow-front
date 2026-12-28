@@ -5,7 +5,7 @@ import { canTarget } from '../combat';
 import type { Entity, Unit } from '../types';
 import type { World } from '../world';
 import { fireSalvo } from './combat';
-import { canFight } from './flight';
+import { canFight, needsRearm, spendLoad } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
 /** Ticks until the ability of `u` can be used again. */
@@ -33,6 +33,8 @@ export function useAbility(
   const def = ABILITIES[type];
   let ready = units.filter((u) => !abilityWait(world, u) && !world.isStunned(u) && !u.salvo);
   if (!ready.length) return `${def.name} is not ready`;
+  ready = ready.filter((u) => !needsRearm(u));
+  if (!ready.length) return 'No bombs left: rearm at the airfield first';
   if (def.target === 'self') {
     if (def.solo) ready = ready.slice(0, 1);
     if (def.heal) ready = pickHealers(world, ready, def);
@@ -187,6 +189,7 @@ export function updateAbilities(world: World): void {
     stand(u);
     if (!def.barrage) continue;
     u.salvo = { x, y, angle, shot: 0, next: world.tick, target: t?.id ?? null };
+    spendLoad(u);
     if (def.barrage.line) {
       // The bomber keeps flying over the target while its load falls.
       const past = 5;

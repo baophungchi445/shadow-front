@@ -340,13 +340,27 @@ function yard(k: Kit, x: number): void {
 }
 
 function runway(k: Kit, z: number): void {
-  k.box(DARK, 2.76, 0.02, 1.2, 0, 0.084, z, 0);
-  for (let i = 0; i < 6; i++) k.box(WHITE, 0.26, 0.012, 0.05, -1.15 + i * 0.46, 0.1, z, 0);
+  k.box(DARK, 5.76, 0.02, 1.2, 0, 0.084, z, 0);
+  for (let i = 0; i < 10; i++) k.box(WHITE, 0.3, 0.012, 0.05, -2.25 + i * 0.5, 0.1, z, 0);
   for (const e of [-0.56, 0.56]) {
-    k.box(TEAM, 2.76, 0.012, 0.04, 0, 0.1, z + e, 0);
-    for (let i = 0; i < 7; i++) k.ball(ICE, 0.024, -1.29 + i * 0.43, 0.12, z + e);
+    k.box(TEAM, 5.76, 0.012, 0.04, 0, 0.1, z + e, 0);
+    for (let i = 0; i < 14; i++) k.ball(ICE, 0.024, -2.795 + i * 0.43, 0.12, z + e);
   }
-  for (const x of [-1.28, 1.28]) for (let i = 0; i < 5; i++) k.box(WHITE, 0.16, 0.012, 0.07, x, 0.1, z - 0.36 + i * 0.18, 0);
+  for (const x of [-2.74, 2.74]) for (let i = 0; i < 5; i++) k.box(WHITE, 0.16, 0.012, 0.07, x, 0.1, z - 0.36 + i * 0.18, 0);
+}
+
+/** The other half of an airfield beside its runway at `z`: two shelters, marked parking places and fuel tanks. */
+function flightLine(k: Kit, s: Style, z: number): void {
+  const back = -Math.sign(z);
+  k.box(DARK, 2.7, 0.012, 1.24, 1.44, 0.082, back * 0.72, 0);
+  for (const x of [0.6, 1.5]) {
+    k.at(x, 0, back * 0.82, back * 90, () => {
+      vault(k, s.wall2, -0.44, 0.3, 0, 0.38, 0.46);
+      k.gate(0.32, 0, 0.56, 0.28);
+    });
+    k.box(TEAM, 0.28, 0.02, 0.44, x, 0.535, back * 0.88, 0).box(YELLOW, 0.03, 0.012, 0.34, x, 0.096, back * 0.26, 0);
+  }
+  for (const e of [0.42, 0.98]) k.cyl(WHITE, 0.17, 0.17, 0.3, 2.42, 0.08, back * e, 16).cyl(TEAM, 0.175, 0.175, 0.04, 2.42, 0.26, back * e, 16);
 }
 
 function crane(k: Kit, x: number, z: number, h: number, reach: number): void {
@@ -827,7 +841,6 @@ const spinRadar = (k: Kit, x: number, z: number, y = 0.08) =>
 
 const AIRFIELD: PerNation = {
   usa(k, s) {
-    runway(k, 0.72);
     for (const x of [-0.95, -0.12]) {
       k.at(x, 0, -0.75, -90, () => { vault(k, s.wall2, -0.5, 0.36, 0, 0.38, 0.52); k.gate(0.38, 0, 0.56, 0.3); });
       k.box(TEAM, 0.3, 0.02, 0.5, x, 0.595, -0.8, 0);
@@ -841,7 +854,6 @@ const AIRFIELD: PerNation = {
   },
   russia(k, s) {
     // Runway in the north, hardened shelters covered with earth.
-    runway(k, -0.72);
     const earth = col(0x6a6a42);
     for (const x of [-0.92, -0.05, 0.82])
       k.at(x, 0, 0.82, 90, () => { vault(k, earth, -0.5, 0.42, 0, 0.42, 0.44); vault(k, GREY, 0.36, 0.5, 0, 0.36, 0.38); k.box(IRON, 0.03, 0.26, 0.5, 0.5, 0.08, 0, 0).box(TEAM, 0.034, 0.05, 0.4, 0.5, 0.36, 0, 0); });
@@ -852,7 +864,6 @@ const AIRFIELD: PerNation = {
     pole(k, 0.42, 0.2, 1.15, 0.46);
   },
   china(k, s) {
-    runway(k, 0.72);
     mass(k, s, -0.7, -0.85, 1.2, 0.8, 0.36, { floors: 1, roof: 0.28 });
     k.at(-0.7, 0, -0.44, -90, () => k.gate(0, 0, 0.8, 0.28));
     // Control tower shaped like a pagoda.
@@ -862,7 +873,6 @@ const AIRFIELD: PerNation = {
     pole(k, 1.22, -1.2, 1.2, 0.46);
   },
   uk(k, s) {
-    runway(k, -0.72);
     // Black tin hangar of the wartime airfields and a brick watch office.
     const tin = col(0x3b4238);
     k.box(tin, 1.5, 0.34, 0.9, -0.55, 0.08, 0.82, 0).loft(tin, [{ y: 0.42, x0: -1.32, x1: 0.22, z0: 0.35, z1: 1.29 }, { y: 0.68, x0: -1.32, x1: 0.22, z0: 0.8, z1: 0.84 }]).box(TEAM, 1.54, 0.03, 0.08, -0.55, 0.66, 0.82, 0);
@@ -876,7 +886,6 @@ const AIRFIELD: PerNation = {
     pole(k, 1.25, 1.25, 1.2, 0.46);
   },
   france(k, s) {
-    runway(k, 0.72);
     // Two thin concrete shells and a mushroom tower.
     for (const x of [-0.98, -0.22]) k.at(x, 0, -0.8, -90, () => { vault(k, s.trim, -0.46, 0.4, 0, 0.36, 0.6); vault(k, GLASS, 0.36, 0.42, 0, 0.3, 0.5); k.box(TEAM, 0.86, 0.02, 0.1, -0.03, 0.675, 0, 0).box(DARK, 0.02, 0.24, 0.44, 0.42, 0.08, 0, 0); });
     k.cyl(s.wall2, 0.1, 0.07, 1.0, 0.52, 0.08, -0.92, 12).cyl(s.wall2, 0.07, 0.24, 0.16, 0.52, 1.08, -0.92, 18).cyl(ICE, 0.22, 0.25, 0.11, 0.52, 1.24, -0.92, 18).cyl(s.roof, 0.28, 0.1, 0.09, 0.52, 1.35, -0.92, 18).cyl(TEAM, 0.285, 0.285, 0.02, 0.52, 1.34, -0.92, 18).antenna(0.52, 1.42, -0.92, 0.3);
@@ -886,7 +895,6 @@ const AIRFIELD: PerNation = {
   },
   vietnam(k, s) {
     // Runway among earth walls; aircraft stands under netting, yellow terminal with a tile roof.
-    runway(k, -0.72);
     const earth = col(0x7a6844);
     for (const x of [-0.92, -0.1]) {
       for (const e of [-1, 1]) k.wedge(earth, 0.14, 0.9, 0.05, 0.84, 0.32, x + e * 0.36, 0.08, 0.82, 0, 0).box(col(0x5a7a34), 0.07, 0.02, 0.84, x + e * 0.36, 0.4, 0.82, 0);
@@ -1442,6 +1450,15 @@ const onPlinth = (size: number, make: Make): Make => (k, s, n) => {
   k.box(s.ground, size - 0.42, 0.012, size - 0.42, 0, 0.08, 0, 0);
   make(k, s, n);
 };
+const airfield: Make = (k, s, n) => {
+  // Runway on the side the aircraft use (see `RUNWAY_SIDE` in the game core).
+  const z = n === 'russia' || n === 'uk' || n === 'vietnam' ? -0.72 : 0.72;
+  plinth(k, 6, 3);
+  k.box(s.ground, 5.58, 0.012, 2.58, 0, 0.08, 0, 0);
+  runway(k, z);
+  k.shift(-1.44, () => AIRFIELD[n](k, s, n));
+  flightLine(k, s, z);
+};
 const onPad = (make: Make): Make => (k, s, n) => {
   pad(k, n, s);
   make(k, s, n);
@@ -1454,7 +1471,7 @@ const MAKE: Partial<Record<BuildingTypeId, Make>> = {
   'resource-extractor': onPlinth(2, by(EXTRACTOR)),
   barracks: onPlinth(2, by(BARRACKS)),
   'war-factory': onPlinth(3, by(FACTORY)),
-  airfield: onPlinth(3, by(AIRFIELD)),
+  airfield,
   'research-center': onPlinth(2, by(RESEARCH)),
   'radar-station': onPlinth(2, by(RADAR)),
   'naval-yard': NAVAL,

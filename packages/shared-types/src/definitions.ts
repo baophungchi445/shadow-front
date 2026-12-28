@@ -162,6 +162,8 @@ export interface BuildingDef {
   /** Footprint in tiles. */
   w: number;
   h: number;
+  /** A long building that turns with its front: `w` is its length towards the front (see `footprint`). */
+  turns?: boolean;
   /** Positive = produces power, negative = consumes. */
   power: number;
   vision: number;

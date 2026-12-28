@@ -1,5 +1,5 @@
 import { tileOf } from '../grid';
-import { atan2, cos, hypot, sin } from '@shadow-front/game-data';
+import { atan2, BALANCE, cos, hypot, sin } from '@shadow-front/game-data';
 import type { FactionId, UnitDef } from '@shadow-front/shared-types';
 import { isAir } from '../combat';
 import { findPath } from '../pathfinding';
@@ -19,7 +19,6 @@ import { flyFromDeck } from './wing';
 const CLIMB = 1 / 30;
 const TAXI_SPEED = 0.13;
 const ROLL_ACCEL = 0.008;
-const TAKEOFF_ROLL = 1.9;
 const FINAL_SPEED = 0.15;
 /** Length of the final approach (tiles). */
 const GLIDE = 5;
@@ -34,11 +33,10 @@ const LOITER = 0.1;
 const OVERSHOOT = 5;
 /** Runs over a spot on the ground that was ordered to be bombed. */
 const GROUND_RUNS = 3;
-/** A bomber that dropped its load this many ticks ago or less did so on the run it is just finishing. */
-const JUST_DROPPED = 40;
-/** Half the length of the runway used, and how far outside the footprint taxiing starts. */
-const HALF = 1.1;
-const APRON = 2.1;
+/** Half the length of the runway used. */
+const halfOf = (b: Building): number => Math.max(b.w, b.h) / 2 - 0.4;
+/** Distance from the middle of the airfield at which taxiing starts, outside the footprint. */
+const apronOf = (b: Building): number => halfOf(b) + 1;
 
 /** Side of the airfield the runway is painted on, by the nation that built it. */
 const RUNWAY_SIDE: Partial<Record<FactionId, number>> = { russia: -0.72, uk: -0.72, vietnam: -0.72, usa: 0.72, china: 0.72, france: 0.72 };
@@ -52,7 +50,15 @@ const AXIS = [
 
 export const isPlane = (def: UnitDef): boolean => ['fighter-jet', 'bomber', 'carrier-jet'].includes(def.replaces ?? def.id);
 
-const isBomber = (def: UnitDef): boolean => (def.replaces ?? def.id) === 'bomber';
+export const isBomber = (def: UnitDef): boolean => (def.replaces ?? def.id) === 'bomber';
+
+/** All bombs are gone: nothing but flying until it has taken on fuel and bombs at an airfield. */
+export const needsRearm = (u: Unit): boolean => !!u.flight?.load && !u.volley && !u.salvo;
+
+/** The bombs leave the bomber: it has to rearm. */
+export function spendLoad(u: Unit): void {
+  if (u.flight && isBomber(u.def)) u.flight.load = BALANCE.bomberRearm;
+}
 
 /** Aircraft that rest on the ground; drones never do. */
 export const canLand = (def: UnitDef): boolean => def.category === 'air' && !def.kamikaze && def.id !== 'recon-drone';
@@ -112,7 +118,7 @@ function runwayBusy(world: World, b: Building, me: Unit | null): boolean {
 function roomBeyond(world: World, b: Building, dir: number): number {
   let n = 0;
   while (n < GLIDE) {
-    const p = onRunway(b, dir * (HALF + n + 1));
+    const p = onRunway(b, dir * (halfOf(b) + n + 1));
     if (p.x < 0.5 || p.y < 0.5 || p.x > world.map.width - 0.5 || p.y > world.map.height - 0.5) break;
     n++;
   }
@@ -124,7 +130,7 @@ function takeoffDir(world: World, b: Building, goal: PathPoint | null): 1 | -1 {
   const score = (dir: number) => {
     let s = roomBeyond(world, b, dir) * 2;
     for (let i = 1; i <= 3; i++) {
-      const p = onRunway(b, dir * (HALF + i));
+      const p = onRunway(b, dir * (halfOf(b) + i));
       if (world.grid.inBounds(Math.floor(p.x), Math.floor(p.y)) && !world.grid.walkable(Math.floor(p.x), Math.floor(p.y))) s -= 1;
     }
     if (goal) {
@@ -159,7 +165,7 @@ function findStand(world: World, u: Unit, b: Building): PathPoint {
   // The runway side first: a shorter way to taxi.
   const near = Math.sign(RUNWAY_SIDE[b.builder] ?? 1);
   for (const row of [2.5 * near, 4.3 * near, -2.5 * near, -4.3 * near])
-    for (const along of [0, 1.8, -1.8, 3.6, -3.6]) {
+    for (const along of [0, 1.8, -1.8, 3.6, -3.6, 5.4, -5.4]) {
       const x = b.x + ax * along - ay * row;
       const y = b.y + ay * along + ax * row;
       if (open(x, y) && unclaimed(world, u, x, y, 1.6)) return { x, y };
@@ -175,6 +181,8 @@ function taxiRoute(world: World, from: PathPoint, to: PathPoint): PathPoint[] {
 
 /** Something to do up there. */
 function hasWork(u: Unit): boolean {
+  // Attacks have to wait until there are bombs on board again; the order is kept.
+  if (needsRearm(u)) return !['idle', 'hold', 'attack', 'attackGround', 'ability'].includes(u.order.type);
   return (u.order.type !== 'idle' && u.order.type !== 'hold') || u.targetId !== null || u.salvo !== null;
 }
 
@@ -194,8 +202,8 @@ function leaveStand(world: World, u: Unit, f: Flight): void {
   if (!b) return startRoll(f);
   f.dir = takeoffDir(world, b, goalOf(world, u));
   f.phase = 'taxi';
-  const start = onRunway(b, -f.dir * APRON);
-  f.route = [...taxiRoute(world, u, start), start, onRunway(b, -f.dir * HALF)];
+  const start = onRunway(b, -f.dir * apronOf(b));
+  f.route = [...taxiRoute(world, u, start), start, onRunway(b, -f.dir * halfOf(b))];
 }
 
 function goToStand(world: World, u: Unit, f: Flight, b: Building): void {
@@ -207,7 +215,7 @@ function goToStand(world: World, u: Unit, f: Flight, b: Building): void {
   // From the runway: leave the footprint at the nearer end first.
   const inside = Math.abs(u.x - b.x) < b.w / 2 && Math.abs(u.y - b.y) < b.h / 2;
   const [ax, ay] = AXIS[b.facing];
-  const end = onRunway(b, ((u.x - b.x) * ax + (u.y - b.y) * ay >= 0 ? 1 : -1) * APRON);
+  const end = onRunway(b, ((u.x - b.x) * ax + (u.y - b.y) * ay >= 0 ? 1 : -1) * apronOf(b));
   f.route = inside ? [end, ...taxiRoute(world, end, f.stand), f.stand] : [...taxiRoute(world, u, f.stand), f.stand];
 }
 
@@ -264,6 +272,7 @@ function taxi(world: World, u: Unit, f: Flight): boolean {
 
 /** What a jet is attacking right now. */
 function victim(world: World, u: Unit): PathPoint | null {
+  if (needsRearm(u)) return null;
   if (u.order.type === 'attackGround') return u.order;
   if (u.order.type === 'hold' || u.order.type === 'ability' || u.salvo) return null;
   return world.get(u.targetId) ?? null;
@@ -292,9 +301,8 @@ export function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void 
     if (d < 0.7 || (d < 2.2 && d > before)) {
       f.away = true;
       f.runs = (f.runs ?? 0) + 1;
-      // A bomber drops its whole load on one run; without bombs (still reloading) it comes around again.
-      const done = isBomber(u.def) ? world.tick - u.lastFiredTick <= JUST_DROPPED : u.order.type === 'attackGround' && f.runs >= GROUND_RUNS;
-      if (done) {
+      // A bomber goes home as soon as its load is gone (see `updateVolley`).
+      if (!isBomber(u.def) && u.order.type === 'attackGround' && f.runs >= GROUND_RUNS) {
         u.order = { type: 'idle' };
         goHome(u);
       }
@@ -322,12 +330,18 @@ export function goHome(u: Unit): void {
 /** A jet or bomber. Returns true when it flies freely (normal movement applies). */
 function flyPlane(world: World, u: Unit, f: Flight): boolean {
   const work = hasWork(u);
+  const empty = needsRearm(u);
   const b = airfield(world, u);
   if (u.order.type !== 'idle') f.home = false;
+  // Raiders of a mission come from a base beyond the map: theirs are filled up on the way.
+  if (empty && !world.playerBuildings(u.owner).length) f.load!--;
   switch (f.phase) {
     case 'parked': {
       f.alt = 0;
       if (work) leaveStand(world, u, f);
+      else if (empty && nearestAirfield(world, u, 9)) f.load!--;
+      // Its airfield is gone: on to another one.
+      else if (empty && nearestAirfield(world, u)) leaveStand(world, u, f);
       else {
         if (u.moving) clearPath(u);
         // Something was built on the stand: move over.
@@ -367,7 +381,8 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
       f.speed = Math.min(Math.max(u.speed, FINAL_SPEED), f.speed + ROLL_ACCEL);
       f.run += f.speed;
       advance(world, u, u.facing, f.speed);
-      if (f.run >= TAKEOFF_ROLL) f.alt = Math.min(1, f.alt + CLIMB);
+      // Off the ground just before the end of the runway.
+      if (f.run >= (b ? halfOf(b) * 2 - 0.3 : 1.9)) f.alt = Math.min(1, f.alt + CLIMB);
       if (f.alt > 0.2) f.hot = false;
       if (f.alt >= 0.5) {
         f.phase = 'air';
@@ -393,7 +408,7 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
       }
       // Nothing to do yet: circle, then fly home.
       if (u.order.type === 'hold') f.wait = 0;
-      const home = u.order.type === 'hold' || (!f.home && ++f.wait < JET_WAIT) ? null : nearestAirfield(world, u);
+      const home = u.order.type === 'hold' || (!f.home && !empty && ++f.wait < JET_WAIT) ? null : nearestAirfield(world, u);
       if (!home) {
         if (f.wait >= JET_WAIT || u.order.type === 'hold') f.home = false;
         loiter(world, u);
@@ -415,10 +430,10 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
         return true;
       }
       const room = Math.max(1, roomBeyond(world, b, -f.dir));
-      const touch = onRunway(b, -f.dir * HALF);
+      const touch = onRunway(b, -f.dir * halfOf(b));
       if (f.phase === 'approach') {
         f.alt = Math.min(1, f.alt + CLIMB);
-        const gate = onRunway(b, -f.dir * (HALF + room));
+        const gate = onRunway(b, -f.dir * (halfOf(b) + room));
         const d = steer(world, u, gate.x, gate.y, u.speed);
         // Waiting jets keep circling around the gate.
         if (d < 1.3 && !runwayBusy(world, b, u)) {
@@ -445,11 +460,12 @@ function flyPlane(world: World, u: Unit, f: Flight): boolean {
     }
     case 'rollout': {
       f.alt = 0;
-      f.speed = Math.max(0.05, f.speed - 0.004);
+      const half = b ? halfOf(b) : 1.1;
+      f.speed = Math.max(0.05, f.speed - 0.0044 / half);
       f.run += f.speed;
       if (b) u.facing = turnToward(u.facing, heading(b, f.dir), JET_TURN);
       advance(world, u, u.facing, f.speed);
-      if (f.run < HALF * 2) return false;
+      if (f.run < half * 2) return false;
       if (b) goToStand(world, u, f, b);
       else park(u, f);
       return false;
@@ -527,7 +543,7 @@ export function updateFlight(world: World, u: Unit): boolean {
 export function rollOut(world: World, b: Building): { x: number; y: number; facing: number; dir: 1 | -1 } | null {
   if (runwayBusy(world, b, null)) return null;
   const dir = takeoffDir(world, b, { x: b.rallyX, y: b.rallyY });
-  return { ...onRunway(b, -dir * HALF), facing: heading(b, dir), dir };
+  return { ...onRunway(b, -dir * halfOf(b)), facing: heading(b, dir), dir };
 }
 
 /** A new aircraft stands on the runway: it takes off when it has somewhere to go, a jet without orders taxies to its stand. */

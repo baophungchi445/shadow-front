@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FactionId, UnitTypeId } from '@shadow-front/shared-types';
 import { World } from './world';
 import type { Building, Unit } from './types';
+import { BALANCE } from '@shadow-front/game-data';
+import { needsRearm } from './systems/flight';
 
 function setup(faction: FactionId = 'vietnam') {
   const w = new World({
@@ -40,6 +42,31 @@ const make = (w: World, b: Building, type: UnitTypeId): Unit => {
 };
 
 describe('flight', () => {
+  it('the airfield is 6 tiles long, turned with its front, and jets use the whole runway', () => {
+    const { w, hq } = setup();
+    for (const facing of [0, 1, 2, 3]) {
+      const long = facing % 2 === 1;
+      const b = w.createBuilding(0, 'airfield', hq.tx + 12, hq.ty + 12, true, facing);
+      expect([b.w, b.h]).toEqual(long ? [6, 3] : [3, 6]);
+      expect(w.grid.occupantAt(b.tx + (long ? 5 : 0), b.ty + (long ? 0 : 5))).toBe(b.id);
+      expect(w.grid.occupantAt(b.tx + (long ? 0 : 5), b.ty + (long ? 5 : 0))).not.toBe(b.id);
+      const u = make(w, b, 'fighter-jet');
+      run(w, 400);
+      w.issue({ type: 'move', player: 0, units: [u.id], x: 32, y: 32 });
+      let roll = 0;
+      let from: { x: number; y: number } | null = null;
+      for (let i = 0; i < 600 && u.flight!.phase !== 'air'; i++) {
+        w.step();
+        if (u.flight!.phase !== 'roll') continue;
+        from ??= { x: u.x, y: u.y };
+        if (!u.flight!.alt) roll = Math.hypot(u.x - from.x, u.y - from.y);
+      }
+      expect(roll).toBeGreaterThan(4);
+      w.destroy(u);
+      w.destroy(b);
+    }
+  });
+
   it('a new jet taxies to a stand beside the airfield and stays on the ground', () => {
     const { w, field } = setup();
     const u = make(w, field, 'fighter-jet');
@@ -58,7 +85,7 @@ describe('flight', () => {
     const see = () => {
       const p = u.flight!.phase;
       if (phases.at(-1) !== p) phases.push(p);
-      if (p === 'roll' && u.flight!.alt === 0) expect(Math.hypot(u.x - field.x, u.y - field.y)).toBeLessThan(2);
+      if (p === 'roll' && u.flight!.alt === 0) expect(Math.hypot(u.x - field.x, u.y - field.y)).toBeLessThan(3);
     };
     expect(w.issue({ type: 'move', player: 0, units: [u.id], x: 32, y: 32, attackMove: false } as never).ok).toBe(true);
     let near = Infinity;
@@ -189,6 +216,53 @@ describe('attack runs', () => {
     sortie();
     expect(bombs).toBe(6);
     expect(u.flight!.phase).toBe('parked');
+  });
+
+  it('a bomber without bombs lands and rearms before it carries out the next attack', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'bomber');
+    run(w, 300);
+    let bombs = 0;
+    const seen: string[] = [];
+    const watch = (n: number, until: () => boolean) => {
+      for (let i = 0; i < n && !until(); i++) {
+        w.step();
+        bombs += w.drainEvents().filter((e) => e.type === 'shot' && e.from === u.id).length;
+        if (seen.at(-1) !== u.flight!.phase) seen.push(u.flight!.phase);
+      }
+    };
+    const strike = () => w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 24, y: 24 }).ok;
+    expect(strike()).toBe(true);
+    watch(1500, () => bombs === 3);
+    expect(needsRearm(u)).toBe(true);
+    // Ordered again right after the drop, and the ability is refused.
+    expect(strike()).toBe(true);
+    expect(w.issue({ type: 'ability', player: 0, units: [u.id], x: 24, y: 24 }).ok).toBe(false);
+    seen.length = 0;
+    watch(2000, () => u.flight!.phase === 'parked');
+    expect(u.flight!.load).toBe(BALANCE.bomberRearm);
+    watch(BALANCE.bomberRearm - 5, () => false);
+    expect(u.flight!.phase).toBe('parked');
+    expect(bombs).toBe(3);
+    watch(1500, () => bombs === 6);
+    expect(bombs).toBe(6);
+    expect(seen).toEqual(['approach', 'final', 'rollout', 'taxi', 'parked', 'taxi', 'roll', 'air']);
+  });
+
+  it('without an airfield a bomber cannot bomb a second time', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'bomber');
+    run(w, 300);
+    w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 24, y: 24 });
+    for (let i = 0; i < 1500 && !u.flight!.load; i++) w.step();
+    w.destroy(field);
+    run(w, 100);
+    w.drainEvents();
+    w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 24, y: 24 });
+    let bombs = 0;
+    run(w, 1000, () => (bombs += w.drainEvents().filter((e) => e.type === 'shot' && e.from === u.id).length));
+    expect(bombs).toBe(0);
+    expect(u.flight!.phase).toBe('air');
   });
 
   it('strike jets come in again and again until the target is destroyed', () => {

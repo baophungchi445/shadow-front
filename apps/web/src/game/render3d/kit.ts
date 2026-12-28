@@ -67,6 +67,16 @@ export class Kit {
     return this;
   }
 
+  /** Everything added in `f` is moved along the x axis, with its flags and moving parts. */
+  shift(x: number, f: () => void): this {
+    const had = new Set(this.origins.keys());
+    const flags = this.flags.length;
+    this.at(x, 0, 0, 0, f);
+    for (const [pivot, o] of this.origins) if (!had.has(pivot)) o.x += x;
+    for (const flag of this.flags.slice(flags)) flag.x += x;
+    return this;
+  }
+
   /** Everything added in `f` is tilted around the z axis (nose up) through the point. */
   tilt(x: number, y: number, z: number, deg: number, f: () => void): this {
     const old = this.m;
