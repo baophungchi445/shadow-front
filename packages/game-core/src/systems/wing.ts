@@ -8,8 +8,8 @@ import { attackRun, newFlight, steer } from './flight';
 import { clearPath, pathTo, turnToward } from './movement';
 
 /*
- * v0.30 aircraft carriers. A carrier fights with its jets: attacking something sends them off one by one, each flies two
- * attack runs, lands on the deck again and is rearmed. Jets on the deck cannot be hit; lost ones are replaced over time.
+ * v0.30 aircraft carriers. A carrier fights with its jets: attacking something sends them off all together, each flies
+ * two attack runs, lands on the deck again and is rearmed. Jets on the deck cannot be hit; lost ones are replaced over time.
  * While on the deck a jet has a `spot`: x along the ship (bow positive), y across (starboard positive).
  *
  * Escorts: warships told to escort a carrier keep their place around it, fight what comes near and come back.
@@ -22,10 +22,20 @@ const SLOTS = [
   [-1.38, 0.27],
 ];
 const SLOT_TURN = -0.45;
-/** The lane for starting and landing: beside the middle, from where to where. */
+const LAST = SLOTS.length - 1;
+/** Where the jet of the last slot leaves the lane; until it is parked nobody lands behind it. */
+const TURN_OFF = -1;
+/** The lane for landing, beside the middle. */
 const LANE = -0.2;
-const START = -0.5;
+/** Where the jet of each slot starts from. Far enough apart for all of them to start at the same moment. */
+const STARTS = [
+  [1.25, 0.27],
+  [0.95, LANE],
+  [-0.3, LANE],
+  [-0.9, LANE],
+];
 const LIFT_OFF = 1.15;
+const LIFT_SPEED = 0.1;
 const BOW = 1.9;
 const TOUCH = -1.6;
 const STOP = 0.2;
@@ -88,7 +98,8 @@ function roll(spot: NonNullable<Flight['spot']>, x: number, y: number): boolean 
 /** One tick of a jet that belongs to a carrier. */
 export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
   const work = u.order.type === 'attack' || u.order.type === 'attackGround';
-  const laneFree = () => !wingOf(world, c).some((o) => o !== u && o.flight!.hot);
+  const others = () => wingOf(world, c).filter((o) => o !== u);
+  const laneFree = () => !others().some((o) => o.flight!.hot);
   if (u.moving) clearPath(u);
   const spot = f.spot;
   switch (f.phase) {
@@ -96,15 +107,24 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
       f.alt = 0;
       f.wait = Math.max(0, f.wait - (world.buffOf(c)?.reload ?? 1));
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp / 300);
-      if (!work || world.isStunned(c) || !laneFree()) return;
+      // Jets start together, but not while one is landing or taxiing back.
+      if (!work || world.isStunned(c) || others().some((o) => isComingIn(o.flight!))) return;
       Object.assign(f, { phase: 'taxi', out: true, hot: true });
       return;
     case 'taxi': {
-      if (f.out && !work) Object.assign(f, { out: false, hot: false });
+      if (f.out && !work) f.out = false;
       if (f.out) {
-        if (!roll(spot!, START, LANE)) return;
+        const [x, y] = STARTS[f.slot ?? 0];
+        if (!roll(spot!, x, y)) return;
         spot!.turn = turnToward(spot!.turn, 0, 0.14);
-        if (spot!.turn === 0) Object.assign(f, { phase: 'roll', speed: 0 });
+        // The last one in position gives the signal for all.
+        const starting = [u, ...others().filter((o) => o.flight!.phase === 'taxi' && o.flight!.out)];
+        if (starting.every((o) => inPosition(o.flight!))) for (const o of starting) Object.assign(o.flight!, { phase: 'roll', speed: 0 });
+        return;
+      }
+      // To the last slot along the lane, around the jet parked in front of it.
+      if (f.slot === LAST && spot!.x > TURN_OFF) {
+        roll(spot!, TURN_OFF - 0.1, LANE);
         return;
       }
       const [x, y] = SLOTS[f.slot ?? 0];
@@ -116,7 +136,7 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
     case 'roll':
       f.speed = Math.min(u.speed, f.speed + 0.014);
       spot!.x += f.speed;
-      if (spot!.x > LIFT_OFF) f.alt = Math.min(1, f.alt + CLIMB);
+      if (spot!.x > LIFT_OFF && f.speed > LIFT_SPEED) f.alt = Math.min(1, f.alt + CLIMB);
       if (spot!.x > BOW) f.hot = false;
       if (f.alt >= 0.5) Object.assign(f, { phase: 'air', spot: null, hot: false, home: false, away: false, runs: 0 });
       return;
@@ -158,25 +178,40 @@ export function flyFromDeck(world: World, u: Unit, f: Flight, c: Unit): void {
     case 'rollout':
       f.speed = Math.max(0.04, f.speed - 0.005);
       spot!.x += f.speed;
-      if (spot!.x >= STOP) Object.assign(f, { phase: 'taxi', out: false });
+      if (spot!.x >= STOP) Object.assign(f, { phase: 'taxi', out: false, hot: f.slot === LAST });
   }
 }
 
-/** The carrier "fires": the next jet that is ready gets the target. */
+/** Landing, or on the way from the lane to its slot. */
+const isComingIn = (f: Flight): boolean => f.phase === 'final' || f.phase === 'rollout' || (f.phase === 'taxi' && !f.out);
+
+/** At its starting place, nose to the bow. */
+function inPosition(f: Flight): boolean {
+  const [x, y] = STARTS[f.slot ?? 0];
+  return f.spot!.x === x && f.spot!.y === y && f.spot!.turn === 0;
+}
+
+/** The carrier "fires": all jets that are ready go for the target together, as many as it needs. */
 export function sendJet(world: World, c: Unit, weapon: WeaponDef, target: Entity | null, x: number, y: number): void {
   c.cooldown = 10;
   const wing = wingOf(world, c);
-  const jet = wing.find(jetReady);
-  if (!jet) return;
-  if (target) {
-    // Not the whole wing for one soldier.
-    const sent = wing.filter((o) => o.order.type === 'attack' && o.order.target === target.id).length;
-    if (sent * SORTIE_SHOTS * computeDamage(jet.def.weapon!, jet.damageMul, target) >= target.hp) return;
-    jet.order = { type: 'attack', target: target.id };
-    jet.targetId = target.id;
-  } else jet.order = { type: 'attackGround', x, y };
-  jet.flight!.home = false;
-  c.cooldown = weapon.cooldown;
+  const ready = wing.filter(jetReady);
+  if (!ready.length) return;
+  // Wait for jets being rearmed, or for most of the wing coming home, so that the next strike is a joint one again.
+  const back = wing.filter((o) => o.order.type === 'idle' && !jetReady(o));
+  if (back.length >= ready.length || back.some((o) => o.flight!.spot)) return;
+  // Not the whole wing for one soldier.
+  let sent = target ? wing.filter((o) => o.order.type === 'attack' && o.order.target === target.id).length : 0;
+  for (const jet of ready) {
+    if (target) {
+      if (sent * SORTIE_SHOTS * computeDamage(jet.def.weapon!, jet.damageMul, target) >= target.hp) return;
+      sent++;
+      jet.order = { type: 'attack', target: target.id };
+      jet.targetId = target.id;
+    } else jet.order = { type: 'attackGround', x, y };
+    jet.flight!.home = false;
+    c.cooldown = weapon.cooldown;
+  }
 }
 
 /** Jets on a sinking carrier go down with it, the others become ordinary jets. */

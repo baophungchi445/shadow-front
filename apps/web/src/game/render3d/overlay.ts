@@ -192,6 +192,7 @@ export class Overlay {
 
   private drawUnitBars(k: number): void {
     const c = this.ctrl;
+    const groups = c.selectedGroups();
     for (const id of this.entities.shown) {
       const u = c.world.get(id);
       if (u?.kind !== 'unit' || u.dead) continue;
@@ -215,6 +216,14 @@ export class Overlay {
           0.07 * k,
           u.rank >= 3 ? 0xffd34d : 0xe9c46a,
         );
+      // Its group number, above chevrons and crew.
+      const numbers = groups.get(id);
+      if (numbers) {
+        const crew = u.passengers.length ? 0.2 * k + 0.45 * k : 0;
+        const p = at.clone();
+        p.y += Math.max(crew, (u.rank ? 0.34 : 0.14) * k);
+        this.crews.addGroups(p, numbers, 0.4 * k);
+      }
     }
   }
 
@@ -455,13 +464,14 @@ export class Overlay {
     }
   }
 
-  /** Dashed border of the area new buildings may be centred in: the circles around own buildings, merged. */
+  /** Dashed border of the area around the enemy buildings in sight that new buildings have to keep out of. */
   private drawBuildArea(k: number, time: number): void {
     const c = this.ctrl;
     const { width, height } = c.world.map;
     const areas = c.world
-      .playerBuildings(c.humanId)
-      .map((b) => ({ x: b.x, y: b.y, r: BALANCE.buildRadius + Math.max(b.w, b.h) / 2 }));
+      .buildings()
+      .filter((b) => c.world.areEnemies(c.human.team, b.team) && c.world.isVisibleTo(c.human.team, b))
+      .map((b) => ({ x: b.x, y: b.y, r: BALANCE.enemyGap + Math.max(b.w, b.h) / 2 }));
     areas.forEach((a, i) => {
       const n = Math.round((a.r * Math.PI * 2) / 0.8);
       for (let s = 0; s < n; s++) {

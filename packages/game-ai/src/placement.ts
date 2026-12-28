@@ -54,6 +54,8 @@ export function findPlacement(
         if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
         const tx = ox + i * sx;
         const ty = oy + j * sy;
+        // AI commanders keep their base together.
+        if (!world.nearBase(player, tx + def.w / 2, ty + def.h / 2)) continue;
         if (world.placementError(player, type, tx, ty)) continue;
         if (!hasClearBorder(world, tx, ty, def.w, def.h)) continue;
         return { tx, ty };

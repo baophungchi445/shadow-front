@@ -802,7 +802,8 @@ export class Effects {
       const dh = (h1 - h0) / total + 4 * p.apex * 0.5 * (1 - 2 * t) / total;
       const yaw = Math.atan2(p.ty - p.startY, p.tx - p.startX);
       const w = p.weapon.type;
-      const guided = w === 'rocket' || w === 'missile' || !!p.weapon.volley;
+      // Bombs fall in a volley too, but without a motor.
+      const guided = w === 'rocket' || w === 'missile' || (!!p.weapon.volley && p.weapon.range > 2);
       e.set(0, -yaw, Math.atan(dh), 'YXZ');
       q.setFromEuler(e);
       if (guided) {

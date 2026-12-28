@@ -7,6 +7,7 @@ export type HotkeyAction =
   | 'hold'
   | 'retreat'
   | 'selectArmy'
+  | 'selectType'
   | 'formation'
   | 'smoke'
   | 'ability'
@@ -24,6 +25,7 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
   'hold',
   'retreat',
   'selectArmy',
+  'selectType',
   'formation',
   'smoke',
   'unload',
@@ -34,12 +36,13 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
 
 export const DEFAULT_KEYS: Record<HotkeyAction, string> = {
   attackMove: 'KeyF',
-  patrol: 'KeyT',
+  patrol: 'KeyY',
   unload: 'KeyU',
   stop: 'KeyX',
   hold: 'KeyG',
   retreat: 'KeyR',
   selectArmy: 'KeyQ',
+  selectType: 'KeyT',
   formation: 'KeyB',
   smoke: 'KeyZ',
   ability: 'KeyE',
@@ -57,6 +60,7 @@ export const ACTION_LABELS: Record<HotkeyAction, string> = {
   hold: 'Hold position',
   retreat: 'Retreat',
   selectArmy: 'Select whole army',
+  selectType: 'Select all units of the selected types',
   formation: 'Next formation (spread / line / column / wedge)',
   smoke: 'Smoke grenade (then click)',
   ability: 'Special ability of the selected units',
@@ -85,7 +89,7 @@ export const RESERVED_KEYS = new Set([
   'BracketRight',
   'F10',
   'Tab',
-  ...Array.from({ length: 9 }, (_, i) => `Digit${i + 1}`),
+  ...Array.from({ length: 10 }, (_, i) => [`Digit${i}`, `Numpad${i}`]).flat(),
 ]);
 
 /** Human-readable label for a KeyboardEvent.code. */
@@ -125,5 +129,12 @@ export function sanitizeKeys(raw: unknown): Record<HotkeyAction, string> {
       const v = (raw as Record<string, unknown>)[a];
       if (typeof v === 'string' && v && !RESERVED_KEYS.has(v)) out[a] = v;
     }
+  // Settings from before `selectType` have T on another action, by default on Patrol: Patrol moves over, a key the
+  // player chose stays.
+  if (raw && typeof raw === 'object' && !('selectType' in raw)) {
+    const taken = HOTKEY_ACTIONS.find((a) => a !== 'selectType' && out[a] === out.selectType);
+    const free = ['KeyY', 'KeyJ', 'KeyK', 'KeyL'].find((k) => !actionFor(out, k));
+    if (taken && free) out[taken === 'patrol' ? 'patrol' : 'selectType'] = free;
+  }
   return out;
 }

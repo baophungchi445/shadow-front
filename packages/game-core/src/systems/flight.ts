@@ -34,6 +34,8 @@ const LOITER = 0.1;
 const OVERSHOOT = 5;
 /** Runs over a spot on the ground that was ordered to be bombed. */
 const GROUND_RUNS = 3;
+/** A bomber that dropped its load this many ticks ago or less did so on the run it is just finishing. */
+const JUST_DROPPED = 40;
 /** Half the length of the runway used, and how far outside the footprint taxiing starts. */
 const HALF = 1.1;
 const APRON = 2.1;
@@ -49,6 +51,8 @@ const AXIS = [
 ];
 
 export const isPlane = (def: UnitDef): boolean => ['fighter-jet', 'bomber', 'carrier-jet'].includes(def.replaces ?? def.id);
+
+const isBomber = (def: UnitDef): boolean => (def.replaces ?? def.id) === 'bomber';
 
 /** Aircraft that rest on the ground; drones never do. */
 export const canLand = (def: UnitDef): boolean => def.category === 'air' && !def.kamikaze && def.id !== 'recon-drone';
@@ -288,7 +292,9 @@ export function attackRun(world: World, u: Unit, f: Flight, t: PathPoint): void 
     if (d < 0.7 || (d < 2.2 && d > before)) {
       f.away = true;
       f.runs = (f.runs ?? 0) + 1;
-      if (u.order.type === 'attackGround' && f.runs >= GROUND_RUNS) {
+      // A bomber drops its whole load on one run; without bombs (still reloading) it comes around again.
+      const done = isBomber(u.def) ? world.tick - u.lastFiredTick <= JUST_DROPPED : u.order.type === 'attackGround' && f.runs >= GROUND_RUNS;
+      if (done) {
         u.order = { type: 'idle' };
         goHome(u);
       }

@@ -138,9 +138,23 @@ describe('World', () => {
     expect(w.players[0].powerProduced).toBeGreaterThanOrEqual(100);
   });
 
-  it('rejects placement far from the base', () => {
+  it('builds far from the base on explored ground, but not next to the enemy or without a base', () => {
     const w = new World(config());
-    expect(w.placementError(0, 'power-plant', 40, 40)).not.toBeNull();
+    const [hq] = w.playerBuildings(0);
+    const [foe] = w.playerBuildings(1);
+    const spots: { tx: number; ty: number; d: number }[] = [];
+    for (let ty = 0; ty < w.map.height - 1; ty++)
+      for (let tx = 0; tx < w.map.width - 1; tx++)
+        if (w.placementError(0, 'power-plant', tx, ty, true) === 'Unexplored area') spots.push({ tx, ty, d: Math.hypot(tx + 1 - foe.x, ty + 1 - foe.y) });
+    const far = spots.find((s) => s.d > 20 && Math.hypot(s.tx - hq.x, s.ty - hq.y) > 20)!;
+    const close = spots.find((s) => s.d > 4 && s.d < 8)!;
+    expect(w.placementError(0, 'power-plant', far.tx, far.ty)).toBe('Unexplored area');
+    w.fog.reveal(0, far.tx, far.ty, 5);
+    w.fog.reveal(0, foe.x, foe.y, 14);
+    expect(w.placementError(0, 'power-plant', close.tx, close.ty)).toBe('Too close to the enemy base');
+    expect(w.issue({ type: 'build', player: 0, building: 'power-plant', tx: far.tx, ty: far.ty }).ok).toBe(true);
+    for (const b of w.playerBuildings(0)) w.removeBuilding(b);
+    expect(w.placementError(0, 'power-plant', far.tx + 3, far.ty)).not.toBeNull();
   });
 
   it('queues units without money and pays for them bit by bit while they are built (v0.30)', () => {

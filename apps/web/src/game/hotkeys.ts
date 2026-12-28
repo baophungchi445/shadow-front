@@ -17,7 +17,7 @@ export class Hotkeys {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (e.repeat || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (c.paused) return;
-    const digit = /^Digit([1-9])$/.exec(e.code);
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
     if (digit) {
       const n = Number(digit[1]);
       if (e.ctrlKey) {
@@ -35,7 +35,7 @@ export class Hotkeys {
     }
     const action = actionFor(this.settings.keybinds, e.code);
     // A replay is only watched.
-    if (c.replay && ((action && action !== 'alert' && action !== 'selectArmy') || /^F\d/.test(e.code))) return;
+    if (c.replay && ((action && action !== 'alert' && action !== 'selectArmy' && action !== 'selectType') || /^F\d/.test(e.code))) return;
     // While placing a building, the Retreat key (R) rotates it instead.
     if (c.placing && action === 'retreat') {
       c.rotatePlacement();
@@ -75,6 +75,9 @@ export class Hotkeys {
         return;
       case 'selectArmy':
         if (!e.ctrlKey && !e.shiftKey) c.selectAllArmy();
+        return;
+      case 'selectType':
+        if (!e.ctrlKey && !e.metaKey) c.selectSameType();
         return;
       case 'mark':
         c.aimMark(null);

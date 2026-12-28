@@ -159,7 +159,7 @@ describe('rally point', () => {
 });
 
 describe('attack runs', () => {
-  it('a bomber flies over its target again and again, then goes home by itself', () => {
+  it('a bomber drops all its bombs on one run and goes home by itself, though the target still stands', () => {
     const { w, field } = setup();
     const u = make(w, field, 'bomber');
     run(w, 300);
@@ -167,29 +167,57 @@ describe('attack runs', () => {
     w.createUnit(0, 'recon-vehicle', 24, 24);
     run(w, 5);
     expect(w.issue({ type: 'attack', player: 0, units: [u.id], target: foe.id }).ok).toBe(true);
-    let runs = 0;
+    foe.maxHp = foe.hp = 10000;
+    let bombs = 0;
     let still = 0;
+    const sortie = () =>
+      run(w, 1500, () => {
+        bombs += w.drainEvents().filter((e) => e.type === 'shot' && e.from === u.id).length;
+        if (u.flight!.phase === 'air' && u.flight!.alt === 1 && Math.hypot(u.x - at.x, u.y - at.y) < 0.01) still++;
+        at = { x: u.x, y: u.y };
+      });
+    let at = { x: u.x, y: u.y };
+    sortie();
+    expect(bombs).toBe(3);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(foe.dead).toBe(false);
+    expect(still).toBe(0);
+    expect(u.order.type).toBe('idle');
+    expect(u.flight!.phase).toBe('parked');
+    // It stays there until the next order.
+    expect(w.issue({ type: 'attack', player: 0, units: [u.id], target: foe.id }).ok).toBe(true);
+    sortie();
+    expect(bombs).toBe(6);
+    expect(u.flight!.phase).toBe('parked');
+  });
+
+  it('strike jets come in again and again until the target is destroyed', () => {
+    const { w, field } = setup();
+    const u = make(w, field, 'su30mk2v');
+    run(w, 300);
+    const foe = w.createBuilding(1, 'power-plant', 26, 26, true);
+    w.createUnit(0, 'recon-vehicle', 24, 24);
+    run(w, 5);
+    expect(w.issue({ type: 'attack', player: 0, units: [u.id], target: foe.id }).ok).toBe(true);
+    let runs = 0;
     for (let i = 0; i < 6000 && !foe.dead; i++) {
-      const { x, y } = u;
       w.step();
       runs = Math.max(runs, u.flight!.runs ?? 0);
-      if (u.flight!.phase === 'air' && u.flight!.alt === 1 && Math.hypot(u.x - x, u.y - y) < 0.01) still++;
     }
     expect(foe.dead).toBe(true);
     expect(runs).toBeGreaterThan(1);
-    expect(still).toBe(0);
     run(w, 1500);
     expect(u.flight!.phase).toBe('parked');
   });
 
-  it('bombs a spot three times and comes back', () => {
+  it('drops three bombs on a spot and comes back', () => {
     const { w, field } = setup();
     const u = make(w, field, 'bomber');
     run(w, 300);
     w.issue({ type: 'attackGround', player: 0, units: [u.id], x: 24, y: 24 });
     let hits = 0;
     run(w, 2500, () => (hits += w.drainEvents().filter((e) => e.type === 'hit').length));
-    expect(hits).toBeGreaterThanOrEqual(2);
+    expect(hits).toBe(3);
     expect(u.flight!.phase).toBe('parked');
   });
 });

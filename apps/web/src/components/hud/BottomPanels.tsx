@@ -465,6 +465,16 @@ export function CommandPanel({
             <kbd className="rounded bg-graphite-950 px-1 text-[10px] text-gray-400">{c.key}</kbd>
           </button>
         ))}
+        {/* Narrow windows have no room for a third row; the key works anyway. */}
+        <button
+          className="btn max-xl:hidden"
+          disabled={!hasUnits}
+          title={t('Select all units of the selected types')}
+          onClick={() => controller.selectSameType()}
+        >
+          {t('Same type')}{' '}
+          <kbd className="ml-1 rounded bg-graphite-950 px-1 text-[10px] text-gray-400">{k('selectType')}</kbd>
+        </button>
         <button className="btn" onClick={() => controller.selectAllArmy()}>
           {t('Select army')}{' '}
           <kbd className="ml-1 rounded bg-graphite-950 px-1 text-[10px] text-gray-400">{k('selectArmy')}</kbd>

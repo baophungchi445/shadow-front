@@ -3,7 +3,13 @@
 ## Unreleased
 
 - **Aircraft Carrier reaches further**: its jets strike targets up to 28 tiles away (16 before) and follow them up to 38 (26 before). The ship itself sees 28 tiles far (12 before).
+- **Aircraft Carrier launches its jets together**: all jets a target needs take off at the same moment instead of one after the other, and the next strike goes out once they are rearmed. Jets also land closer behind each other.
+- **T selects all units of the same type**: select one unit and press T to get every one of its type on the whole map; with several types selected, all of each. Patrol moved to Y (*Settings → Controls* changes both).
+- **Groups on every number**: Ctrl + 0 works like Ctrl + 1 to 9, and so do the numbers of the numeric keypad. Selected units show the number of their group above their heads.
+- **Bombers strike once and return**: a bomber drops its whole load of three bombs on one run and flies back to the airfield by itself, instead of circling over the target. Send it again for the next strike.
+- **Build far from your base**: buildings can be placed anywhere on explored ground, no longer only within 8 tiles of your own. Outposts have to keep 12 tiles from enemy buildings; a red line shows where.
 - **Calmer mouse**: the picture no longer moves by itself when you click to send units; only the screen edge, the keys, the minimap or a middle-button drag move it. *Settings → Camera follows move orders* brings the old behaviour back. Edge scrolling starts within 24 px of the edge (48 before), and sudden jumps of the locked mouse are ignored.
+- **Vehicles drive 25% faster**: tanks, armored vehicles, artillery, rocket launchers, the Mobile SAM and the Mobile Command Vehicle. Ore trucks keep their speed.
 - **Vehicles fire 50% faster**: tanks, armored vehicles, artillery, rocket launchers and the Mobile SAM, with the same damage per shot. A main battle tank shoots every 1.5 s (2.3 before), a heavy tank every 2 s (3 before).
 
 ## 0.32.0

@@ -63,7 +63,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 400,
     buildTime: 160,
     hp: 220,
-    speed: 0.14,
+    speed: 0.175,
     vision: 10,
     radius: 0.35,
     weapon: {
@@ -88,7 +88,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 600,
     buildTime: 200,
     hp: 420,
-    speed: 0.1,
+    speed: 0.125,
     vision: 8,
     radius: 0.4,
     weapon: {
@@ -114,7 +114,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 900,
     buildTime: 260,
     hp: 700,
-    speed: 0.085,
+    speed: 0.106,
     vision: 8,
     radius: 0.45,
     weapon: {
@@ -140,7 +140,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 1500,
     buildTime: 360,
     hp: 1300,
-    speed: 0.06,
+    speed: 0.075,
     vision: 8,
     radius: 0.55,
     weapon: {
@@ -166,7 +166,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 1100,
     buildTime: 300,
     hp: 300,
-    speed: 0.07,
+    speed: 0.088,
     vision: 9,
     radius: 0.45,
     weapon: {
@@ -360,7 +360,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 1300,
     buildTime: 320,
     hp: 320,
-    speed: 0.065,
+    speed: 0.081,
     vision: 9,
     radius: 0.45,
     weapon: {
@@ -419,7 +419,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 600,
     buildTime: 180,
     hp: 420,
-    speed: 0.1,
+    speed: 0.125,
     vision: 8,
     radius: 0.42,
     weapon: {
@@ -447,7 +447,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 850,
     buildTime: 220,
     hp: 650,
-    speed: 0.075,
+    speed: 0.094,
     vision: 7,
     radius: 0.45,
     weapon: {
@@ -530,9 +530,10 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
       type: 'artillery',
       damage: 200,
       range: 1.5,
-      cooldown: 50,
+      cooldown: 180,
       projectileSpeed: 0.3,
       splash: 1.8,
+      volley: { shots: 3, interval: 4, spread: 0.6 },
       canTargetGround: true,
       canTargetAir: false,
     },
@@ -540,7 +541,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     requires: ['research-center'],
     hotkey: 'T',
     description:
-      'Heavy bomber: flies over the target and drops a devastating bomb load. Needs fighter or SAM cover.',
+      'Heavy bomber: flies over the target, drops its whole load of three bombs and returns to the airfield. Needs fighter or SAM cover.',
   },
   mcv: {
     id: 'mcv',
@@ -550,7 +551,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 2500,
     buildTime: 400,
     hp: 900,
-    speed: 0.05,
+    speed: 0.063,
     vision: 9,
     radius: 0.55,
     weapon: null,
@@ -570,7 +571,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 2000,
     buildTime: 420,
     hp: 360,
-    speed: 0.05,
+    speed: 0.063,
     vision: 8,
     radius: 0.5,
     weapon: {
@@ -601,7 +602,7 @@ const COMMON: Record<Exclude<UnitTypeId, NationUnitId>, UnitDef> = {
     cost: 750,
     buildTime: 220,
     hp: 420,
-    speed: 0.085,
+    speed: 0.106,
     vision: 8,
     radius: 0.45,
     weapon: {

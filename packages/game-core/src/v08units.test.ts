@@ -42,11 +42,6 @@ describe('v0.8 units', () => {
     const spot = farSpot(w);
     const mcv = w.createUnit(0, 'mcv', spot.x, spot.y);
     w.updateFog();
-    // A normal building may not be placed there…
-    expect(w.placementError(0, 'headquarters', Math.round(spot.x - 1.5), Math.round(spot.y - 1.5))).toBe(
-      'Too far from your base',
-    );
-    // …but the vehicle deploys.
     expect(w.issue({ type: 'deploy', player: 0, unit: mcv.id }).ok).toBe(true);
     expect(w.get(mcv.id)).toBeUndefined();
     const hqs = w.playerBuildings(0).filter((b) => b.type === 'headquarters');
@@ -59,7 +54,7 @@ describe('v0.8 units', () => {
     run(w, 600);
     expect(fwd.complete).toBe(true);
     // New buildings can now be placed around the forward base.
-    expect(w.placementError(0, 'power-plant', fwd.tx + 4, fwd.ty)).not.toBe('Too far from your base');
+    expect(w.placementError(0, 'power-plant', fwd.tx + 4, fwd.ty)).toBeNull();
   });
 
   it('only deployable vehicles deploy, and not onto blocked ground', () => {

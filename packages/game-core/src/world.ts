@@ -744,14 +744,19 @@ export class World {
     }
     const cx = tx + def.w / 2;
     const cy = ty + def.h / 2;
-    let near = anywhere;
-    for (const b of this.playerBuildings(pid)) {
-      if (hypot(b.x - cx, b.y - cy) <= BALANCE.buildRadius + Math.max(b.w, b.h) / 2) {
-        near = true;
-        break;
-      }
+    if (!anywhere && !this.nearBase(pid, cx, cy)) {
+      // Who has no base left (or a mission without one) cannot start a new one like this.
+      if (!this.playerBuildings(pid).length) return 'You have no base';
+      for (const e of this.entities.values())
+        if (
+          e.kind === 'building' &&
+          !e.dead &&
+          this.areEnemies(team, e.team) &&
+          hypot(e.x - cx, e.y - cy) <= BALANCE.enemyGap + Math.max(e.w, e.h) / 2 &&
+          this.fog.isExplored(team, Math.floor(e.x), Math.floor(e.y))
+        )
+          return 'Too close to the enemy base';
     }
-    if (!near && !anywhere) return 'Too far from your base';
     if (def.needsOre) {
       const ore = this.oreTilesNear(cx, cy).reduce((s, i) => s + this.oreRemaining[i], 0);
       if (ore <= 0) return 'Must be placed next to an ore field';
@@ -759,6 +764,11 @@ export class World {
     if (def.needsWater && this.shoreWater(tx, ty, def.w, def.h) < BALANCE.shoreWaterTiles)
       return 'Must be built on the shore';
     return null;
+  }
+
+  /** Within the building area around the player's own buildings. */
+  nearBase(pid: PlayerId, x: number, y: number): boolean {
+    return this.playerBuildings(pid).some((b) => hypot(b.x - x, b.y - y) <= BALANCE.buildRadius + Math.max(b.w, b.h) / 2);
   }
 
   /** Facing (see `Building.facing`) whose edge borders the most water — shipyards launch ships that way. */

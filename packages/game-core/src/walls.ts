@@ -35,8 +35,8 @@ export function ownWallAt(world: World, pid: PlayerId, tx: number, ty: number): 
 }
 
 /**
- * What building a wall between two ends would do, tile by tile in building order. Each new section extends the
- * building area like any building; tiles that cannot be built on or paid for carry the reason. Own walls already
+ * What building a wall between two ends would do, tile by tile in building order. Each new section counts
+ * as part of the base like any building; tiles that cannot be built on or paid for carry the reason. Own walls already
  * standing in the line are left out.
  */
 export function planWall(world: World, pid: PlayerId, from: Tile, to: Tile): (Tile & { error: string | null })[] {
@@ -46,7 +46,7 @@ export function planWall(world: World, pid: PlayerId, from: Tile, to: Tile): (Ti
   for (const t of wallTiles(from, to)) {
     if (ownWallAt(world, pid, t.tx, t.ty)) continue;
     let error = world.placementError(pid, 'wall', t.tx, t.ty);
-    if (error === 'Too far from your base' && last && hypot(t.tx - last.tx, t.ty - last.ty) <= BALANCE.buildRadius)
+    if (error === 'Too close to the enemy base' && last && hypot(t.tx - last.tx, t.ty - last.ty) <= BALANCE.buildRadius)
       error = null;
     if (!error && credits < BUILDINGS.wall.cost) error = 'Insufficient credits';
     if (!error) {

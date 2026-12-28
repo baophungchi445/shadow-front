@@ -24,7 +24,8 @@ All numbers live in `packages/game-data`. This document defines rules, not balan
 
 ## 4. Buildings
 
-- Placement rules: footprint inside map, all tiles buildable, not overlapping, within build radius of an existing friendly building (except HQ), not on unexplored tiles.
+- Placement rules: footprint inside map, all tiles buildable, not overlapping, not on unexplored tiles. Any distance from the own base is fine, but
+  beyond `buildRadius` (8) of an own building new ones keep `enemyGap` (12) tiles from known enemy buildings. AI commanders stay within `buildRadius`.
 - Construction: building spawns with `progress = 0`, HP grows with progress, completes after `buildTime`.
 - Prerequisites: e.g. War Factory requires Barracks; Airfield and Research Center require War Factory; Heavy Tank requires Research Center.
   v0.6: Radar Station requires War Factory, Wall requires Barracks, Missile Launcher requires Research Center; Sniper and Ranger require War Factory,
@@ -172,7 +173,7 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
 - **Fighter Jet** (Airfield, needs Radar Station, 1100): speed 0.24, missile 55 (×1.8 vs air), range 8, **air targets only**.
 - **Bomber** (Airfield, needs Research Center, 1800): 650 HP, bombs 150 damage, splash 1.8, range 1.5 (flies over the target), ground only.
 - **Mobile Command Vehicle** (War Factory, needs Research Center, 2500, unarmed): `deploy` command turns it into a Headquarters centred
-  where it stands, with no distance-to-base rule (`placementError(..., anywhere)`); the HQ starts 60% built and cannot be cancelled
+  where it stands, however close the enemy is (`placementError(..., anywhere)`); the HQ starts 60% built and cannot be cancelled
   (no 2500 → 3000 refund). Event `deployed`. Key: the unload key (default U) or the panel button.
 - **Attack orders** split by weapon: units that cannot hit the target (e.g. tanks vs aircraft) attack-move toward it; the order fails only
   when nobody can hit it.
@@ -341,7 +342,8 @@ Owner toggles repair on a completed, damaged building. A full 0→100% repair ta
   (`hot`); take-off and landing directions avoid the map edge. After 3 s without orders or targets they fly to the nearest own airfield.
 - Helicopters rise and land vertically on open ground after 1.5 s without orders.
 - Attack runs (`attackRun`): over the target, 5 tiles on, around again. After an ordered attack `Flight.home` sends the jet home
-  without looking for other targets; force fire ends after 3 runs.
+  without looking for other targets; force fire ends after 3 runs. Bombers drop their whole load (`volley`, 3 bombs) on one run and then
+  fly home, whether the target still stands or not.
 - `isAir()` is false on the ground: armor class `light`, ground weapons hit, anti-air does not. Weapons and abilities work from half altitude.
 
 ## Production speed (v0.30)
@@ -387,8 +389,8 @@ around the target; `damage` is per rocket and the reload counts from the first o
 
 ## Aircraft carriers and escorts (v0.30)
 
-- `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its next ready jet (`sendJet`),
-  as many as the target needs. A sortie is two attack runs, then approach, landing and 5 s of rearming.
+- `UnitDef.wing` (`unit`, `size`, `rebuild`); logic in `systems/wing.ts`. When the ship would fire it sends its ready jets (`sendJet`),
+  as many as the target needs. They start at the same moment, and the next strike waits until the wing is rearmed. A sortie is two attack runs, then approach, landing and 5 s of rearming.
 - On deck a jet has `flight.spot` (place relative to the ship): it cannot be hit or ordered. A sinking carrier takes those jets with it;
   jets in the air become ordinary ones.
 - Command `escort`: warships get `Unit.escort` and keep a station around the ship while idle. An order of their own ends it, an order

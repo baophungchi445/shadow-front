@@ -18,8 +18,10 @@ export const BALANCE = {
   lowPowerSpeed: 0.5,
   /** Defense fire-rate multiplier while power is insufficient. */
   lowPowerFireRate: 0.5,
-  /** Max tile distance from an existing friendly building to place a new one. */
+  /** Tiles around own buildings that count as the base: new buildings go up there even with the enemy next door. */
   buildRadius: 8,
+  /** Away from the base, new buildings keep this many tiles from the enemy's. */
+  enemyGap: 12,
   /** Ore extraction radius (tiles) around a Resource Extractor centre. */
   extractorRadius: 5,
   /** v0.30: share of its normal income an extractor keeps once the ore in reach is used up. */

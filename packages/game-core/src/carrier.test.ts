@@ -91,6 +91,33 @@ describe('aircraft carrier (v0.30)', () => {
     expect(wingOf(w, c).every(jetReady)).toBe(true);
   });
 
+  it('sends all four jets off at the same moment, strike after strike', () => {
+    const { w, c, foe } = sea();
+    const t = foe('destroyer', 40, 24);
+    t.maxHp = t.hp = 100000;
+    w.issue({ type: 'attack', player: 0, units: [c.id], target: t.id });
+    const jets = wingOf(w, c);
+    const phase = new Map(jets.map((j) => [j.id, j.flight!.phase]));
+    const starts: number[] = [];
+    let closest = Infinity;
+    run(w, 2400, () => {
+      for (const j of jets) {
+        const f = j.flight!;
+        if (f.phase === 'roll' && phase.get(j.id) !== 'roll') starts.push(w.tick);
+        phase.set(j.id, f.phase);
+        for (const o of jets) {
+          const [a, b] = [f.spot, o.flight!.spot];
+          if (o !== j && a && b) closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+      }
+    });
+    expect(starts.length).toBeGreaterThanOrEqual(8);
+    expect(starts[0]).toBeLessThan(60);
+    for (let i = 0; i + 3 < starts.length; i += 4) expect(new Set(starts.slice(i, i + 4)).size).toBe(1);
+    // They never roll through each other on deck.
+    expect(closest).toBeGreaterThan(0.25);
+  });
+
   it('sees as far as its jets reach', () => {
     const { w } = sea();
     w.scans.length = 0;

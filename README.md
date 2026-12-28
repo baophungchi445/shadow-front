@@ -59,10 +59,11 @@ server needs a public address: a rented server, port forwarding or a tunnel to p
 | Right click                               | Move · attack · get in transport · rally point    |
 | F · X · G · R                             | Attack-move · Stop · Hold position · Retreat      |
 | Q                                         | Select whole army                                 |
-| T · U                                     | Patrol · Unload transport / deploy MCV            |
+| T                                         | Select all own units of the selected types        |
+| Y · U                                     | Patrol · Unload transport / deploy MCV            |
 | B                                         | Next formation (Spread / Line / Column / Wedge)   |
 | Z, then click                             | Smoke grenade (Rifleman, Ranger, Engineer)        |
-| Ctrl+1-9 / 1-9                            | Assign / recall group (double tap centres camera) |
+| Ctrl+0-9 / 0-9                            | Assign / recall group (double tap centres camera) |
 | WASD / arrows / screen edge / middle drag | Pan camera                                        |
 | Mouse wheel                               | Zoom                                              |
 | Space                                     | Jump to latest attack alert, then base            |

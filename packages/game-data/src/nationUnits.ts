@@ -99,7 +99,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1250,
       buildTime: 320,
       hp: 520,
-      speed: 0.06,
+      speed: 0.075,
       weapon: { damage: 30, range: 10, minRange: 2.5, cooldown: 100, splash: 1.5, projectileSpeed: 0.45, burn: { dps: 6, seconds: 4 }, volley: { shots: 12, interval: 3, spread: 2.2 } },
     }),
     spetsnaz: elite('spetsnaz', {
@@ -118,7 +118,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 960,
       buildTime: 275,
       hp: 700,
-      speed: 0.09,
+      speed: 0.112,
       weapon: { damage: 120 },
     }),
     'j20-dragon': make('j20-dragon', 'fighter-jet', {
@@ -145,7 +145,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1200,
       buildTime: 310,
       hp: 290,
-      speed: 0.08,
+      speed: 0.1,
       weapon: { damage: 42, range: 16, minRange: 4.5, cooldown: 107, splash: 1.4, projectileSpeed: 0.5, volley: { shots: 8, interval: 4, spread: 1.7 } },
     }),
     'sea-dragon': elite('sea-dragon', {
@@ -162,7 +162,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 920,
       buildTime: 260,
       hp: 850,
-      speed: 0.076,
+      speed: 0.095,
       weapon: { damage: 114, range: 7.5 },
     }),
     'eurofighter-typhoon': make('eurofighter-typhoon', 'fighter-jet', {
@@ -190,7 +190,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 660,
       buildTime: 195,
       hp: 540,
-      speed: 0.105,
+      speed: 0.131,
       radius: 0.42,
       weapon: { type: 'shell', damage: 22, range: 6.5, cooldown: 11, projectileSpeed: 1 },
     }),
@@ -211,7 +211,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 930,
       buildTime: 265,
       hp: 650,
-      speed: 0.1,
+      speed: 0.125,
       weapon: { damage: 107, cooldown: 28 },
     }),
     'rafale-f4': make('rafale-f4', 'fighter-jet', {
@@ -240,7 +240,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1120,
       buildTime: 295,
       hp: 240,
-      speed: 0.1,
+      speed: 0.125,
       weapon: { cooldown: 55 },
     }),
     legionnaire: elite('legionnaire', {
@@ -260,7 +260,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 640,
       buildTime: 190,
       hp: 530,
-      speed: 0.088,
+      speed: 0.11,
       weapon: { damage: 91, range: 6.7 },
     }),
     su30mk2v: make('su30mk2v', 'fighter-jet', {
@@ -290,7 +290,7 @@ export function nationUnits(base: BaseUnits): Record<NationUnitId, UnitDef> {
       cost: 1050,
       buildTime: 280,
       hp: 230,
-      speed: 0.09,
+      speed: 0.112,
       weapon: { damage: 17, range: 13, cooldown: 93, splash: 1.3, projectileSpeed: 0.45, volley: { shots: 20, interval: 2, spread: 2.3 } },
     }),
     'dac-cong': elite('dac-cong', {

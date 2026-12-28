@@ -70,12 +70,13 @@ describe('walls from end to end', () => {
     expect(walls(w)).toBe(2);
   });
 
-  it('reach beyond the building area, as the sections extend it', () => {
+  it('reach up to an enemy base, as the sections extend the own one', () => {
     const { w, start } = setup();
     const to = { tx: start.tx, ty: start.ty + BALANCE.buildRadius + 5 };
     // Clear ground all the way.
     for (const t of wallTiles(start, to)) w.grid.setTerrain(t.tx, t.ty, 'sand');
-    expect(w.placementError(0, 'wall', to.tx, to.ty)).toBe('Too far from your base');
+    w.createBuilding(1, 'wall', to.tx + 3, to.ty, true);
+    expect(w.placementError(0, 'wall', to.tx, to.ty)).toBe('Too close to the enemy base');
     expect(planWall(w, 0, start, to).every((t) => !t.error)).toBe(true);
     expect(build(w, start, to)).toBe(0);
     expect(walls(w)).toBe(BALANCE.buildRadius + 6);

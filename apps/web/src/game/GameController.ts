@@ -1051,6 +1051,26 @@ export class GameController {
     return true;
   }
 
+  /** All own units, anywhere on the map, of the types that are selected now. */
+  selectSameType(): void {
+    const types = new Set(this.selectedOwnUnits().filter((u) => !u.haul).map((u) => u.type));
+    if (!types.size) return;
+    this.setSelection(
+      this.world
+        .playerUnits(this.humanId)
+        .filter((u) => types.has(u.type) && !u.haul && u.flight?.deck == null)
+        .map((u) => u.id),
+    );
+  }
+
+  /** Group numbers of the selected units, shown above them. */
+  selectedGroups(): Map<EntityId, number[]> {
+    const out = new Map<EntityId, number[]>();
+    for (const n of [...this.groups.keys()].sort((a, b) => a - b))
+      for (const id of this.groups.get(n)!) if (this.selection.has(id)) out.set(id, [...(out.get(id) ?? []), n]);
+    return out;
+  }
+
   selectAllArmy(): void {
     this.setSelection(
       this.world

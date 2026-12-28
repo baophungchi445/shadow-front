@@ -51,7 +51,7 @@ const matches: [string, MatchConfig, number][] = [
   ['skirmish with allied commanders', base, 5000],
   ['naval map', { ...base, mapId: 'coastal-front', slots: base.slots.slice(0, 2) }, 7000],
   ['random map', { ...base, mapId: 'random', mapSeed: 5 }, 3000],
-  ['capture the flag', { ...base, mission: 'ctf' }, 5000],
+  ['capture the flag', { ...base, mission: 'ctf' }, 4500],
   [
     'survival',
     {
